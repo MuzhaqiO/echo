@@ -112,7 +112,7 @@ Acceptance:
 - Effects read sim results only; the smoke tests pass with 0 console errors.
 
 ## T20: Shield revive
-Status: open
+Status: done
 Files: src/logic/sim.ts, src/logic/safeSpot.ts, src/logic/config.ts, src/scenes/PlayScene.ts, src/objects/Hud.ts, src/objects/Arena.ts, tests/unit/sim.test.ts, tests/unit/safeSpot.test.ts
 Depends: T19
 Acceptance:
@@ -120,7 +120,8 @@ Acceptance:
 - For 90 ticks after a revive ghosts cannot kill; a hit after that kills (unit tested). Revive ticks are recorded and the checksum counts them; runs without a revive keep the golden checksum.
 - `safeSpot` is deterministic, returns a grid point inside radius 8 800 and maximises the nearest-ghost distance over the next 60 ticks (unit tested against a brute-force check).
 - On death with a shield held (not in the daily), Play offers "Use shield (n)" and "Retry"; using one spends it (saved) and blinks the player during grace; without a shield the round restarts as before.
-- A teleport or a ghost replaying it is never blended across; the smoke tests pass.
+- A teleport or a ghost replaying it is never blended across; a ghost replaying a teleport is harmless for 20 ticks after the jump; the smoke tests pass.
+Notes: From review: choice keys are Enter (shield) and R/Esc (retry), ignored for 250 ms; buttons only fire on a press that started on them; `?round=N` works on the dev server only.
 
 ## T21: Menu, round select and shop
 Status: open

@@ -4,12 +4,15 @@ import {
   GHOST_PHASE_IN_TICKS,
   GHOST_RADIUS,
   NEAR_MISS_DISTANCE,
+  REVIVE_GRACE_TICKS,
+  REVIVE_LOOK_AHEAD_TICKS,
   ROUND_TICKS,
   SPARK_RADIUS,
   SPEED_CAP,
   START_X,
   START_Y,
 } from './config';
+import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
 import { capInput, clampToArena, distanceSq, type MutableVec, type Vec } from './vec';
 
@@ -19,6 +22,15 @@ export interface Death {
   readonly cause: DeathCause;
   readonly loop: number;
   readonly tick: number;
+}
+
+/** A shield revive: where in the run it happened. */
+export interface Revive {
+  readonly loop: number;
+  /** The tick the death happened on. */
+  readonly tick: number;
+  /** Index in the input log of the first input after the revive. */
+  readonly input: number;
 }
 
 export interface RunOptions {
@@ -65,10 +77,20 @@ export class Run {
   #death: Death | null = null;
   #cleared = false;
   #path = new Int32Array(PATH_LENGTH);
+  /** Path frames of the current loop right after a revive teleport. */
+  #pathJumps: number[] = [];
+  /**
+   * Per ghost, 1 for frames in which it is harmless because it just replayed a revive teleport
+   * (GHOST_PHASE_IN_TICKS from the jump), as after a restart: a jump never lands on you solid.
+   */
+  readonly #ghostCalm: Uint8Array[] = [];
   /** One path per ghost, 2 numbers (x, y) per tick, as long as its loop lasted. */
   readonly #ghosts: Int32Array[] = [];
   /** 1 while ghost i has already given a near miss in its current pass. */
   #nearMissed = new Uint8Array(0);
+  /** Ticks left in which ghosts cannot kill, after a revive. */
+  #graceLeft = 0;
+  readonly #revives: Revive[] = [];
   readonly #inputLog: Vec[] = [];
   readonly #sparkFor: (loop: number) => Vec;
   readonly #goal: number | null;
@@ -126,6 +148,13 @@ export class Run {
   get ghostCount(): number {
     return this.#ghosts.length;
   }
+  /** Ticks left in which ghosts cannot kill, after a shield revive. */
+  get graceLeft(): number {
+    return this.#graceLeft;
+  }
+  get revives(): readonly Revive[] {
+    return this.#revives;
+  }
   /** One capped vector per simulated tick, for replays. */
   get inputLog(): readonly Vec[] {
     return this.#inputLog;
@@ -148,7 +177,8 @@ export class Run {
 
   /** Ghost `index` can kill at `tick`: not during the first ticks after it (re)starts its path. */
   ghostSolid(index: number, tick: number): boolean {
-    return this.ghostFrame(index, tick) >= GHOST_PHASE_IN_TICKS;
+    const frame = this.ghostFrame(index, tick);
+    return frame >= GHOST_PHASE_IN_TICKS && this.#ghostCalm[index]?.[frame] !== 1;
   }
 
   /** Position of ghost `index` at `tick` of a later loop. Writes into `out` and returns it when given. */
@@ -177,7 +207,9 @@ export class Run {
     this.#path[tick * 2 + 1] = this.#dot.y;
 
     let pickedSpark = false;
-    const contact = this.#touchGhosts(tick);
+    const graced = this.#graceLeft > 0;
+    if (graced) this.#graceLeft -= 1;
+    const contact = graced ? NONE : this.#touchGhosts(tick);
     const nearMiss = contact === NEAR;
     if (contact === HIT) {
       this.#death = { cause: 'ghost', loop, tick };
@@ -192,6 +224,31 @@ export class Run {
       this.#death = { cause: 'missed-spark', loop, tick };
     }
     return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss };
+  }
+
+  /**
+   * Shield revive, only while dead. The dot moves to the safest spot and ghosts cannot kill for
+   * the grace ticks. After a ghost death the loop goes on at the next tick; after a missed spark,
+   * or a death on the last tick, the loop clock starts again at tick 0 with an empty path.
+   */
+  revive(): void {
+    const death = this.#death;
+    if (death === null) throw new Error(this.#cleared ? 'cannot revive a cleared run' : 'cannot revive a live run');
+    const restart = death.cause === 'missed-spark' || death.tick >= ROUND_TICKS - 1;
+    const from = restart ? 0 : death.tick + 1;
+    this.#revives.push({ loop: death.loop, tick: death.tick, input: this.#inputLog.length });
+    this.#death = null;
+    if (restart) {
+      this.#path = new Int32Array(PATH_LENGTH);
+      this.#pathJumps = [];
+    } else {
+      this.#pathJumps.push(from);
+    }
+    // Grace skips the ghost checks, so passes that start during it would miss their reset.
+    this.#nearMissed.fill(0);
+    this.#tick = from;
+    this.#dot = safeSpot(this.#ghosts, from, REVIVE_LOOK_AHEAD_TICKS, this.#dot);
+    this.#graceLeft = REVIVE_GRACE_TICKS;
   }
 
   /** 32-bit FNV-1a over the whole rule state, to compare replays. */
@@ -211,6 +268,11 @@ export class Run {
     add(this.#spark.y);
     add(this.#sparkTicks);
     add(this.#cleared ? 3 : this.#death === null ? 0 : this.#death.cause === 'ghost' ? 1 : 2);
+    // Runs without a revive keep the checksums recorded before revives existed.
+    if (this.#revives.length > 0) {
+      add(this.#revives.length);
+      add(this.#graceLeft);
+    }
     for (const path of this.#ghosts) {
       add(path.length);
       path.forEach(add);
@@ -229,7 +291,7 @@ export class Run {
     for (let i = 0; i < this.#ghosts.length; i++) {
       const path = this.#ghosts[i]!; // i is below the length
       const frame = tick % (path.length / 2);
-      if (frame < GHOST_PHASE_IN_TICKS) {
+      if (frame < GHOST_PHASE_IN_TICKS || this.#ghostCalm[i]?.[frame] === 1) {
         // A new pass of its path: it may give a near miss again.
         this.#nearMissed[i] = 0;
         continue;
@@ -249,8 +311,12 @@ export class Run {
   /** The path so far (ticks 0 to `tick`) becomes a ghost and the next loop starts. */
   #endLoop(tick: number): void {
     this.#ghosts.push(this.#path.slice(0, (tick + 1) * 2));
+    const calm = new Uint8Array(tick + 1);
+    for (const jump of this.#pathJumps) calm.fill(1, jump, jump + GHOST_PHASE_IN_TICKS);
+    this.#ghostCalm.push(calm);
     this.#nearMissed = new Uint8Array(this.#ghosts.length);
     this.#path = new Int32Array(PATH_LENGTH);
+    this.#pathJumps = [];
     this.#loop += 1;
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
@@ -293,10 +359,21 @@ function isLegalInput(v: Vec): boolean {
 }
 
 /** Re-runs a recorded input log. Logs that live play could not have produced are invalid. */
-export function simulate(seed: number, log: readonly Vec[], options?: RunOptions): SimResult {
+export function simulate(
+  seed: number,
+  log: readonly Vec[],
+  options?: RunOptions,
+  /** Input indexes (`Revive.input`) at which the run was revived. */
+  revives: readonly number[] = [],
+): SimResult {
   const run = createRun(seed, options);
+  const reviveAt = new Set(revives);
   for (const [index, input] of log.entries()) {
     if (!isLegalInput(input)) return { valid: false, reason: 'illegal input vector', index };
+    if (reviveAt.has(index)) {
+      if (run.alive) return { valid: false, reason: 'revive while alive', index };
+      run.revive();
+    }
     if (!step(run, input)) return { valid: false, reason: 'input after the run ended', index };
   }
   const { loop, tick, loopsSurvived, sparkTicks, cleared, death } = run;

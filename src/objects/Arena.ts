@@ -33,6 +33,7 @@ const TURN_PX = 0.05;
 /** The player swells this much for POP_MS after a catch. */
 const POP_FRACTION = 0.35;
 const POP_MS = 220;
+const BLINK_MS = 110;
 const TIMER_COLOR = 0xe8ecff;
 const TIMER_WARN_COLOR = 0xff4d6d;
 const TIMER_TRACK_COLOR = 0x1b1530;
@@ -51,6 +52,8 @@ export interface ArenaView {
   readonly timeLeft: number | null;
   /** The last seconds before a missed spark: the ring turns red. */
   readonly warning: boolean;
+  /** Shield grace after a revive: the player blinks. */
+  readonly blink: boolean;
 }
 
 export class Arena {
@@ -129,7 +132,8 @@ export class Arena {
     const swell = pop >= 0 && pop < 1 ? 1 + POP_FRACTION * Math.sin(Math.PI * pop) : 1;
     this.player
       .setPosition(this.placeX(view.dot), this.placeY(view.dot))
-      .setDisplaySize(this.playerPx * swell, this.playerPx * swell);
+      .setDisplaySize(this.playerPx * swell, this.playerPx * swell)
+      .setAlpha(view.blink && Math.floor(timeMs / BLINK_MS) % 2 === 0 ? 0.35 : 1);
     this.drawTimer(view.timeLeft, view.warning, timeMs);
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);

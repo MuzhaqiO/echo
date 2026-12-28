@@ -1,0 +1,96 @@
+// A rounded, labelled button: tap or click it to run its action. Presses swell it a little.
+import Phaser from 'phaser';
+import { FONT, STROKE } from './Hud';
+
+export interface ButtonStyle {
+  readonly width: number;
+  readonly height: number;
+  readonly color: number;
+  /** Label size in px. */
+  readonly fontPx?: number;
+}
+
+const RADIUS_PX = 14;
+const SHADOW_PX = 5;
+
+export class Button extends Phaser.GameObjects.Container {
+  private readonly face: Phaser.GameObjects.Graphics;
+  private readonly label: Phaser.GameObjects.Text;
+  private style: ButtonStyle;
+  private enabled = true;
+  /** The pointer that pressed this button; only its release on the button counts as a click. */
+  private pressedBy: number | null = null;
+
+  constructor(scene: Phaser.Scene, text: string, style: ButtonStyle, private readonly action: () => void) {
+    super(scene, 0, 0);
+    this.style = style;
+    this.face = scene.add.graphics();
+    this.label = scene.add
+      .text(0, -2, text, {
+        fontFamily: FONT,
+        fontSize: `${style.fontPx ?? 24}px`,
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: STROKE,
+        strokeThickness: 5,
+        align: 'center',
+      })
+      .setOrigin(0.5);
+    this.add([this.face, this.label]);
+    this.paint();
+    this.setSize(style.width, style.height).setInteractive({ useHandCursor: true });
+    this.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
+      if (!this.enabled) return;
+      this.pressedBy = pointer.id;
+      this.setScale(0.96);
+    });
+    this.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
+      this.pressedBy = null;
+      this.setScale(1);
+    });
+    this.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {
+      // A drag that started elsewhere and ends here is not a click.
+      const pressed = this.pressedBy === pointer.id;
+      this.pressedBy = null;
+      this.setScale(1);
+      if (pressed && this.enabled && this.visible) this.action();
+    });
+    scene.add.existing(this);
+  }
+
+  setLabel(text: string): this {
+    if (this.label.text !== text) this.label.setText(text);
+    return this;
+  }
+
+  setEnabled(enabled: boolean): this {
+    this.enabled = enabled;
+    this.setAlpha(enabled ? 1 : 0.5);
+    return this;
+  }
+
+  /** New size or colour; the hit area follows. */
+  restyle(style: Partial<ButtonStyle>): this {
+    this.style = { ...this.style, ...style };
+    this.paint();
+    this.setSize(this.style.width, this.style.height);
+    this.input?.hitArea.setTo(0, 0, this.style.width, this.style.height);
+    return this;
+  }
+
+  private paint(): void {
+    const { width, height, color } = this.style;
+    const x = -width / 2;
+    const y = -height / 2;
+    this.face
+      .clear()
+      .fillStyle(0x1b1530, 0.35)
+      .fillRoundedRect(x, y + SHADOW_PX, width, height, RADIUS_PX)
+      .fillStyle(color, 1)
+      .fillRoundedRect(x, y, width, height, RADIUS_PX)
+      .lineStyle(3, 0xffffff, 0.9)
+      .strokeRoundedRect(x, y, width, height, RADIUS_PX)
+      .fillStyle(0xffffff, 0.18)
+      .fillRoundedRect(x + 6, y + 4, width - 12, height * 0.4, RADIUS_PX - 4);
+  }
+}

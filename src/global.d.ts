@@ -12,7 +12,7 @@ interface GameState {
   loop: number;
   /** Ghosts to survive with to clear the round. */
   goal: number;
-  phase: 'intro' | 'playing' | 'cleared' | 'dead';
+  phase: 'intro' | 'playing' | 'cleared' | 'dead' | 'choice';
   /** Next tick to simulate in this loop. */
   tick: number;
   ghosts: number;

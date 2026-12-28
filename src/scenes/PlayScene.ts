@@ -9,17 +9,19 @@ import {
   ROUND_CLEAR_MS,
   ROUND_INTRO_MS,
   SPARK_RADIUS,
+  SPEED_CAP,
   VIBRATE_CATCH_MS,
   VIBRATE_DEATH_MS,
 } from '../logic/config';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
-import { addCoins, applyClear, nextUnplayedRound } from '../logic/progress';
+import { addCoins, applyClear, nextUnplayedRound, spendShield } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
-import type { MutableVec, Vec } from '../logic/vec';
+import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { Arena, type GhostView } from '../objects/Arena';
 import { Backdrop, themeFor } from '../objects/Backdrop';
+import { Button } from '../objects/Button';
 import { Controls } from '../objects/Controls';
 import { Effects } from '../objects/Effects';
 import { Hud } from '../objects/Hud';
@@ -27,8 +29,14 @@ import { Sfx } from '../objects/Sfx';
 import { SPARK_STAR_RADIUS_PX } from '../objects/textures';
 import { storage, type SaveStore } from '../storage';
 
-/** intro: round banner; playing: ticks run; cleared and dead: result banner, then the next round. */
-type Phase = 'intro' | 'playing' | 'cleared' | 'dead';
+/**
+ * intro: round banner; playing: ticks run; cleared and dead: result banner, then the next round;
+ * choice: dead with a shield held, waiting for "Use shield" or "Retry".
+ */
+type Phase = 'intro' | 'playing' | 'cleared' | 'dead' | 'choice';
+
+/** A ghost step longer than this is the jump of a revive teleport: drawn without blending. */
+const JUMP_SQ = (SPEED_CAP * 2) ** 2;
 
 const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
@@ -46,6 +54,10 @@ export class PlayScene extends Phaser.Scene {
   private deathBanner: readonly [string, string] | null = null;
   /** Coins from "Quick!" and "Close!" pops in this attempt, paid when it ends. */
   private bonusCoins = 0;
+  /** Shields spent in this attempt (a shielded clear earns 1 star). */
+  private shieldsUsed = 0;
+  private shieldButton!: Button;
+  private retryButton!: Button;
   private run!: Run; // set in create(), before the first update()
   private previousDot!: Vec; // set with `run`
   private ticker!: Ticker;
@@ -62,6 +74,7 @@ export class PlayScene extends Phaser.Scene {
     ghosts: [] as GhostView[],
     timeLeft: null as number | null,
     warning: false,
+    blink: false,
   };
   private readonly ghostFrom: MutableVec = { x: 0, y: 0 };
 
@@ -79,6 +92,10 @@ export class PlayScene extends Phaser.Scene {
     this.hud = new Hud(this);
     this.sfx = new Sfx();
     this.effects = new Effects(this);
+    const buttonStyle = { width: 200, height: 56, fontPx: 22 };
+    this.shieldButton = new Button(this, '', { ...buttonStyle, color: 0x3d8bff }, () => this.useShield()).setDepth(12);
+    this.retryButton = new Button(this, 'Retry', { ...buttonStyle, color: 0xff7a59 }, () => this.retry()).setDepth(12);
+    this.showChoice(false);
     this.layout(this.scale.width, this.scale.height);
     this.startRound();
 
@@ -138,7 +155,7 @@ export class PlayScene extends Phaser.Scene {
       const reward = applyClear(this.store.save.progress, {
         round: this.round,
         sparkTicks: this.run.sparkTicks,
-        shieldsUsed: 0,
+        shieldsUsed: this.shieldsUsed,
         bonusCoins: this.bonusCoins,
       });
       this.bonusCoins = 0;
@@ -178,8 +195,25 @@ export class PlayScene extends Phaser.Scene {
     }
     if (this.deathBanner && this.phaseSpentMs >= HIT_STOP_MS) {
       this.effects.shake();
-      this.hud.banner(...this.deathBanner);
+      const [title, retryText] = this.deathBanner;
       this.deathBanner = null;
+      const { shields } = this.store.save.progress;
+      if (shields > 0 && this.run.ghostCount > 0) {
+        const echoes = this.run.ghostCount;
+        this.hud.banner(title, `Keep your ${echoes} ${echoes === 1 ? 'echo' : 'echoes'} with a shield?`);
+        this.shieldButton.setLabel(`Use shield (${shields})`);
+        this.placeButtons();
+        this.showChoice(true);
+        this.enter('choice', 0);
+        this.publishState();
+        return;
+      }
+      this.hud.banner(title, retryText);
+    }
+    // Waits for a button.
+    if (this.phase === 'choice') {
+      this.skipAsked = false;
+      return;
     }
     const skippable = this.phase === 'cleared' || this.phase === 'dead';
     if (skippable && this.skipAsked && this.phaseSpentMs >= BANNER_SKIP_AFTER_MS) this.phaseLeftMs = 0;
@@ -203,7 +237,9 @@ export class PlayScene extends Phaser.Scene {
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
     this.bonusCoins = 0;
+    this.shieldsUsed = 0;
     this.deathBanner = null;
+    this.showChoice(false);
     // Already showing after a clear, which crossfades it in; at once on the first round.
     this.backdrop.show(this.round, 0);
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
@@ -226,7 +262,48 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (!event.repeat && (event.code === 'Space' || event.code === 'Enter')) this.askSkip();
+    if (event.repeat) return;
+    if (this.phase === 'choice') {
+      // Not S or the arrows: they move the player, and may still be held from play.
+      if (event.code === 'Enter') this.useShield();
+      else if (event.code === 'KeyR' || event.code === 'Escape') this.retry();
+    } else if (event.code === 'Space' || event.code === 'Enter') {
+      this.askSkip();
+    }
+  }
+
+  /** Spends a shield and goes on from the moment of death, with every echo still there. */
+  private useShield(): void {
+    if (!this.choiceReady()) return;
+    const progress = spendShield(this.store.save.progress);
+    if (!progress) return;
+    this.store.update((save) => ({ ...save, progress }));
+    this.shieldsUsed += 1;
+    this.run.revive();
+    this.sfx.shield();
+    this.showChoice(false);
+    this.hud.hideBanner();
+    this.controls.discard();
+    this.ticker = new Ticker();
+    this.enter('playing', 0);
+    this.publishState();
+  }
+
+  /** Gives up the shield: the round starts again from 0 echoes. */
+  private retry(): void {
+    if (!this.choiceReady()) return;
+    this.showChoice(false);
+    this.startRound();
+  }
+
+  /** The choice is showing and has been up long enough that a press was meant for it. */
+  private choiceReady(): boolean {
+    return this.phase === 'choice' && this.phaseSpentMs >= BANNER_SKIP_AFTER_MS;
+  }
+
+  private showChoice(visible: boolean): void {
+    this.shieldButton.setVisible(visible);
+    this.retryButton.setVisible(visible);
   }
 
   private popAtPlayer(text: string, color: string): void {
@@ -249,6 +326,20 @@ export class PlayScene extends Phaser.Scene {
     arena.layout(width, height);
     this.backdrop.layout({ width, height, cx: arena.centerXPx, cy: arena.centerYPx, r: arena.radiusPx });
     this.hud.layout(width, height);
+    this.placeButtons();
+  }
+
+  /** Side by side under the banner; stacked on narrow screens. */
+  private placeButtons(): void {
+    const { width } = this.scale;
+    const y = this.hud.rowY;
+    if (width < 460) {
+      this.shieldButton.setPosition(width / 2, y);
+      this.retryButton.setPosition(width / 2, y + 70);
+    } else {
+      this.shieldButton.setPosition(width / 2 - 110, y);
+      this.retryButton.setPosition(width / 2 + 110, y);
+    }
   }
 
   private draw(): void {
@@ -263,6 +354,7 @@ export class PlayScene extends Phaser.Scene {
     view.spark = run.cleared ? null : run.spark;
     view.timeLeft = run.cleared ? null : timeLeft(run.over ? run.tick + 1 : run.tick);
     view.warning = !run.cleared && inWarning(run.tick);
+    view.blink = run.graceLeft > 0;
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false });
     for (let i = 0; i < view.ghosts.length; i++) {
       const ghost = view.ghosts[i]!; // i is below the length
@@ -271,6 +363,8 @@ export class PlayScene extends Phaser.Scene {
       // A ghost that just started its path again jumps there: no blending across the jump.
       if (run.ghostFrame(i, last) === 0) continue;
       run.ghostPosition(i, before, this.ghostFrom);
+      // Nor across a revive teleport the ghost is replaying.
+      if (distanceSq(this.ghostFrom, ghost) > JUMP_SQ) continue;
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
     this.arena.draw(view, this.time.now);
@@ -311,8 +405,12 @@ export class PlayScene extends Phaser.Scene {
   }
 }
 
-/** `?round=N` starts at round N, for testing; otherwise null (continue the saved progress). */
+/**
+ * `?round=N` starts at round N, on the dev server only (it would unlock rounds and free shields);
+ * otherwise null (continue the saved progress).
+ */
 function startRoundFromUrl(): number | null {
+  if (!import.meta.env.DEV) return null;
   const round = Number(new URLSearchParams(window.location.search).get('round'));
   return Number.isInteger(round) && round >= 1 ? round : null;
 }

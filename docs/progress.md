@@ -11,3 +11,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-28 T17 Sound effects for catching a star and dying
 2026-12-28 T18 Saved progress, stars and coins
 2026-12-28 T19 Juice and tension
+2026-12-28 T20 Shield revive

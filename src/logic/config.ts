@@ -18,6 +18,12 @@ export const GHOST_LOOK_AHEAD_TICKS = 20;
 /** A solid ghost passing this close (centre to centre) without a hit is a near miss. */
 export const NEAR_MISS_DISTANCE = 1_100;
 export const SPARK_EDGE_MARGIN = 1_200;
+/** After a shield revive, ghosts cannot kill for this many ticks. */
+export const REVIVE_GRACE_TICKS = 90;
+/** The revive spot keeps away from where the ghosts will be over this many ticks. */
+export const REVIVE_LOOK_AHEAD_TICKS = 60;
+/** Revive candidates: a square grid with this spacing, inside SPARK_EDGE_MARGIN of the edge. */
+export const REVIVE_GRID_STEP = 1_100;
 export const SPARK_MIN_DISTANCE = 5_000;
 export const SPARK_PLACEMENT_ATTEMPTS = 64;
 export const DAILY_ATTEMPTS = 3;

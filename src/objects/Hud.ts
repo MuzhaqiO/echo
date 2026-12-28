@@ -29,6 +29,7 @@ export class Hud {
   private shownEchoes = '';
   private shownCoins = -1;
   private shownShields = -1;
+  private starsY = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
     const band = { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff', stroke: STROKE, strokeThickness: 5 };
@@ -68,8 +69,13 @@ export class Hud {
     const middle = HUD_BAND_PX + (height - HUD_BAND_PX) * 0.3;
     this.title.setPosition(width / 2, middle - 4).setWordWrapWidth(width - 2 * MARGIN_PX);
     this.subtitle.setPosition(width / 2, middle + 4).setWordWrapWidth(width - 2 * MARGIN_PX);
-    const starsY = middle + 4 + this.subtitle.height + STAR_PX * 0.7;
-    this.stars.forEach((star, i) => star.setPosition(width / 2 + (i - 1) * STAR_PX * 1.15, starsY));
+    this.starsY = middle + 4 + this.subtitle.height + STAR_PX * 0.7;
+    this.stars.forEach((star, i) => star.setPosition(width / 2 + (i - 1) * STAR_PX * 1.15, this.starsY));
+  }
+
+  /** Screen y of the row under the banner, where the stars and buttons go. */
+  get rowY(): number {
+    return this.starsY;
   }
 
   /** Round label (or another mode's label), and the echoes so far against the goal. */

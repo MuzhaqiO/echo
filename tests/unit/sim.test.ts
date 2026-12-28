@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { REVIVE_GRACE_TICKS } from '../../src/logic/config';
+import { REVIVE_CANDIDATES } from '../../src/logic/safeSpot';
 import { createRun, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
 import type { Vec } from '../../src/logic/vec';
 
@@ -113,6 +115,82 @@ describe('death and pickup', () => {
     play(hit, [LEFT, ...repeat(STILL, 19)]); // 660 from the ghost while it phases in
     const result = step(hit, LEFT); // 550 on the tick it turns solid
     expect([result?.death?.cause, result?.nearMiss]).toEqual(['ghost', false]);
+  });
+
+  it('revives after a ghost death at the next tick, keeping the ghosts, far from them', () => {
+    const run = withGhostAtOrigin();
+    play(run, [...repeat(LEFT, 7), ...repeat(STILL, 14)]);
+    expect(run.death).toEqual({ cause: 'ghost', loop: 2, tick: 20 });
+    run.revive();
+    expect([run.alive, run.loop, run.tick, run.ghostCount, run.graceLeft]).toEqual([true, 2, 21, 1, REVIVE_GRACE_TICKS]);
+    expect(run.revives).toEqual([{ loop: 2, tick: 20, input: 68 }]);
+    // On a candidate point, at least as far from the ghost as every other candidate.
+    expect(REVIVE_CANDIDATES).toContainEqual(run.dot);
+    expect(run.dot.x ** 2 + run.dot.y ** 2).toBeGreaterThan(6_000 ** 2);
+    expect(() => run.revive()).toThrow('live');
+  });
+
+  it('lets no ghost kill during the grace ticks, and kills after them', () => {
+    const run = withGhostAtOrigin(sparks({ x: 1_500, y: 0 }, { x: -8_000, y: 8_000 }));
+    play(run, [...repeat(LEFT, 7), ...repeat(STILL, 14)]);
+    run.revive();
+    // Walk back onto the standing ghost (frames 20 to 39 at the origin) and wait there.
+    const back = { x: -Math.sign(run.dot.x) * 110, y: -Math.sign(run.dot.y) * 110 };
+    const ticks: number[] = [];
+    while (run.alive && ticks.length < 400) {
+      const close = Math.abs(run.dot.x) < 110 && Math.abs(run.dot.y) < 110;
+      step(run, close ? { x: -run.dot.x, y: -run.dot.y } : back);
+      ticks.push(run.graceLeft);
+    }
+    expect(run.death?.cause).toBe('ghost');
+    // The killing tick came after grace ran out.
+    expect(ticks.length).toBeGreaterThan(REVIVE_GRACE_TICKS);
+    expect(run.graceLeft).toBe(0);
+  });
+
+  it('revives after a missed spark with the loop clock at tick 0', () => {
+    const run = createRun(1, sparks({ x: 4_400, y: 0 }, { x: 8_000, y: 0 }));
+    play(run, [...TO_FIRST, ...repeat(DOWN, 10), ...repeat(STILL, 470)]); // off the ghost's line
+    expect(run.death).toEqual({ cause: 'missed-spark', loop: 2, tick: 479 });
+    run.revive();
+    expect([run.alive, run.loop, run.tick, run.ghostCount]).toEqual([true, 2, 0, 1]);
+    play(run, repeat(STILL, 479));
+    expect(run.alive).toBe(true);
+    step(run, STILL);
+    expect(run.death?.cause).toBe('missed-spark');
+  });
+
+  it('makes a ghost harmless for 20 ticks after it replays a revive teleport', () => {
+    const run = withGhostAtOrigin(sparks({ x: 1_500, y: 0 }, { x: -8_000, y: 0 }, { x: 8_000, y: 8_000 }));
+    play(run, [...repeat(LEFT, 7), ...repeat(STILL, 14)]);
+    run.revive();
+    const jump = run.tick; // first path frame after the teleport: 21
+    // Walk to the loop 2 spark, wherever the revive put the dot, so loop 2 becomes ghost 1.
+    while (run.loop === 2 && run.alive) {
+      const dx = -8_000 - run.dot.x;
+      const dy = 0 - run.dot.y;
+      step(run, { x: Math.max(-110, Math.min(110, dx)), y: Math.max(-110, Math.min(110, dy)) });
+    }
+    expect([run.loop, run.ghostCount]).toEqual([3, 2]);
+    expect([jump - 1, jump, jump + 19, jump + 20].map((t) => run.ghostSolid(1, t))).toEqual([true, false, false, true]);
+    expect([19, 20].map((t) => run.ghostSolid(1, t))).toEqual([false, true]);
+  });
+
+  it('refuses to revive a live or cleared run, and replays revives', () => {
+    expect(() => createRun(1).revive()).toThrow('live');
+    const cleared = createRun(1, { ...THREE, goal: 1 });
+    play(cleared, [...TO_FIRST, ...TO_SECOND]);
+    expect(cleared.cleared).toBe(true);
+    expect(() => cleared.revive()).toThrow('cleared');
+
+    const run = withGhostAtOrigin();
+    play(run, [...repeat(LEFT, 7), ...repeat(STILL, 14)]);
+    run.revive();
+    play(run, repeat(STILL, 30));
+    const replay = simulate(1, run.inputLog, sparks({ x: 1_500, y: 0 }, { x: -8_000, y: 0 }), run.revives.map((r) => r.input));
+    expect(replay.valid && replay.checksum).toBe(run.checksum());
+    expect(simulate(1, run.inputLog, sparks({ x: 1_500, y: 0 }, { x: -8_000, y: 0 }))).toMatchObject({ valid: false });
+    expect(simulate(1, [STILL, STILL], undefined, [1])).toMatchObject({ valid: false, reason: 'revive while alive' });
   });
 
   it('uses a strict 640 radius for ghosts', () => {

@@ -58,6 +58,12 @@ export class Sfx {
     this.sweep(440, 220, 'triangle', 0, 0.4, 0.8);
   }
 
+  /** A rising shimmer when a shield revives the player. */
+  shield(): void {
+    this.sweep(330, 990, 'triangle', 0, 0.35, 0.7);
+    this.tone(1_320, 'sine', 0.25, 0.25, 0.4);
+  }
+
   /** A short high beep while time runs out. */
   warn(): void {
     this.tone(1_040, 'square', 0, 0.06, 0.25);
