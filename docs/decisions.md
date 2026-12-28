@@ -10,3 +10,8 @@ One line per decision: date, decision, reason.
 - 2026-12-28: A loop ends the moment its spark is picked up, and the new ghost appears then. Ghosts with shorter paths replay them again from the start, harmless for 20 ticks after each restart. Reason: user found waiting out the 8 s loop too slow; looping keeps every ghost moving.
 - 2026-12-28: The next spark is not shown. Reason: user request. Reappear markers and look-ahead are dropped with it, as ghosts now restart at different times.
 - 2026-12-28: Ghosts are drawn 1.6x their hitbox, as big as the player; grazing an edge is forgiven. Replaces the hitbox-size rule above. Reason: user wanted bigger ghosts without a harder game.
+- 2026-12-28: Progress is saved per round; the game never sends you back to round 1, and cleared rounds can be replayed from round select. Reason: user request.
+- 2026-12-28: Each round earns 1 to 3 stars (clear, no shield, under par) and coins. Reason: user picked stars per round to give replay goals.
+- 2026-12-28: A shield revives the player on the spot, at a deterministic safe point with 90 grace ticks, keeping all ghosts. One is free every 5 rounds; more cost coins. Reason: user request; softens deaths at high rounds without resetting them.
+- 2026-12-28: The daily is one scored endless run per UTC day with a streak, no shields; practice on it is unscored. Replaces the 3-attempt plan. Reason: user choice.
+- 2026-12-28: Colours and hats are bought with coins or unlocked by total stars (moved off the cut list). Reason: user picked cosmetics as a long-term goal.

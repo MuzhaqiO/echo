@@ -5,14 +5,14 @@ Working title. Source idea: echo-context.md (revised 2026-12-28). Stack: Phaser 
 Every time you catch a star, a ghost of that run joins the arena; touch any past version of yourself and you die. Round N is cleared by catching a star with N of your ghosts chasing you.
 
 ## Player experience
-Every few seconds the player darts for the star, weaves between ghosts that replay their own old dashes over and over, and picks a route that leaves room for the ghost they are recording right now. A death is always readable (the ghost was solid), and a retry takes under 1 second. The Daily Arena gives everyone the same stars and 3 scored attempts, which is the reason to come back tomorrow.
+Every few seconds the player darts for the star, weaves between ghosts that replay their own old dashes over and over, and picks a route that leaves room for the ghost they are recording right now. A death is always readable (the ghost was solid), and a retry takes under 1 second. Progress is saved per round, every clear earns 1 to 3 stars and coins, coins buy shields and cosmetics, and the Daily gives everyone the same endless run once a day with a streak, which is the reason to come back tomorrow.
 
 ## Core loop
 - **Controls:** relative drag anywhere on screen (touch or mouse): the dot copies the finger's motion, so the finger never covers it. Movement is capped per tick; lifting the finger stops the dot. Arrows/WASD move at the cap. Only the first finger counts.
 - **Rounds and loops:** a *loop* lasts from its start until you catch its spark (at most 480 ticks, 8 s) and leaves one ghost. A *round* is a level: round N starts from 0 (dot at (0, 0), no ghosts) and is cleared by catching the spark of the loop with N ghosts, so it takes N + 1 catches. Each round has its own sparks and its own field background.
 - **Goal each loop:** catch this loop's spark within 480 ticks, and never touch a solid ghost.
-- **Fail state:** touching a solid ghost, or 480 ticks passing without the spark. A death retries the same round from 0 ghosts.
-- **Score:** highest round cleared. Tiebreak (inside a round run): spark ticks, the sum over completed loops of the tick index (0 to 479) at which the spark was collected; lower wins.
+- **Fail state:** touching a solid ghost, or 480 ticks passing without the spark. A death retries the same round from 0 ghosts, unless the player spends a shield to revive on the spot (keeping every ghost).
+- **Score:** rounds keep their best stars (1 cleared, 2 cleared without a shield, 3 also within par spark ticks). Spark ticks: the sum over completed loops of the tick index (0 to 479) at which the spark was collected; lower is faster. The daily scores catches (loops survived).
 - **Exact rules (all in `src/logic/`, pure TypeScript, no Phaser):**
   - Fixed 60 ticks per second, independent of frame rate. A loop is ticks 0 to at most 479; it ends on the tick its spark is picked up.
   - Integer positions; the arena is a circle of radius 10 000 units around (0, 0). A round's run starts with the dot at (0, 0); between loops the dot keeps its position.
@@ -21,21 +21,27 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - When loop N ends, its recorded positions (ticks 0 to the pickup tick, length L) become ghost N. In every later loop, at tick t ghost k is at its position for tick t mod L_k: a ghost whose path is shorter than the loop so far starts it again from the beginning.
   - A ghost is harmless (drawn faded) during the first 20 ticks of its path, every time it starts it (so at every loop start and after every restart), and solid otherwise. Death when distance² < (dot radius + ghost radius)² with any solid ghost. Ghost collision is checked before the spark.
   - Sparks come from the round seed alone (`roundSeed(seed, round)`, so a retry sees the same sparks): center within 8 800 of (0, 0), at least 5 000 from the previous spark (loop 1: from (0, 0)).
+  - **Revive:** only while dead. The dot moves to the safest point of a fixed candidate grid inside radius 8 800 (the one whose nearest ghost over the next 60 ticks is farthest; ties to the lowest index), then 90 grace ticks follow in which ghosts cannot kill. After a ghost death the loop goes on at the next tick; after a missed spark (or a death on tick 479) the loop clock restarts at tick 0 and the current path is cleared. Each revive's tick is recorded for replays.
   - A run is seed + input log (one capped vector per tick). Replays and a future server re-simulate the same log. Rules use only integer `+ - * /`, `Math.floor`/`Math.trunc`, `Math.sqrt` and 32-bit integer ops; never `Math.random`, `Math.sin` or `Math.cos`.
 
 ## MVP features (at most 5)
 1. **Core loop:** circular arena, relative drag + keyboard control, mandatory spark per loop, ghosts replaying past loops, rounds cleared by surviving N ghosts, death retries the round, deterministic tick simulation.
-2. **Ghost readability:** faded phase-in, short trails, fading with a minimum opacity.
-3. **Daily + practice modes:** daily seed from the UTC date with 3 scored attempts, unlimited practice with random seeds, game over and retry under 1 s.
-4. **Local boards + replays:** today's, this week's and all-time best in localStorage, a list of past daily runs, replays of today's best and the all-time best.
-5. **Game feel:** generated sound effects, vibration, screen shake and hit-stop on death.
+2. **Progress and economy:** every round saved with its best stars, coins per clear, shields (free every 5 rounds, or bought) that revive on the spot, round select to replay any cleared round.
+3. **Game feel:** generated sounds, star-burst particles, "Quick!" and "Close!" pops, timer ring, hit-stop, shake and vibration on death.
+4. **Daily challenge:** one scored endless run a day on the UTC daily seed, no shields, a day streak; unscored practice on the same seed.
+5. **Cosmetics:** player colours and hats bought with coins or unlocked by total stars.
+
+## Progress and economy (numbers in config.ts)
+- **Stars:** 1 for a clear, 2 for a clear without a shield, 3 for that plus spark ticks <= 180 x (N + 1) in round N. A round keeps its best.
+- **Coins:** first clear of round N gives 10 + 2N, a replay clear 3; each newly earned star 5; each "Quick!" catch (under 90 ticks) and each "Close!" near miss 1. Daily: 1 per catch + 5 x min(streak, 7).
+- **Shields:** a free one on the first clear of rounds 5, 10, 15...; 60 coins in the shop; at most 9 held; not usable in the daily.
+- **Saved** in localStorage key `echo.v1`; corrupt data gives a fresh save and never an error.
 
 ## Modes and screens
 - **Boot:** draws textures in code, goes to Menu.
-- **Menu:** Daily (attempts left, UTC date), Practice, today/week/all-time bests, last 10 daily runs, Watch buttons for saved replays, sound and vibration toggles.
-- **Play:** one scene for daily, practice and replay modes; field backdrop, arena, player ghost, sparks, ghosts, HUD ("Round N", "Echoes k / N", timer ring around the arena edge), banners for round start, clear and death.
-- **Game over (panel over Play):** cause of death, rounds survived, spark ticks, today's best or "New best", Retry and Menu.
-- **Daily rules:** an attempt counts the moment round 1 starts; its result is saved at every round end and at death. Day and week (ISO, Monday start) are UTC. Practice is never saved.
+- **Menu:** title, "Play: Round N" (the next uncleared round), Rounds (paged round select with stars), Daily (play, or done with streak and time to the next one), Shop (shields, colours, hats), coins and shields, sound toggle.
+- **Play:** one scene for rounds and the daily; field backdrop, arena, player ghost, sparks, ghosts, HUD (round or daily, echoes, coins, shields, timer ring around the arena edge), banners for round start, clear (stars, coins) and death (Use shield / Retry), a back button to the Menu.
+- **Daily rules:** one scored try per UTC day, counted the moment it starts (closing the tab still uses it). Endless: score is catches. The streak grows on consecutive UTC days, and resets after a missed day. After the scored try, practice on the same seed is unlimited and never saved.
 
 ## Rules in numbers (tuning)
 All live in `src/logic/config.ts`.
@@ -55,7 +61,7 @@ All live in `src/logic/config.ts`.
 | Spark edge margin | 1 200 | Spark center within 8 800 of the middle |
 | Min distance between sparks | 5 000 | Forces travel every round |
 | Spark placement attempts | 64, then fallback | Rejection sampling always ends |
-| Daily attempts | 3 | Tests play, not memorising the seed |
+| Daily scored tries | 1 | One shot a day; practice is free |
 | Daily seed | FNV-1a 32-bit of "echo-v1-YYYY-MM-DD" (UTC) | Same arena for everyone; bump "v1" when rules change |
 | Drag gain | 100 % of finger motion | 1:1 feel on screen |
 | Max catch-up ticks per frame | 5 | Slow frames slow the game instead of teleporting |
@@ -87,12 +93,11 @@ All live in `src/logic/config.ts`.
 - Online leaderboards: needs a server that re-simulates seed + input logs; v1 rules are already deterministic for it.
 - Friends boards: depends on online boards.
 - PWA and Android APK: studio Phase 2.
-- Cosmetics: no reason to unlock them before retention is proven.
 - Clip export: replays exist in-game first.
 - Shrinking ghosts or growing arena: only if top play plateaus.
 
 ## Open questions
-- Daily attempts and boards were designed for one endless run. Now that a death retries the round, what is a daily attempt (3 lives across rounds? 3 runs from round 1?) and what is ranked? Decide before T06.
+- Daily attempts: decided 2026-12-28, one scored endless run a day with a streak (no shields).
 - Dot readability on small phones: decided 2026-12-28, the dot and the ghosts are drawn 1.6x their hitbox. Confirm in the phone pass.
 - Does a fast catch beat a careful one? Short loops make short, frequently restarting ghosts; the balance sim decides.
 - "Echo" is a crowded store name; working title only. Search stores for similar "ghost / past self" games before any store release.

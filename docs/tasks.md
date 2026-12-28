@@ -89,6 +89,69 @@ Acceptance:
 - `sparkPitch(loop)` is 660 Hz on loop 1, one semitone higher per loop, 1 320 Hz from loop 13 on (unit tested).
 - Audio unlocks on the first pointer or key input; without an AudioContext every sound call is a no-op; Phaser's own audio is off; the smoke tests pass with 0 console errors.
 
+## T18: Saved progress, stars and coins
+Status: open
+Files: src/logic/progress.ts, src/logic/config.ts, src/storage.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/progress.test.ts, tests/unit/storage.test.ts
+Depends: T17
+Acceptance:
+- `starsFor({ round, sparkTicks, shieldsUsed })` gives 1 with a shield used, 2 without, 3 without and with spark ticks <= 180 x (round + 1) (unit tested at the par boundary).
+- `applyClear(progress, round, clear)` keeps a round's best stars, adds 10 + 2N coins on a first clear (3 on a replay) plus 5 per newly earned star, and on the first clear of every 5th round adds a shield, at most 9; it never mutates its input (unit tested).
+- `nextUnplayedRound(progress)` is the first round without stars (1 for a fresh save).
+- Storage keeps one localStorage key `echo.v1` `{ version, progress, daily, settings }`; corrupt JSON, a wrong version, a missing localStorage or a quota error gives a fresh save and throws nothing (unit tested with a fake storage).
+- Play starts at the next unplayed round (`?round=N` overrides), saves on every clear, and survives a reload; the clear banner shows 1 to 3 stars popping in and "+N coins"; the HUD shows coins and shields; the smoke tests pass.
+
+## T19: Juice and tension
+Status: open
+Files: src/logic/sim.ts, src/logic/config.ts, src/logic/feel.ts, src/objects/Effects.ts, src/objects/Arena.ts, src/objects/Sfx.ts, src/scenes/PlayScene.ts, tests/unit/sim.test.ts, tests/unit/feel.test.ts
+Depends: T18
+Acceptance:
+- `StepResult.nearMiss` is true on the tick a solid ghost first comes within the near-miss distance without a hit, at most once per ghost per pass of its path; a hit is never a near miss (unit tested). The golden checksum is unchanged.
+- A catch bursts star particles and pops the player; a catch under 90 ticks shows "Quick!" and a near miss "Close!", each worth 1 coin added at the end of the round attempt.
+- A timer ring around the arena edge empties over 480 ticks and turns #ff4d6d in the last 120 with a warning beep every 30 ticks (`warnBeep(tick)` unit tested).
+- On death: 100 ms hit-stop, then a 250 ms camera shake at 0.012; `navigator.vibrate` 15 ms on a catch and 120 ms on death where supported; the death pause is 500 ms and a tap skips the clear and death banners.
+- Effects read sim results only; the smoke tests pass with 0 console errors.
+
+## T20: Shield revive
+Status: open
+Files: src/logic/sim.ts, src/logic/safeSpot.ts, src/logic/config.ts, src/scenes/PlayScene.ts, src/objects/Hud.ts, src/objects/Arena.ts, tests/unit/sim.test.ts, tests/unit/safeSpot.test.ts
+Depends: T19
+Acceptance:
+- `run.revive()` throws on a live or cleared run; after a ghost death it keeps the ghost count, moves the dot to `safeSpot` and goes on at the next tick; after a missed spark (or a death on tick 479) the loop clock restarts at tick 0 with the current path cleared.
+- For 90 ticks after a revive ghosts cannot kill; a hit after that kills (unit tested). Revive ticks are recorded and the checksum counts them; runs without a revive keep the golden checksum.
+- `safeSpot` is deterministic, returns a grid point inside radius 8 800 and maximises the nearest-ghost distance over the next 60 ticks (unit tested against a brute-force check).
+- On death with a shield held (not in the daily), Play offers "Use shield (n)" and "Retry"; using one spends it (saved) and blinks the player during grace; without a shield the round restarts as before.
+- A teleport or a ghost replaying it is never blended across; the smoke tests pass.
+
+## T21: Menu, round select and shop
+Status: open
+Files: src/scenes/MenuScene.ts, src/scenes/BootScene.ts, src/scenes/PlayScene.ts, src/objects/Button.ts, src/logic/shop.ts, src/main.ts, src/global.d.ts, tests/unit/shop.test.ts, tests/smoke/play.mjs
+Depends: T20
+Acceptance:
+- Boot goes to Menu (unless `?round=N`), which sets `__GAME_READY__` and `__GAME_STATE__ = { scene: 'Menu', ... }`; the smoke and playthrough tests pass through it.
+- Menu shows the title, "Play: Round N", Rounds, Daily, Shop, coins, shields and a sound toggle (saved in settings).
+- Round select shows paged tiles with each round's stars and theme colour; rounds past the next unplayed one are locked; picking a round plays it.
+- `buyShield(progress)` costs 60 coins, fails without enough coins or at 9 shields, never mutates its input (unit tested); the shop shows it.
+- Play has a back button to the Menu.
+
+## T22: Daily challenge and streak
+Status: open
+Files: src/logic/daily.ts, src/logic/config.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/objects/Hud.ts, src/storage.ts, tests/unit/daily.test.ts
+Depends: T21
+Acceptance:
+- `streakAfter(lastDay, today, streak)`: the next UTC day gives streak + 1, the same day leaves it, any gap or no last day gives 1; `canPlayScored(daily, today)` is false once today's try started; `msUntilUtcMidnight` (unit tested with fixed dates).
+- The daily is an endless run on `dailySeed(today)` with no shields; the HUD shows "Daily" and the catches; on death a banner shows catches, today's best, the streak and coins, then the Menu.
+- The scored try is saved as started the moment it starts; afterwards the Menu's Daily button shows done, the streak and the time to the next one, and offers unscored practice on the same seed.
+- Coins: 1 per catch + 5 x min(streak, 7); the smoke tests pass.
+
+## T23: Hats and colours
+Status: open
+Files: src/logic/cosmetics.ts, src/objects/textures.ts, src/objects/Arena.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/cosmetics.test.ts
+Depends: T22
+Acceptance:
+- A catalogue of 6 colours and 6 hats with a coin price or a total-star unlock; `buyCosmetic` and `equip` are pure, refuse unknown, unaffordable or locked items, and never mutate input (unit tested).
+- One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
+- The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
+
 ## T04: Draw ghosts with trails, look-ahead, phase-in and reappear markers
 Status: open
 Files: src/logic/ghostView.ts, src/objects/GhostLayer.ts, src/scenes/PlayScene.ts, tests/unit/ghostView.test.ts
@@ -102,7 +165,7 @@ Acceptance:
 Notes: Reword before starting: since T16 markers, look-ahead and the next-spark preview are dropped (ghosts restart at different times), so T04 is trails and opacity by age only. GDD "Ghost readability" feature and tuning rows. The player dot is drawn above all ghosts. Since T14, phase-in ghosts are faded sheet ghosts rather than hollow rings, and since T15 the colour comes from the round theme: age shows as opacity only.
 
 ## T05: Add death, game over, fast restart and the HUD
-Status: open
+Status: superseded by T18-T23 (retry under 1 s, storage safety, timer ring and vibration carried over)
 Files: src/logic/result.ts, src/objects/Hud.ts, src/objects/GameOverPanel.ts, src/scenes/PlayScene.ts, tests/unit/result.test.ts
 Depends: T04
 Acceptance:
@@ -114,7 +177,7 @@ Acceptance:
 Notes: Retry resets the run state in place rather than restarting the Phaser scene, to stay under 1 s. Reword before starting: since T13 a death retries the same round (game round = level, loop = 480 ticks), and score is the highest round cleared.
 
 ## T06: Save daily runs and rank local boards
-Status: open
+Status: superseded by T18-T23 (retry under 1 s, storage safety, timer ring and vibration carried over)
 Files: src/logic/boards.ts, src/logic/runCodec.ts, src/storage.ts, src/scenes/PlayScene.ts, src/objects/GameOverPanel.ts, tests/unit/boards.test.ts, tests/unit/runCodec.test.ts
 Depends: T05
 Acceptance:
@@ -127,7 +190,7 @@ Acceptance:
 Notes: Until T07 there is no menu: Play starts a daily attempt while attempts remain, otherwise practice. GDD "Modes and screens / Daily rules". Reword before starting (T06 to T08): what a daily attempt is now that a death retries the round is an open GDD question.
 
 ## T07: Add the menu with Daily, Practice and local boards
-Status: open
+Status: superseded by T18-T23 (retry under 1 s, storage safety, timer ring and vibration carried over)
 Files: src/scenes/MenuScene.ts, src/scenes/BootScene.ts, src/scenes/PlayScene.ts, src/objects/GameOverPanel.ts, src/main.ts, src/logic/seed.ts, tests/unit/seed.test.ts
 Depends: T06
 Acceptance:
@@ -139,7 +202,7 @@ Acceptance:
 Notes: After a daily death, Retry starts the next attempt if one is left; otherwise it reads "Practice".
 
 ## T08: Add the replay viewer for saved runs
-Status: open
+Status: superseded by T18-T23 (retry under 1 s, storage safety, timer ring and vibration carried over)
 Files: src/logic/replay.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, tests/unit/replay.test.ts
 Depends: T07
 Acceptance:
@@ -151,7 +214,7 @@ Acceptance:
 Notes: Same data drives play and replay (GDD "Exact rules": a run is seed + input log).
 
 ## T09: Add sound, vibration, screen shake and hit-stop
-Status: open
+Status: superseded by T18-T23 (retry under 1 s, storage safety, timer ring and vibration carried over)
 Files: src/objects/Sfx.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/storage.ts, src/logic/config.ts, tests/unit/sfx.test.ts
 Depends: T08
 Acceptance:
