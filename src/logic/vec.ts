@@ -6,6 +6,12 @@ export interface Vec {
   readonly y: number;
 }
 
+/** A vector to write into, where allocating a new one every frame would cost too much. */
+export interface MutableVec {
+  x: number;
+  y: number;
+}
+
 export function distanceSq(a: Vec, b: Vec): number {
   const dx = a.x - b.x;
   const dy = a.y - b.y;

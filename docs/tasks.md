@@ -28,7 +28,7 @@ Acceptance:
 Notes: Sparks never depend on the player's position (GDD fairness). Random practice seeds come from `crypto.getRandomValues` in the client, never from src/logic.
 
 ## T03: Make the first playable Play scene
-Status: open
+Status: done
 Files: src/scenes/PlayScene.ts, src/objects/Arena.ts, src/objects/Controls.ts, src/logic/ticker.ts, src/main.ts, src/global.d.ts, tests/unit/ticker.test.ts; delete src/logic/score.ts and tests/unit/score.test.ts
 Depends: T02
 Acceptance:
@@ -143,5 +143,6 @@ Depends: T01
 Acceptance:
 - Ghost collision reads the stored Int32Array paths directly: no closure or `{x, y}` object is created per ghost per tick in `step`.
 - A new test collects the spark on tick 479 and expects the round to end normally with `sparkTicks` 479 (spark check happens before the round-end check).
+- A test checks that `ghostPosition(i, tick, out)` fills and returns the same `out` object (from the T03 review).
 - The golden checksum test still passes unchanged.
 Notes: From the T01 code review (nice-to-have). Do after T10 if the balance sim is slow; otherwise any time.

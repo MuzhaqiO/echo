@@ -10,7 +10,7 @@ import {
   START_Y,
 } from './config';
 import { createSparkSequence } from './sparks';
-import { capInput, clampToArena, distanceSq, type Vec } from './vec';
+import { capInput, clampToArena, distanceSq, type MutableVec, type Vec } from './vec';
 
 export type DeathCause = 'ghost' | 'missed-spark';
 
@@ -105,13 +105,19 @@ export class Run {
     return this.#inputLog;
   }
 
-  /** Position of ghost `index` (0 is the round 1 ghost) at a tick of any later round. */
-  ghostPosition(index: number, tick: number): Vec {
+  /**
+   * Position of ghost `index` (0 is the round 1 ghost) at a tick of any later round.
+   * Writes into `out` and returns it when given.
+   */
+  ghostPosition(index: number, tick: number, out?: MutableVec): Vec {
     const path = this.#ghosts[index];
     const x = path?.[tick * 2];
     const y = path?.[tick * 2 + 1];
     if (x === undefined || y === undefined) throw new RangeError(`no ghost ${index} at tick ${tick}`);
-    return { x, y };
+    if (!out) return { x, y };
+    out.x = x;
+    out.y = y;
+    return out;
   }
 
   /** Simulates one tick. Does nothing and returns null once the run is over. */
