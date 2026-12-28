@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRun, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
+import { createRun, ghostsSolidAt, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
 import type { Vec } from '../../src/logic/vec';
 
 const ORIGIN: Vec = { x: 0, y: 0 };
@@ -193,5 +193,11 @@ describe('simulate', () => {
   it('rejects inputs after death', () => {
     const dead = sparks({ x: 8_000, y: 0 });
     expect(simulate(1, repeat(STILL, 481), dead)).toMatchObject({ valid: false, index: 480 });
+  });
+});
+
+describe('ghostsSolidAt', () => {
+  it('is false for ticks 0 to 19 and true from 20', () => {
+    expect([0, 19, 20, 479].map(ghostsSolidAt)).toEqual([false, false, true, true]);
   });
 });

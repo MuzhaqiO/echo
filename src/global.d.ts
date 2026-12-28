@@ -20,6 +20,8 @@ interface GameState {
   alive: boolean;
   /** Highest round cleared. */
   score: number;
+  /** This loop's spark in arena units, null once collected. */
+  spark: { x: number; y: number } | null;
   /** Dot center in arena units. */
   dot: { x: number; y: number };
 }

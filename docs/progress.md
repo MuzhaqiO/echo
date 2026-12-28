@@ -5,3 +5,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-28 T02 Derive the daily seed and place sparks
 2026-12-28 T03 Make the first playable Play scene
 2026-12-28 T13 Rounds that start from 0 and are cleared by surviving N ghosts
+2026-12-28 T14 Draw real ghosts, a living player ghost and a star spark

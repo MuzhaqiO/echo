@@ -1,5 +1,6 @@
-// Boot: makes any code-drawn textures, then starts the game.
+// Boot: makes the code-drawn textures, then starts the game.
 import Phaser from 'phaser';
+import { makeTextures } from '../objects/textures';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -7,6 +8,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    makeTextures(this);
     this.scene.start('Play');
   }
 }

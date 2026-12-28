@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { DEATH_PAUSE_MS, ROUND_CLEAR_MS, ROUND_INTRO_MS } from '../logic/config';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed } from '../logic/seed';
-import { createRun, step, type Run } from '../logic/sim';
+import { createRun, ghostsSolidAt, step, type Run } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import type { MutableVec, Vec } from '../logic/vec';
 import { Arena } from '../objects/Arena';
@@ -33,6 +33,7 @@ export class PlayScene extends Phaser.Scene {
     spark: null as Vec | null,
     nextSpark: { x: 0, y: 0 } as Vec,
     ghosts: [] as MutableVec[],
+    ghostsSolid: false,
   };
   private readonly ghostFrom: MutableVec = { x: 0, y: 0 };
 
@@ -142,6 +143,7 @@ export class PlayScene extends Phaser.Scene {
     this.blend(this.previousDot, run.dot, alpha, view.dot);
     view.spark = run.sparkCollected ? null : run.spark;
     view.nextSpark = run.nextSpark;
+    view.ghostsSolid = ghostsSolidAt(last);
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0 });
     for (let i = 0; i < view.ghosts.length; i++) {
       const ghost = view.ghosts[i]!; // i is below the length
@@ -149,7 +151,7 @@ export class PlayScene extends Phaser.Scene {
       run.ghostPosition(i, last, ghost);
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
-    this.arena.draw(view);
+    this.arena.draw(view, this.time.now);
     this.hud.show(this.round, run.ghostCount, goalFor(this.round));
   }
 
@@ -174,6 +176,7 @@ export class PlayScene extends Phaser.Scene {
       sparkCollected: run.sparkCollected,
       alive: run.alive,
       score: this.bestCleared,
+      spark: run.sparkCollected ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
     };
   }

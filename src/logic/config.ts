@@ -37,3 +37,8 @@ export const NEXT_SPARK_ALPHA = 0.25;
 export const ROUND_INTRO_MS = 1_200;
 export const ROUND_CLEAR_MS = 1_200;
 export const DEATH_PAUSE_MS = 800;
+/** Ghost opacity once solid, and while phasing in (harmless). */
+export const GHOST_SOLID_ALPHA = 0.85;
+export const GHOST_PHASE_IN_ALPHA = 0.35;
+/** Ghosts bob up and down by this share of their radius (drawing only). */
+export const GHOST_BOB_FRACTION = 0.08;

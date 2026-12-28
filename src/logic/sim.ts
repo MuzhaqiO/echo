@@ -204,7 +204,7 @@ export class Run {
   }
 
   #hitsGhost(tick: number): boolean {
-    if (tick < GHOST_PHASE_IN_TICKS) return false;
+    if (!ghostsSolidAt(tick)) return false;
     return this.#ghosts.some((_, i) => distanceSq(this.#dot, this.ghostPosition(i, tick)) < GHOST_HIT_SQ);
   }
 
@@ -217,6 +217,11 @@ export class Run {
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
   }
+}
+
+/** Ghosts can kill from tick GHOST_PHASE_IN_TICKS of every loop; before that they are phasing in. */
+export function ghostsSolidAt(tick: number): boolean {
+  return tick >= GHOST_PHASE_IN_TICKS;
 }
 
 /** Live input may be fractional or broken; the rules only take integers. */

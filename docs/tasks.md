@@ -52,8 +52,8 @@ Acceptance:
 Notes: Game rounds are levels (docs/decisions.md 2026-12-28). `?round=N` starts at round N, for testing.
 
 ## T14: Draw real ghosts, a living player ghost and a star spark
-Status: open
-Files: src/scenes/BootScene.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/logic/config.ts
+Status: done
+Files: src/objects/textures.ts, src/scenes/BootScene.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/logic/config.ts, src/logic/sim.ts
 Depends: T13
 Acceptance:
 - Boot draws the `ghost`, `player` and `spark` textures in code: a sheet ghost with a round dome, a 3-scallop wavy hem, dark oval eyes and an outline; the player is the same shape in coral #ff7a59 with a white outline; the spark is a glowing yellow star.

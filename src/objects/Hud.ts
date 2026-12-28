@@ -37,7 +37,8 @@ export class Hud {
     this.height = height;
     this.round.setPosition(MARGIN_PX, HUD_BAND_PX / 2);
     this.echoes.setPosition(width - MARGIN_PX, HUD_BAND_PX / 2);
-    const middle = HUD_BAND_PX + (height - HUD_BAND_PX) / 2;
+    // A third of the way down the play area, clear of the player, who starts in the middle.
+    const middle = HUD_BAND_PX + (height - HUD_BAND_PX) * 0.3;
     this.title.setPosition(width / 2, middle - 4).setWordWrapWidth(width - 2 * MARGIN_PX);
     this.subtitle.setPosition(width / 2, middle + 4).setWordWrapWidth(width - 2 * MARGIN_PX);
   }
