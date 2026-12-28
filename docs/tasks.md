@@ -135,7 +135,7 @@ Acceptance:
 - Play has a back button to the Menu.
 
 ## T22: Daily challenge and streak
-Status: open
+Status: done
 Files: src/logic/daily.ts, src/logic/config.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/objects/Hud.ts, src/storage.ts, tests/unit/daily.test.ts
 Depends: T21
 Acceptance:

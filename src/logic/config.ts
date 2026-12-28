@@ -71,6 +71,12 @@ export const COINS_PER_NEW_STAR = 5;
 export const FREE_SHIELD_EVERY = 5;
 export const MAX_SHIELDS = 9;
 export const SHIELD_PRICE = 60;
+/** Daily coins: this many per catch, plus DAILY_STREAK_COINS per streak day up to DAILY_STREAK_CAP. */
+export const DAILY_COINS_PER_CATCH = 1;
+export const DAILY_STREAK_COINS = 5;
+export const DAILY_STREAK_CAP = 7;
+/** The daily result banner shows this long (a tap skips it). */
+export const DAILY_RESULT_MS = 3_000;
 
 // Game feel (docs/GDD.md "Progress and economy" and T19). Drawing and sound only.
 

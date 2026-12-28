@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import {
   BANNER_SKIP_AFTER_MS,
   CAMPAIGN_SEED,
+  DAILY_RESULT_MS,
   DEATH_PAUSE_MS,
   HIT_STOP_MS,
   POP_COINS,
@@ -13,9 +14,11 @@ import {
   VIBRATE_CATCH_MS,
   VIBRATE_DEATH_MS,
 } from '../logic/config';
+import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
+import { dailySeed, dayKey } from '../logic/seed';
 import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
@@ -41,7 +44,12 @@ const JUMP_SQ = (SPEED_CAP * 2) ** 2;
 /** What the Menu asks Play to start. */
 export interface PlayData {
   readonly round?: number;
+  /** 'daily' plays today's scored try if it is still to play, otherwise unscored practice. */
+  readonly mode?: 'rounds' | 'daily';
 }
+
+/** rounds: the campaign; daily: today's scored endless try; practice: the same run, unscored. */
+type Mode = 'rounds' | 'daily' | 'practice';
 
 const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
@@ -66,6 +74,7 @@ export class PlayScene extends Phaser.Scene {
   private menuButton!: Button;
   /** Round asked for by the Menu, or null to continue the saved progress. */
   private askedRound: number | null = null;
+  private mode: Mode = 'rounds';
   private run!: Run; // set in create(), before the first update()
   private previousDot!: Vec; // set with `run`
   private ticker!: Ticker;
@@ -91,6 +100,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   init(data: PlayData): void {
+    this.mode = data.mode === 'daily' ? 'daily' : 'rounds';
     this.askedRound = data.round !== undefined && Number.isInteger(data.round) && data.round >= 1 ? data.round : null;
   }
 
@@ -111,7 +121,8 @@ export class PlayScene extends Phaser.Scene {
     this.showChoice(false);
     this.menuButton = new Button(this, 'Menu', { width: 84, height: 38, color: 0x6b5ca5, fontPx: 18 }, () => this.toMenu()).setDepth(12);
     this.layout(this.scale.width, this.scale.height);
-    this.startRound();
+    if (this.mode === 'rounds') this.startRound();
+    else this.startDaily();
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.askSkip, this);
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
@@ -149,18 +160,21 @@ export class PlayScene extends Phaser.Scene {
   /** Sound, effects, rewards and phase changes for one simulated tick. */
   private react(result: StepResult, spark: Vec): void {
     const { settings } = this.store.save;
+    // Practice is unscored: its pops show without coins.
+    const pop = this.mode === 'practice' ? 0 : POP_COINS;
+    const popText = pop > 0 ? ` +${pop}` : '';
     if (result.nearMiss && !result.death) {
-      this.bonusCoins += POP_COINS;
+      this.bonusCoins += pop;
       this.sfx.pop();
-      this.popAtPlayer(`Close! +${POP_COINS}`, CLOSE_COLOR);
+      this.popAtPlayer(`Close!${popText}`, CLOSE_COLOR);
     }
     if (result.pickedSpark) {
       this.effects.starBurst(this.arena.screenX(spark), this.arena.screenY(spark), this.burstScale());
       this.arena.popPlayer(this.time.now);
       this.effects.vibrate(VIBRATE_CATCH_MS, settings.vibration);
       if (isQuickCatch(result.tick)) {
-        this.bonusCoins += POP_COINS;
-        this.popAtPlayer(`Quick! +${POP_COINS}`, QUICK_COLOR);
+        this.bonusCoins += pop;
+        this.popAtPlayer(`Quick!${popText}`, QUICK_COLOR);
       }
     }
 
@@ -184,15 +198,16 @@ export class PlayScene extends Phaser.Scene {
       if (caught) this.sfx.caught();
       else this.sfx.missed();
       this.effects.vibrate(VIBRATE_DEATH_MS, settings.vibration);
-      const coins = this.bonusCoins;
-      this.bonusCoins = 0;
-      if (coins > 0) this.store.update((save) => ({ ...save, progress: addCoins(save.progress, coins) }));
+      const title = caught ? 'Caught by your echo' : 'Missed the spark';
       // Frozen for the hit-stop first; the shake and the banner follow.
-      this.enter('dead', HIT_STOP_MS + DEATH_PAUSE_MS);
-      this.deathBanner = [
-        caught ? 'Caught by your echo' : 'Missed the spark',
-        `Retry round ${this.round}${coins > 0 ? `  ${coinText(coins)}` : ''}`,
-      ];
+      if (this.mode === 'rounds') {
+        const coins = this.payBonus();
+        this.enter('dead', HIT_STOP_MS + DEATH_PAUSE_MS);
+        this.deathBanner = [title, `Retry round ${this.round}${coins > 0 ? `  ${coinText(coins)}` : ''}`];
+      } else {
+        this.enter('dead', HIT_STOP_MS + DAILY_RESULT_MS);
+        this.deathBanner = [title, this.endDaily()];
+      }
     } else if (result.pickedSpark) {
       this.sfx.star(result.loop);
     } else if (warnBeep(result.tick)) {
@@ -212,7 +227,7 @@ export class PlayScene extends Phaser.Scene {
       const [title, retryText] = this.deathBanner;
       this.deathBanner = null;
       const { shields } = this.store.save.progress;
-      if (shields > 0 && this.run.ghostCount > 0) {
+      if (this.mode === 'rounds' && shields > 0 && this.run.ghostCount > 0) {
         const echoes = this.run.ghostCount;
         this.hud.banner(title, `Keep your ${echoes} ${echoes === 1 ? 'echo' : 'echoes'} with a shield?`);
         this.shieldButton.setLabel(`Use shield (${shields})`);
@@ -237,11 +252,69 @@ export class PlayScene extends Phaser.Scene {
       this.ticker = new Ticker();
       this.hud.hideBanner();
       this.enter('playing', 0);
+    } else if (this.mode === 'daily') {
+      this.scene.start('Menu');
+      return;
+    } else if (this.mode === 'practice') {
+      this.startDaily();
     } else {
       this.round = nextRound(this.round, this.phase === 'cleared' ? 'cleared' : 'died');
       this.startRound();
     }
     this.publishState();
+  }
+
+  /** Saves the pop coins of this attempt; returns them. */
+  private payBonus(): number {
+    const coins = this.bonusCoins;
+    this.bonusCoins = 0;
+    if (coins > 0) this.store.update((save) => ({ ...save, progress: addCoins(save.progress, coins) }));
+    return coins;
+  }
+
+  /**
+   * Today's endless run on the daily seed. The scored try is saved as used the moment it starts;
+   * once it is used, the same run is unscored practice.
+   */
+  private startDaily(): void {
+    const now = new Date();
+    const today = dayKey(now);
+    if (this.mode === 'daily' && !canPlayScored(this.store.save.daily, today)) this.mode = 'practice';
+    if (this.mode === 'daily') this.store.update((save) => ({ ...save, daily: startScored(save.daily, today) }));
+    const seed = dailySeed(now);
+    this.run = createRun(seed);
+    this.previousDot = this.run.dot;
+    this.view.ghosts.length = 0;
+    this.bonusCoins = 0;
+    this.shieldsUsed = 0;
+    this.deathBanner = null;
+    this.showChoice(false);
+    // A field of its own for the day.
+    const field = (seed % 8) + 1;
+    this.backdrop.show(field, 0);
+    this.arena.setGhostTint(themeFor(field).ghostTint);
+    this.enter('intro', ROUND_INTRO_MS * 2);
+    if (this.mode === 'daily') this.hud.banner('Daily challenge', 'One try today: catch as many stars as you can');
+    else this.hud.banner('Daily practice', "Not scored: today's try is done");
+    this.publishState();
+  }
+
+  /** Ends a daily or practice run: saves the scored result and coins; returns the banner line. */
+  private endDaily(): string {
+    const catches = this.run.loopsSurvived;
+    const plural = catches === 1 ? 'catch' : 'catches';
+    if (this.mode === 'practice') {
+      this.bonusCoins = 0;
+      return `${catches} ${plural} (practice)`;
+    }
+    const today = dayKey(new Date());
+    const streak = currentStreak(this.store.save.daily, today);
+    const coins = dailyCoins(catches, streak) + this.bonusCoins;
+    this.bonusCoins = 0;
+    const newBest = catches > this.store.save.daily.best;
+    this.store.update((save) => ({ ...save, daily: finishScored(save.daily, catches), progress: addCoins(save.progress, coins) }));
+    const { best } = this.store.save.daily;
+    return `${catches} ${plural}  ·  best ${best}  ·  streak ${streak}\n${newBest ? 'New best!  ' : ''}${coinText(coins)}`;
   }
 
   /** A fresh run for the current round: dot at the start, no ghosts, intro banner. */
@@ -292,9 +365,9 @@ export class PlayScene extends Phaser.Scene {
 
   /** Leaves the attempt: coins from pops so far are kept. */
   private toMenu(): void {
-    const coins = this.bonusCoins;
-    this.bonusCoins = 0;
-    if (coins > 0) this.store.update((save) => ({ ...save, progress: addCoins(save.progress, coins) }));
+    // Leaving the scored daily try ends it with the catches so far.
+    if (this.mode === 'daily' && this.run.alive) this.endDaily();
+    else if (this.mode === 'rounds') this.payBonus();
     this.scene.start('Menu');
   }
 
@@ -396,8 +469,8 @@ export class PlayScene extends Phaser.Scene {
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
     this.arena.draw(view, this.time.now);
-    const goal = goalFor(this.round);
-    this.hud.show(`Round ${this.round}`, `Echoes ${run.ghostCount} / ${goal}`);
+    if (this.mode === 'rounds') this.hud.show(`Round ${this.round}`, `Echoes ${run.ghostCount} / ${goalFor(this.round)}`);
+    else this.hud.show(this.mode === 'daily' ? 'Daily' : 'Practice', `Catches ${run.loopsSurvived}`);
     const { progress } = this.store.save;
     // Pop coins count at once, though they are saved when the attempt ends.
     this.hud.wallet(progress.coins + this.bonusCoins, progress.shields);
@@ -414,11 +487,11 @@ export class PlayScene extends Phaser.Scene {
     const { progress } = this.store.save;
     window.__GAME_STATE__ = {
       scene: 'Play',
-      mode: 'rounds',
+      mode: this.mode,
       seed: run.seed,
       round: this.round,
       loop: run.loop,
-      goal: goalFor(this.round),
+      goal: run.goal ?? 0,
       phase: this.phase,
       tick: run.tick,
       ghosts: run.ghostCount,

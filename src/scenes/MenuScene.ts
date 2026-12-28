@@ -1,6 +1,8 @@
 // Menu: continue the rounds, pick a round, open the shop, toggle sound. Panels open over the field.
 import Phaser from 'phaser';
 import { MAX_SHIELDS, SHIELD_PRICE } from '../logic/config';
+import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
+import { dayKey } from '../logic/seed';
 import { isUnlocked, nextUnplayedRound, starsOf, totalStars } from '../logic/progress';
 import { buyShield } from '../logic/shop';
 import { Backdrop, themeFor } from '../objects/Backdrop';
@@ -34,6 +36,7 @@ export class MenuScene extends Phaser.Scene {
   private play!: Button;
   private rounds!: Button;
   private shop!: Button;
+  private daily!: Button;
   private soundToggle!: Button;
   private panel: Panel = 'none';
   /** Everything of the open panel, destroyed when it closes or the screen resizes. */
@@ -64,6 +67,9 @@ export class MenuScene extends Phaser.Scene {
     this.play = new Button(this, '', { width: 270, height: 74, color: 0xff7a59, fontPx: 30 }, () => this.startPlay());
     this.rounds = new Button(this, 'Rounds', { width: 130, height: 58, color: 0x4caf50 }, () => this.open('rounds'));
     this.shop = new Button(this, 'Shop', { width: 130, height: 58, color: 0x3d8bff }, () => this.open('shop'));
+    this.daily = new Button(this, '', { width: 270, height: 58, color: 0x9c5bd6, fontPx: 20 }, () =>
+      this.scene.start('Play', { mode: 'daily' } satisfies PlayData),
+    );
     this.soundToggle = new Button(this, '', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.toggleSound());
 
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
@@ -80,6 +86,17 @@ export class MenuScene extends Phaser.Scene {
     const bob = Math.sin(time * 0.003) * 6;
     this.player.setY(this.title.y + bob);
     this.ghost.setY(this.title.y - bob);
+    // The wait for the next daily counts down (setLabel only redraws on a change).
+    this.daily.setLabel(this.dailyLabel());
+  }
+
+  private dailyLabel(): string {
+    const now = new Date();
+    const today = dayKey(now);
+    const { daily } = this.store.save;
+    const streak = currentStreak(daily, today);
+    if (canPlayScored(daily, today)) return streak > 0 ? `Daily  ·  streak ${streak}` : 'Daily challenge';
+    return `Daily done  ·  next in ${formatWait(msUntilUtcMidnight(now))}`;
   }
 
   private onResize(size: Phaser.Structs.Size): void {
@@ -111,6 +128,7 @@ export class MenuScene extends Phaser.Scene {
     this.shields.setText(String(progress.shields));
     this.stars.setText(String(totalStars(progress)));
     this.soundToggle.setLabel(settings.sound ? 'Sound: on' : 'Sound: off');
+    this.daily.setLabel(this.dailyLabel());
     window.__GAME_STATE__ = {
       scene: 'Menu',
       nextRound: next,
@@ -148,9 +166,10 @@ export class MenuScene extends Phaser.Scene {
     this.stars.setPosition(iconX + ICON_PX / 2 + 6, 92);
     this.soundToggle.setPosition(width - 16 - 60, 30);
 
-    this.play.setPosition(cx, cy - 50);
-    this.rounds.setPosition(cx - 72, cy + 34);
-    this.shop.setPosition(cx + 72, cy + 34);
+    this.play.setPosition(cx, cy - 80);
+    this.rounds.setPosition(cx - 72, cy);
+    this.shop.setPosition(cx + 72, cy);
+    this.daily.setPosition(cx, cy + 74);
     // Panels are built for one screen size.
     if (this.panel !== 'none') this.open(this.panel);
   }
@@ -165,7 +184,7 @@ export class MenuScene extends Phaser.Scene {
     }
     if (panel === 'shop' && this.panel !== 'shop') this.shopMessage = '';
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.shop];
+    const menu = [this.play, this.rounds, this.shop, this.daily];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
