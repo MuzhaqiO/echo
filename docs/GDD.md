@@ -72,7 +72,7 @@ All live in `src/logic/config.ts`.
 | Screen shake on death | 250 ms, intensity 0.012 | Impact without hiding the cause |
 | Vibration | 15 ms on spark, 120 ms on death | Felt on phones that support it |
 | Warning beep | every 30 ticks in the last 120 ticks while spark uncollected | Audio cue to hurry |
-| Spark pickup pitch | 660 Hz, +1 semitone per round, max +12 | Progress you can hear |
+| Spark pickup pitch | 660 Hz, +1 semitone per loop, max +12 | Progress you can hear |
 | Past runs kept | 30 records (logs only for today's and all-time best) | localStorage stays small |
 | Balance sim | 200 seeds per bot | Enough to compare medians |
 | Target good play | round 15 to 30 | Checked by playtest and the sim |
@@ -81,7 +81,7 @@ All live in `src/logic/config.ts`.
 - Everything drawn in code. Ghosts are sheet ghosts (round dome, wavy hem, dark oval eyes, outline) drawn as big as the player, tinted by the round theme, 85 % alpha when solid and 35 % during phase-in; they bob gently and face where they move. The player is the same ghost, alive: solid coral #ff7a59 with a white outline, drawn 1.6x and above everything. The spark is a glowing yellow star; the next one is not shown. Timer ring #e8ecff turning #ff4d6d.
 - Each round has a field backdrop, cycling through 8 themes: Spring Meadow, Poppy Field, Lavender Rows, Sunflower Farm, Autumn Orchard, Beach Dunes, Snowy Field, Night Meadow. The arena is a calmer clearing with a border ring; the next backdrop crossfades in when a round is cleared.
 - Rendering interpolates between the last two ticks; ghosts use pooled objects.
-- Sound generated with WebAudio (no files): spark blip, round-start click, warning beeps, death noise burst, missed-spark falling tone. Vibration through `navigator.vibrate` where available.
+- Sound generated with WebAudio (no files): star chime, round-clear arpeggio, round-start click, warning beeps, caught noise burst with a thud, missed-star falling tone. Vibration through `navigator.vibrate` where available.
 
 ## Cut list (later)
 - Online leaderboards: needs a server that re-simulates seed + input logs; v1 rules are already deterministic for it.

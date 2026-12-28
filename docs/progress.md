@@ -8,3 +8,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-28 T14 Draw real ghosts, a living player ghost and a star spark
 2026-12-28 T15 Field backgrounds that change every round
 2026-12-28 T16 End the loop on pickup, loop ghost paths, hide the next spark, bigger ghosts
+2026-12-28 T17 Sound effects for catching a star and dying

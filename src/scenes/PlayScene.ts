@@ -10,6 +10,7 @@ import { Arena, type GhostView } from '../objects/Arena';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Controls } from '../objects/Controls';
 import { Hud } from '../objects/Hud';
+import { Sfx } from '../objects/Sfx';
 
 /** intro: round banner; playing: ticks run; cleared and dead: result banner, then the next round. */
 type Phase = 'intro' | 'playing' | 'cleared' | 'dead';
@@ -29,6 +30,7 @@ export class PlayScene extends Phaser.Scene {
   private arena!: Arena;
   private controls!: Controls;
   private hud!: Hud;
+  private sfx!: Sfx;
   // Reused by every draw(), so that drawing allocates nothing.
   private readonly view = {
     dot: { x: 0, y: 0 },
@@ -49,12 +51,14 @@ export class PlayScene extends Phaser.Scene {
     this.arena = new Arena(this);
     this.controls = new Controls(this);
     this.hud = new Hud(this);
+    this.sfx = new Sfx();
     this.layout(this.scale.width, this.scale.height);
     this.startRound();
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
+      this.sfx.destroy();
     });
 
     this.draw();
@@ -75,15 +79,21 @@ export class PlayScene extends Phaser.Scene {
       this.previousDot = this.run.dot;
       const result = step(this.run, input);
       if (result?.cleared) {
+        this.sfx.clear(result.loop);
         this.bestCleared = Math.max(this.bestCleared, this.round);
         const goal = goalFor(this.round + 1);
         this.enter('cleared', ROUND_CLEAR_MS);
         this.backdrop.show(this.round + 1, ROUND_CLEAR_MS);
         this.hud.banner(`Round ${this.round} cleared!`, `Next: ${goal} echoes`);
       } else if (result?.death) {
-        const cause = result.death.cause === 'ghost' ? 'Caught by your echo' : 'Missed the spark';
+        const caught = result.death.cause === 'ghost';
+        if (caught) this.sfx.caught();
+        else this.sfx.missed();
+        const cause = caught ? 'Caught by your echo' : 'Missed the spark';
         this.enter('dead', DEATH_PAUSE_MS);
         this.hud.banner(cause, `Retry round ${this.round}`);
+      } else if (result?.pickedSpark) {
+        this.sfx.star(result.loop);
       }
       this.publishState();
       if (this.phase !== 'playing') break;

@@ -16,5 +16,7 @@ new Phaser.Game({
   input: { activePointers: 2 },
   // A long press or right-button drag must not open the browser menu.
   disableContextMenu: true,
+  // Sound effects use their own WebAudio context (src/objects/Sfx.ts).
+  audio: { noAudio: true },
   scene: [BootScene, PlayScene],
 });

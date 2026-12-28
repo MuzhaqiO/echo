@@ -80,6 +80,15 @@ Acceptance:
 - Ghost collision reads the stored paths without allocating; tests cover a pickup on tick 479 and `ghostPosition` filling `out` (T12).
 - The next spark is not drawn; ghosts are drawn at `GHOST_DRAW_SCALE` (1.6x, as big as the player) with the hitbox unchanged; the golden checksum is re-recorded; the smoke tests pass.
 
+## T17: Sound effects for catching a star and dying
+Status: done
+Files: src/logic/sound.ts, src/logic/config.ts, src/objects/Sfx.ts, src/scenes/PlayScene.ts, src/main.ts, tests/unit/sound.test.ts
+Depends: T16
+Acceptance:
+- WebAudio-generated sounds, no audio files: a two-note chime on a star catch, a rising arpeggio on the catch that clears the round, a noise whoosh with a low thud when caught by an echo, and a 440 to 220 Hz fall on a missed star.
+- `sparkPitch(loop)` is 660 Hz on loop 1, one semitone higher per loop, 1 320 Hz from loop 13 on (unit tested).
+- Audio unlocks on the first pointer or key input; without an AudioContext every sound call is a no-op; Phaser's own audio is off; the smoke tests pass with 0 console errors.
+
 ## T04: Draw ghosts with trails, look-ahead, phase-in and reappear markers
 Status: open
 Files: src/logic/ghostView.ts, src/objects/GhostLayer.ts, src/scenes/PlayScene.ts, tests/unit/ghostView.test.ts
@@ -151,7 +160,7 @@ Acceptance:
 - Audio unlocks on the first pointer or key input; `navigator.vibrate(15)` on spark and `navigator.vibrate(120)` on death, only where supported and enabled, never in replay mode.
 - On death: 100 ms hit-stop (simulation and drawing frozen), then a 250 ms camera shake at intensity 0.012, then the game-over panel; the 400 ms retry lock counts from death.
 - Sound and vibration toggles on the Menu are saved in storage settings; the smoke test passes with 0 console errors.
-Notes: Effects read sim events only and never change sim state.
+Notes: Effects read sim events only and never change sim state. Since T17 the star, clear and death sounds exist (src/objects/Sfx.ts); T09 adds the round-start click, warning beeps, vibration, shake, hit-stop and the toggles.
 
 ## T10: Add the balance-sim script and centralise tuning
 Status: open

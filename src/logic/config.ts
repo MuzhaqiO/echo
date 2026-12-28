@@ -43,3 +43,8 @@ export const GHOST_SOLID_ALPHA = 0.85;
 export const GHOST_PHASE_IN_ALPHA = 0.35;
 /** Ghosts bob up and down by this share of their radius (drawing only). */
 export const GHOST_BOB_FRACTION = 0.08;
+/** Star pickup pitch: this many Hz on the first catch of a round, one semitone higher per catch. */
+export const SPARK_PITCH_HZ = 660;
+export const SPARK_PITCH_MAX_SEMITONES = 12;
+/** Loudness of all sound effects, 0 to 1. */
+export const SFX_VOLUME = 0.3;
