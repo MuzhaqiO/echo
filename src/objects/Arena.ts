@@ -30,6 +30,12 @@ const PULSE_SPEED = 0.006;
 const PULSE_FRACTION = 0.08;
 /** Horizontal screen motion, in px, below which a ghost keeps facing the same way. */
 const TURN_PX = 0.05;
+/** The player swells this much for POP_MS after a catch. */
+const POP_FRACTION = 0.35;
+const POP_MS = 220;
+const TIMER_COLOR = 0xe8ecff;
+const TIMER_WARN_COLOR = 0xff4d6d;
+const TIMER_TRACK_COLOR = 0x1b1530;
 
 export interface GhostView extends MutableVec {
   /** Can kill this tick; otherwise it is phasing in after (re)starting its path. */
@@ -41,6 +47,10 @@ export interface ArenaView {
   /** null once the round is cleared. */
   readonly spark: Vec | null;
   readonly ghosts: readonly GhostView[];
+  /** Share of the loop's time left (1 to 0), drawn as a ring on the arena edge; null hides it. */
+  readonly timeLeft: number | null;
+  /** The last seconds before a missed spark: the ring turns red. */
+  readonly warning: boolean;
 }
 
 export class Arena {
@@ -52,8 +62,14 @@ export class Arena {
   /** Pooled: one image per ghost, reused across rounds. */
   private readonly ghosts: Phaser.GameObjects.Image[] = [];
   private ghostTint = 0xffffff;
+  private readonly timer: Phaser.GameObjects.Graphics;
+  private playerPx = 0;
+  /** Scene time of the last catch pop, in ms. */
+  private poppedAt = -Infinity;
 
   constructor(private readonly scene: Phaser.Scene) {
+    // On the arena edge, under the ghosts.
+    this.timer = scene.add.graphics().setDepth(-1);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
     this.player = scene.add.image(0, 0, PLAYER_TEXTURE).setDepth(1);
@@ -77,7 +93,8 @@ export class Arena {
     this.radius = (Math.min(width, free) * ARENA_SCREEN_FRACTION) / 2;
     this.centerX = width / 2;
     this.centerY = HUD_BAND_PX + free / 2;
-    this.player.setDisplaySize(this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE), this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE));
+    this.playerPx = this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE);
+    this.player.setDisplaySize(this.playerPx, this.playerPx);
     const ghostPx = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
     for (const ghost of this.ghosts) ghost.setDisplaySize(ghostPx, ghostPx);
   }
@@ -88,10 +105,32 @@ export class Arena {
     for (const ghost of this.ghosts) ghost.setTint(tint);
   }
 
+  /** The player swells for a moment, from `timeMs` (scene time). */
+  popPlayer(timeMs: number): void {
+    this.poppedAt = timeMs;
+  }
+
+  /** Screen position of a point in arena units. */
+  screenX(at: Vec): number {
+    return this.placeX(at);
+  }
+  screenY(at: Vec): number {
+    return this.placeY(at);
+  }
+  /** Screen length of a distance in arena units. */
+  unitsToPx(units: number): number {
+    return this.toPx(units);
+  }
+
   /** `timeMs` drives the bob and pulse only; it never changes where anything is in the rules. */
   draw(view: ArenaView, timeMs: number): void {
     this.face(this.player, this.placeX(view.dot));
-    this.player.setPosition(this.placeX(view.dot), this.placeY(view.dot));
+    const pop = (timeMs - this.poppedAt) / POP_MS;
+    const swell = pop >= 0 && pop < 1 ? 1 + POP_FRACTION * Math.sin(Math.PI * pop) : 1;
+    this.player
+      .setPosition(this.placeX(view.dot), this.placeY(view.dot))
+      .setDisplaySize(this.playerPx * swell, this.playerPx * swell);
+    this.drawTimer(view.timeLeft, view.warning, timeMs);
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);
     const sparkPx = this.sparkSizePx();
@@ -119,6 +158,20 @@ export class Arena {
         .setPosition(x, this.placeY(position) + bobPx * Math.sin(timeMs * BOB_SPEED + i * 1.7))
         .setAlpha(position.solid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA);
     }
+  }
+
+  private drawTimer(timeLeft: number | null, warning: boolean, timeMs: number): void {
+    const g = this.timer.clear();
+    if (timeLeft === null) return;
+    // On the middle of the Backdrop's edge ring (7 % of the radius wide).
+    const edge = Math.max(8, this.radius * 0.07);
+    const at = this.radius + edge / 2;
+    const width = Math.max(3, edge * 0.45) * (warning ? 1 + 0.25 * Math.abs(Math.sin(timeMs * 0.012)) : 1);
+    g.lineStyle(width, TIMER_TRACK_COLOR, 0.3).strokeCircle(this.centerX, this.centerY, at);
+    if (timeLeft <= 0) return;
+    const start = -Math.PI / 2;
+    g.lineStyle(width, warning ? TIMER_WARN_COLOR : TIMER_COLOR, 0.95).beginPath();
+    g.arc(this.centerX, this.centerY, at, start, start + Math.PI * 2 * timeLeft, false).strokePath();
   }
 
   /** Turns an image to face its horizontal motion; it keeps its facing while moving straight up or down. */

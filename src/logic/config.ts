@@ -15,11 +15,15 @@ export const SPEED_CAP = 110;
 export const GHOST_PHASE_IN_TICKS = 20;
 export const REAPPEAR_MARKER_TICKS = 60;
 export const GHOST_LOOK_AHEAD_TICKS = 20;
+/** A solid ghost passing this close (centre to centre) without a hit is a near miss. */
+export const NEAR_MISS_DISTANCE = 1_100;
 export const SPARK_EDGE_MARGIN = 1_200;
 export const SPARK_MIN_DISTANCE = 5_000;
 export const SPARK_PLACEMENT_ATTEMPTS = 64;
 export const DAILY_ATTEMPTS = 3;
 export const DAILY_SEED_PREFIX = 'echo-v1-';
+/** Seed of the round campaign: every player sees the same sparks in round N (via roundSeed). */
+export const CAMPAIGN_SEED = 0x4543_484f;
 
 // Input and display knobs. These do not affect replays.
 
@@ -37,7 +41,7 @@ export const ARENA_SCREEN_FRACTION = 0.92;
 /** Banners, in ms of real time; no ticks run while one shows. */
 export const ROUND_INTRO_MS = 900;
 export const ROUND_CLEAR_MS = 1_800;
-export const DEATH_PAUSE_MS = 700;
+export const DEATH_PAUSE_MS = 500;
 /** Ghost opacity once solid, and while phasing in (harmless). */
 export const GHOST_SOLID_ALPHA = 0.85;
 export const GHOST_PHASE_IN_ALPHA = 0.35;
@@ -61,3 +65,19 @@ export const COINS_PER_NEW_STAR = 5;
 export const FREE_SHIELD_EVERY = 5;
 export const MAX_SHIELDS = 9;
 export const SHIELD_PRICE = 60;
+
+// Game feel (docs/GDD.md "Progress and economy" and T19). Drawing and sound only.
+
+/** A catch within this many ticks of the loop start is "Quick!" (+1 coin). */
+export const QUICK_CATCH_TICKS = 90;
+export const POP_COINS = 1;
+/** The timer ring turns red, and beeps every WARN_BEEP_EVERY ticks, for this many ticks before a missed spark. */
+export const WARN_TICKS = 120;
+export const WARN_BEEP_EVERY = 30;
+export const HIT_STOP_MS = 100;
+export const SHAKE_MS = 250;
+export const SHAKE_INTENSITY = 0.012;
+export const VIBRATE_CATCH_MS = 15;
+export const VIBRATE_DEATH_MS = 120;
+/** A tap skips a clear or death banner once it has shown this long. */
+export const BANNER_SKIP_AFTER_MS = 250;

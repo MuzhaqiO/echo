@@ -15,3 +15,4 @@ One line per decision: date, decision, reason.
 - 2026-12-28: A shield revives the player on the spot, at a deterministic safe point with 90 grace ticks, keeping all ghosts. One is free every 5 rounds; more cost coins. Reason: user request; softens deaths at high rounds without resetting them.
 - 2026-12-28: The daily is one scored endless run per UTC day with a streak, no shields; practice on it is unscored. Replaces the 3-attempt plan. Reason: user choice.
 - 2026-12-28: Colours and hats are bought with coins or unlocked by total stars (moved off the cut list). Reason: user picked cosmetics as a long-term goal.
+- 2026-12-28: Rounds use a fixed campaign seed (CAMPAIGN_SEED) instead of the daily seed, so round N has the same sparks every day and for everyone. Reason: saved stars per round must mean the same round.

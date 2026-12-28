@@ -58,6 +58,16 @@ export class Sfx {
     this.sweep(440, 220, 'triangle', 0, 0.4, 0.8);
   }
 
+  /** A short high beep while time runs out. */
+  warn(): void {
+    this.tone(1_040, 'square', 0, 0.06, 0.25);
+  }
+
+  /** A soft pluck for "Quick!" and "Close!" pops. */
+  pop(): void {
+    this.tone(1_320, 'sine', 0, 0.07, 0.35);
+  }
+
   private start(): void {
     if (!this.context) {
       const Context = window.AudioContext as typeof AudioContext | undefined;

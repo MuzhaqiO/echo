@@ -3,6 +3,7 @@ import {
   DOT_RADIUS,
   GHOST_PHASE_IN_TICKS,
   GHOST_RADIUS,
+  NEAR_MISS_DISTANCE,
   ROUND_TICKS,
   SPARK_RADIUS,
   SPEED_CAP,
@@ -42,11 +43,17 @@ export interface StepResult {
   /** True when the spark was picked up in the goal loop: the run is over, won. */
   readonly cleared: boolean;
   readonly death: Death | null;
+  /**
+   * A solid ghost came within the near-miss distance without a hit: true once per ghost per pass
+   * of its path. Feedback only; it does not change the run.
+   */
+  readonly nearMiss: boolean;
 }
 
 const PATH_LENGTH = ROUND_TICKS * 2;
 const GHOST_HIT_SQ = (DOT_RADIUS + GHOST_RADIUS) ** 2;
 const SPARK_PICKUP_SQ = (DOT_RADIUS + SPARK_RADIUS) ** 2;
+const NEAR_MISS_SQ = NEAR_MISS_DISTANCE ** 2;
 
 /** State of one run. Read it through the getters; only `step` changes it. */
 export class Run {
@@ -60,6 +67,8 @@ export class Run {
   #path = new Int32Array(PATH_LENGTH);
   /** One path per ghost, 2 numbers (x, y) per tick, as long as its loop lasted. */
   readonly #ghosts: Int32Array[] = [];
+  /** 1 while ghost i has already given a near miss in its current pass. */
+  #nearMissed = new Uint8Array(0);
   readonly #inputLog: Vec[] = [];
   readonly #sparkFor: (loop: number) => Vec;
   readonly #goal: number | null;
@@ -168,7 +177,9 @@ export class Run {
     this.#path[tick * 2 + 1] = this.#dot.y;
 
     let pickedSpark = false;
-    if (this.#hitsGhost(tick)) {
+    const contact = this.#touchGhosts(tick);
+    const nearMiss = contact === NEAR;
+    if (contact === HIT) {
       this.#death = { cause: 'ghost', loop, tick };
     } else if (distanceSq(this.#dot, this.#spark) <= SPARK_PICKUP_SQ) {
       pickedSpark = true;
@@ -180,7 +191,7 @@ export class Run {
     } else {
       this.#death = { cause: 'missed-spark', loop, tick };
     }
-    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death };
+    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss };
   }
 
   /** 32-bit FNV-1a over the whole rule state, to compare replays. */
@@ -208,28 +219,48 @@ export class Run {
     return hash;
   }
 
-  /** Reads the stored paths directly: nothing is allocated per ghost per tick. */
-  #hitsGhost(tick: number): boolean {
+  /**
+   * HIT when a solid ghost touches the dot, else NEAR when a solid ghost comes close for the
+   * first time in its pass, else NONE. Reads the stored paths directly: nothing is allocated.
+   */
+  #touchGhosts(tick: number): Contact {
     const { x, y } = this.#dot;
-    for (const path of this.#ghosts) {
+    let near = false;
+    for (let i = 0; i < this.#ghosts.length; i++) {
+      const path = this.#ghosts[i]!; // i is below the length
       const frame = tick % (path.length / 2);
-      if (frame < GHOST_PHASE_IN_TICKS) continue;
+      if (frame < GHOST_PHASE_IN_TICKS) {
+        // A new pass of its path: it may give a near miss again.
+        this.#nearMissed[i] = 0;
+        continue;
+      }
       const dx = x - (path[frame * 2] ?? 0);
       const dy = y - (path[frame * 2 + 1] ?? 0);
-      if (dx * dx + dy * dy < GHOST_HIT_SQ) return true;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < GHOST_HIT_SQ) return HIT;
+      if (distSq < NEAR_MISS_SQ && this.#nearMissed[i] === 0) {
+        this.#nearMissed[i] = 1;
+        near = true;
+      }
     }
-    return false;
+    return near ? NEAR : NONE;
   }
 
   /** The path so far (ticks 0 to `tick`) becomes a ghost and the next loop starts. */
   #endLoop(tick: number): void {
     this.#ghosts.push(this.#path.slice(0, (tick + 1) * 2));
+    this.#nearMissed = new Uint8Array(this.#ghosts.length);
     this.#path = new Int32Array(PATH_LENGTH);
     this.#loop += 1;
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
   }
 }
+
+const NONE = 0;
+const NEAR = 1;
+const HIT = 2;
+type Contact = typeof NONE | typeof NEAR | typeof HIT;
 
 /** Live input may be fractional or broken; the rules only take integers. */
 function toUnits(value: number): number {

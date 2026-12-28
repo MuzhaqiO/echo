@@ -101,7 +101,7 @@ Acceptance:
 - Play starts at the next unplayed round (`?round=N` overrides), saves on every clear, and survives a reload; the clear banner shows 1 to 3 stars popping in and "+N coins"; the HUD shows coins and shields; the smoke tests pass.
 
 ## T19: Juice and tension
-Status: open
+Status: done
 Files: src/logic/sim.ts, src/logic/config.ts, src/logic/feel.ts, src/objects/Effects.ts, src/objects/Arena.ts, src/objects/Sfx.ts, src/scenes/PlayScene.ts, tests/unit/sim.test.ts, tests/unit/feel.test.ts
 Depends: T18
 Acceptance:

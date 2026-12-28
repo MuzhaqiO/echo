@@ -4,7 +4,7 @@ export {};
 /** Plain snapshot of the running game, updated every tick. */
 interface GameState {
   scene: string;
-  mode: 'daily' | 'practice' | 'replay';
+  mode: 'rounds' | 'daily' | 'practice';
   seed: number;
   /** Game round (level), from 1. */
   round: number;
