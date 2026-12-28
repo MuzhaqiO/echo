@@ -39,6 +39,37 @@ Acceptance:
 - The placeholder score.ts and score.test.ts are deleted; PlayScene sets `window.__GAME_READY__ = true` and updates `window.__GAME_STATE__ = { scene, mode, seed, round, tick, ghosts, sparkCollected, alive, score }` every tick; the smoke test passes with 0 console errors.
 Notes: First playable build. Rendering interpolates between the previous and current tick. When a frame runs several ticks, split the pending drag delta across them (each capped). Every tick's capped vector is appended to the run's input log.
 
+## T13: Rounds that start from 0 and are cleared by surviving N ghosts
+Status: open
+Files: src/logic/sim.ts, src/logic/sparks.ts, src/logic/rounds.ts, src/logic/config.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/sim.test.ts, tests/unit/sparks.test.ts, tests/unit/rounds.test.ts
+Depends: T03
+Acceptance:
+- The sim's 480-tick period is called a loop (`run.loop`, `Death.loop`, `StepResult.loop`); the golden checksum is unchanged.
+- `createRun(seed, { goal: N })` is cleared when a loop that started with N ghosts ends with its spark collected: `StepResult.cleared` is true, `run.cleared` is true and later `step` calls return null. Goal 1 is not cleared after loop 1 and is cleared after loop 2; a death in the goal loop is not a clear. Without `goal` the run is endless.
+- `goalFor(round)` = round; `roundSeed(seed, round)` is deterministic and differs between rounds; `nextRound` gives round + 1 after a clear and the same round after a death; `themeIndex(round, count)` = (round - 1) mod count (unit tested).
+- Play shows "Round N" and "Echoes k / N"; each round starts with the dot at (0, 0) and 0 ghosts after a 1.2 s intro banner; a clear shows "Round N cleared!" and starts round N + 1; a death shows a banner and restarts the same round. No ticks run during banners.
+- `__GAME_STATE__` has `round`, `loop`, `goal`, `phase` and `score` = highest round cleared; the smoke and playthrough tests pass.
+Notes: Game rounds are levels (docs/decisions.md 2026-12-28). `?round=N` starts at round N, for testing.
+
+## T14: Draw real ghosts, a living player ghost and a star spark
+Status: open
+Files: src/scenes/BootScene.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/logic/config.ts
+Depends: T13
+Acceptance:
+- Boot draws the `ghost`, `player` and `spark` textures in code: a sheet ghost with a round dome, a 3-scallop wavy hem, dark oval eyes and an outline; the player is the same shape in coral #ff7a59 with a white outline; the spark is a glowing yellow star.
+- Ghost images are pooled and drawn at hitbox size; phase-in ghosts (ticks 0 to 19) at 35 % alpha and solid ones at 85 %; they bob a few px (visual only) and face their direction of motion.
+- The player is drawn at `DOT_DRAW_SCALE` above all ghosts and faces its motion; the spark pulses; the next spark shows at 25 % alpha; the smoke test passes.
+
+## T15: Field backgrounds that change every round
+Status: open
+Files: src/objects/themes.ts, src/objects/Backdrop.ts, src/objects/Arena.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/main.ts
+Depends: T14
+Acceptance:
+- 8 code-drawn themes (Spring Meadow, Poppy Field, Lavender Rows, Sunflower Farm, Autumn Orchard, Beach Dunes, Snowy Field, Night Meadow), picked with `themeIndex`; each fills the screen with a field, a calmer clearing inside the arena and a border ring at its edge.
+- The backdrop is baked into a texture once per round and on resize (no per-frame drawing); the next round's backdrop crossfades in on a clear.
+- Ghosts take the theme's ghost tint and the HUD the theme's text colour; at 360x640 and 960x540 the ghosts and the player stand out on all 8 themes (screenshots).
+- The game background colour matches theme 1; the smoke test passes.
+
 ## T04: Draw ghosts with trails, look-ahead, phase-in and reappear markers
 Status: open
 Files: src/logic/ghostView.ts, src/objects/GhostLayer.ts, src/scenes/PlayScene.ts, tests/unit/ghostView.test.ts
@@ -49,7 +80,7 @@ Acceptance:
 - `alphaForAge(age)` = max(35, 90 - 3 × age) percent (age 0 gives 90, age 19 and older give 35); hue moves from cyan to violet over 20 rounds of age.
 - Phase-in ghosts render as hollow rings and solid ghosts as filled circles; each ghost has a 12-tick trail that never draws a line across the round-start jump; markers render as 40 % rings.
 - Each ghost gets its display objects once when it is added and reuses them every frame (pooled); the smoke test passes.
-Notes: GDD "Ghost readability" feature and tuning rows. The player dot is drawn above all ghosts.
+Notes: GDD "Ghost readability" feature and tuning rows. The player dot is drawn above all ghosts. Since T14, phase-in ghosts are faded sheet ghosts rather than hollow rings, and since T15 the colour comes from the round theme: age shows as opacity only.
 
 ## T05: Add death, game over, fast restart and the HUD
 Status: open
@@ -61,7 +92,7 @@ Acceptance:
 - On death the simulation stops and the game-over panel shows the cause ("Touched your echo" or "Missed the spark"), rounds survived and spark ticks, with a Retry button.
 - Retry (tap, Space or Enter) is accepted from 400 ms after death; from the Retry input to the first controllable tick takes under 1 s, without reloading textures.
 - After death `__GAME_STATE__` has `alive: false` and `deathCause`; the smoke test passes.
-Notes: Retry resets the run state in place rather than restarting the Phaser scene, to stay under 1 s.
+Notes: Retry resets the run state in place rather than restarting the Phaser scene, to stay under 1 s. Reword before starting: since T13 a death retries the same round (game round = level, loop = 480 ticks), and score is the highest round cleared.
 
 ## T06: Save daily runs and rank local boards
 Status: open
@@ -74,7 +105,7 @@ Acceptance:
 - A daily attempt record is written when round 1 starts and updated at every round end and at death, so closing the tab mid-run keeps the attempt used with the rounds finished so far.
 - Only the last 30 run records are kept; input logs (with seed and rules version) are kept only for today's best and the all-time best; practice runs are never stored.
 - The game-over panel shows today's best and "New best today" or "New all-time best" when beaten; once 3 daily attempts are used, Retry starts a practice run.
-Notes: Until T07 there is no menu: Play starts a daily attempt while attempts remain, otherwise practice. GDD "Modes and screens / Daily rules".
+Notes: Until T07 there is no menu: Play starts a daily attempt while attempts remain, otherwise practice. GDD "Modes and screens / Daily rules". Reword before starting (T06 to T08): what a daily attempt is now that a death retries the round is an open GDD question.
 
 ## T07: Add the menu with Daily, Practice and local boards
 Status: open
