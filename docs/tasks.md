@@ -90,7 +90,7 @@ Acceptance:
 - Audio unlocks on the first pointer or key input; without an AudioContext every sound call is a no-op; Phaser's own audio is off; the smoke tests pass with 0 console errors.
 
 ## T18: Saved progress, stars and coins
-Status: open
+Status: done
 Files: src/logic/progress.ts, src/logic/config.ts, src/storage.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/progress.test.ts, tests/unit/storage.test.ts
 Depends: T17
 Acceptance:

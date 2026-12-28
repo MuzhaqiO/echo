@@ -17,8 +17,10 @@ interface GameState {
   tick: number;
   ghosts: number;
   alive: boolean;
-  /** Highest round cleared. */
+  /** Highest round cleared (saved). */
   score: number;
+  coins: number;
+  shields: number;
   /** This loop's spark in arena units, null once collected. */
   spark: { x: number; y: number } | null;
   /** Dot center in arena units. */

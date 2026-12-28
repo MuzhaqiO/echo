@@ -4,6 +4,10 @@ import Phaser from 'phaser';
 export const GHOST_TEXTURE = 'ghost';
 export const PLAYER_TEXTURE = 'player';
 export const SPARK_TEXTURE = 'spark';
+export const COIN_TEXTURE = 'coin';
+export const SHIELD_TEXTURE = 'shield';
+/** HUD icons are this many px square. */
+export const ICON_TEXTURE_PX = 40;
 
 /** Ghost textures are this many px square, with the ghost centred on the middle. */
 export const GHOST_TEXTURE_PX = 128;
@@ -79,6 +83,31 @@ function drawSpark(g: Phaser.GameObjects.Graphics): void {
   g.fillStyle(0xffffff, 0.8).fillCircle(c - 3, c - 4, 3);
 }
 
+function drawCoin(g: Phaser.GameObjects.Graphics): void {
+  const c = ICON_TEXTURE_PX / 2;
+  g.fillStyle(0xc98a00, 1).fillCircle(c, c, 18);
+  g.fillStyle(0xffc83d, 1).fillCircle(c, c, 15);
+  g.lineStyle(3, 0xe0a100, 1).strokeCircle(c, c, 10);
+  g.fillStyle(0xffffff, 0.7).fillEllipse(c - 6, c - 7, 6, 9);
+}
+
+function drawShield(g: Phaser.GameObjects.Graphics): void {
+  const c = ICON_TEXTURE_PX / 2;
+  const points: Phaser.Math.Vector2[] = [new Phaser.Math.Vector2(c, 3)];
+  // Flat-ish top shoulders, then two curved sides meeting in a point at the bottom.
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    points.push(new Phaser.Math.Vector2(c + 16 - 16 * t * t, 8 + 29 * t));
+  }
+  for (let i = 12; i >= 0; i--) {
+    const t = i / 12;
+    points.push(new Phaser.Math.Vector2(c - 16 + 16 * t * t, 8 + 29 * t));
+  }
+  g.fillStyle(0x3d8bff, 1).fillPoints(points, true);
+  g.lineStyle(3, 0xffffff, 1).strokePoints(points, true, true);
+  g.fillStyle(0xffffff, 0.35).fillEllipse(c - 5, 15, 8, 12);
+}
+
 /** Draws every texture once; Boot calls it before Play starts. */
 export function makeTextures(scene: Phaser.Scene): void {
   const g = scene.make.graphics();
@@ -91,5 +120,7 @@ export function makeTextures(scene: Phaser.Scene): void {
   bake(GHOST_TEXTURE, GHOST_TEXTURE_PX, () => drawGhost(g, 0xffffff, INK, false));
   bake(PLAYER_TEXTURE, GHOST_TEXTURE_PX, () => drawGhost(g, PLAYER_COLOR, 0xffffff, true));
   bake(SPARK_TEXTURE, SPARK_TEXTURE_PX, () => drawSpark(g));
+  bake(COIN_TEXTURE, ICON_TEXTURE_PX, () => drawCoin(g));
+  bake(SHIELD_TEXTURE, ICON_TEXTURE_PX, () => drawShield(g));
   g.destroy();
 }

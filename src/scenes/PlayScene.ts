@@ -1,6 +1,7 @@
 // Play: runs rounds (levels) of the simulation at a fixed tick rate and draws them between ticks.
 import Phaser from 'phaser';
 import { DEATH_PAUSE_MS, ROUND_CLEAR_MS, ROUND_INTRO_MS } from '../logic/config';
+import { applyClear, nextUnplayedRound } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed } from '../logic/seed';
 import { createRun, step, type Run } from '../logic/sim';
@@ -11,6 +12,7 @@ import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Controls } from '../objects/Controls';
 import { Hud } from '../objects/Hud';
 import { Sfx } from '../objects/Sfx';
+import { storage, type SaveStore } from '../storage';
 
 /** intro: round banner; playing: ticks run; cleared and dead: result banner, then the next round. */
 type Phase = 'intro' | 'playing' | 'cleared' | 'dead';
@@ -18,8 +20,7 @@ type Phase = 'intro' | 'playing' | 'cleared' | 'dead';
 export class PlayScene extends Phaser.Scene {
   private seed = 0;
   private round = 1;
-  /** Highest round cleared this session. */
-  private bestCleared = 0;
+  private store!: SaveStore; // set in create()
   private phase: Phase = 'intro';
   /** Real time left in the current banner, in ms. */
   private phaseLeftMs = 0;
@@ -45,7 +46,8 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     this.seed = dailySeed(new Date());
-    this.round = startRoundFromUrl();
+    this.store = storage();
+    this.round = startRoundFromUrl() ?? nextUnplayedRound(this.store.save.progress);
     this.ticker = new Ticker();
     this.backdrop = new Backdrop(this);
     this.arena = new Arena(this);
@@ -80,11 +82,17 @@ export class PlayScene extends Phaser.Scene {
       const result = step(this.run, input);
       if (result?.cleared) {
         this.sfx.clear(result.loop);
-        this.bestCleared = Math.max(this.bestCleared, this.round);
-        const goal = goalFor(this.round + 1);
+        const reward = applyClear(this.store.save.progress, {
+          round: this.round,
+          sparkTicks: this.run.sparkTicks,
+          shieldsUsed: 0,
+        });
+        this.store.update((save) => ({ ...save, progress: reward.progress }));
         this.enter('cleared', ROUND_CLEAR_MS);
         this.backdrop.show(this.round + 1, ROUND_CLEAR_MS);
-        this.hud.banner(`Round ${this.round} cleared!`, `Next: ${goal} echoes`);
+        const shield = reward.shieldAwarded ? '  +1 shield' : '';
+        this.hud.banner(`Round ${this.round} cleared!`, `+${reward.coins} coins${shield}`);
+        this.hud.showStars(reward.stars);
       } else if (result?.death) {
         const caught = result.death.cause === 'ghost';
         if (caught) this.sfx.caught();
@@ -170,7 +178,10 @@ export class PlayScene extends Phaser.Scene {
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
     this.arena.draw(view, this.time.now);
-    this.hud.show(this.round, run.ghostCount, goalFor(this.round));
+    const goal = goalFor(this.round);
+    this.hud.show(`Round ${this.round}`, `Echoes ${run.ghostCount} / ${goal}`);
+    const { progress } = this.store.save;
+    this.hud.wallet(progress.coins, progress.shields);
   }
 
   /** Writes the point `alpha` of the way from `from` to `to` into `out`, which may be `to`. */
@@ -192,15 +203,18 @@ export class PlayScene extends Phaser.Scene {
       tick: run.tick,
       ghosts: run.ghostCount,
       alive: run.alive,
-      score: this.bestCleared,
+      // Highest round cleared: the star list only grows on a clear.
+      score: this.store.save.progress.stars.length,
+      coins: this.store.save.progress.coins,
+      shields: this.store.save.progress.shields,
       spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
     };
   }
 }
 
-/** `?round=N` starts at round N, for testing; otherwise round 1. */
-function startRoundFromUrl(): number {
+/** `?round=N` starts at round N, for testing; otherwise null (continue the saved progress). */
+function startRoundFromUrl(): number | null {
   const round = Number(new URLSearchParams(window.location.search).get('round'));
-  return Number.isInteger(round) && round >= 1 ? round : 1;
+  return Number.isInteger(round) && round >= 1 ? round : null;
 }

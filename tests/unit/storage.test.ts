@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { freshSave, parseSave, SAVE_VERSION } from '../../src/logic/save';
+import { SAVE_KEY, SaveStore, type KeyValueStore } from '../../src/storage';
+
+class FakeStore implements KeyValueStore {
+  readonly items = new Map<string, string>();
+  failWrites = false;
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    if (this.failWrites) throw new DOMException('full', 'QuotaExceededError');
+    this.items.set(key, value);
+  }
+}
+
+describe('save', () => {
+  it('gives a fresh save for missing, corrupt or other-version data', () => {
+    const fresh = freshSave();
+    expect(parseSave(null)).toEqual(fresh);
+    expect(parseSave('{not json')).toEqual(fresh);
+    expect(parseSave('[1,2]')).toEqual(fresh);
+    expect(parseSave(JSON.stringify({ ...fresh, version: 99 }))).toEqual(fresh);
+  });
+
+  it('round-trips a save and repairs broken fields', () => {
+    const save = freshSave();
+    const good = {
+      ...save,
+      progress: { ...save.progress, stars: [3, 2], coins: 40, shields: 2, owned: ['coral', 'mint'], equipped: { colour: 'mint', hat: null } },
+      daily: { lastDay: '2026-12-28', streak: 3, lastCatches: 9, best: 14 },
+    };
+    expect(parseSave(JSON.stringify(good))).toEqual(good);
+    const broken = parseSave(
+      JSON.stringify({
+        version: SAVE_VERSION,
+        progress: { stars: [3, 7, 'x', -1], coins: -5, shields: 50, owned: 'all', equipped: { colour: 'gold', hat: 'crown' } },
+        daily: { lastDay: 'yesterday', streak: 1.5 },
+        settings: { sound: 'loud', vibration: false },
+      }),
+    );
+    expect(broken.progress).toEqual({ ...save.progress, stars: [3, 0, 0, 0], coins: 0, shields: 0 });
+    expect(broken.daily).toEqual(save.daily);
+    expect(broken.settings).toEqual({ sound: true, vibration: false });
+  });
+});
+
+describe('storage', () => {
+  it('writes the save under one key and reads it back', () => {
+    const fake = new FakeStore();
+    const store = new SaveStore(fake);
+    expect(store.save).toEqual(freshSave());
+    store.update((s) => ({ ...s, progress: { ...s.progress, coins: 12 } }));
+    expect([...fake.items.keys()]).toEqual([SAVE_KEY]);
+    expect(new SaveStore(fake).save.progress.coins).toBe(12);
+  });
+
+  it('never throws without storage, on quota errors or on read errors', () => {
+    const none = new SaveStore(null);
+    expect(none.write(freshSave())).toBe(false);
+    const full = new FakeStore();
+    full.failWrites = true;
+    const store = new SaveStore(full);
+    expect(store.update((s) => ({ ...s, progress: { ...s.progress, coins: 5 } })).progress.coins).toBe(5);
+    const throwing: KeyValueStore = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+    };
+    expect(new SaveStore(throwing).save).toEqual(freshSave());
+  });
+});

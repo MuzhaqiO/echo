@@ -1,0 +1,105 @@
+// The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
+import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
+import { MAX_SHIELDS } from './config';
+
+export const SAVE_VERSION = 1;
+
+export interface DailyState {
+  /** UTC day key ("YYYY-MM-DD") of the last scored daily try, or null. */
+  readonly lastDay: string | null;
+  /** Consecutive UTC days with a scored try, ending on `lastDay`. */
+  readonly streak: number;
+  /** Catches in the scored try of `lastDay`. */
+  readonly lastCatches: number;
+  /** Most catches in any scored try. */
+  readonly best: number;
+}
+
+export interface Settings {
+  readonly sound: boolean;
+  readonly vibration: boolean;
+}
+
+export interface Save {
+  readonly version: typeof SAVE_VERSION;
+  readonly progress: Progress;
+  readonly daily: DailyState;
+  readonly settings: Settings;
+}
+
+export function freshSave(): Save {
+  return {
+    version: SAVE_VERSION,
+    progress: freshProgress(),
+    daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
+    settings: { sound: true, vibration: true },
+  };
+}
+
+type Loose = Record<string, unknown>;
+
+function isObject(value: unknown): value is Loose {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** A whole number in [min, max], or the fallback. */
+function count(value: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+}
+
+function flag(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function dayKeyOrNull(value: unknown): string | null {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+function parseProgress(value: unknown): Progress {
+  const fresh = freshProgress();
+  if (!isObject(value)) return fresh;
+  const stars = Array.isArray(value.stars) ? value.stars.map((s) => count(s, 0, 0, 3)) : fresh.stars;
+  const owned = Array.isArray(value.owned)
+    ? [...new Set([DEFAULT_COLOUR, ...value.owned.filter((id): id is string => typeof id === 'string')])]
+    : fresh.owned;
+  const look = isObject(value.equipped) ? value.equipped : {};
+  const colour = typeof look.colour === 'string' && owned.includes(look.colour) ? look.colour : DEFAULT_COLOUR;
+  const hat = typeof look.hat === 'string' && owned.includes(look.hat) ? look.hat : null;
+  const equipped: Look = { colour, hat };
+  return {
+    stars,
+    coins: count(value.coins, 0),
+    shields: count(value.shields, 0, 0, MAX_SHIELDS),
+    owned,
+    equipped,
+  };
+}
+
+/** Reads a saved JSON string. Missing, corrupt or other-version data gives a fresh save. */
+export function parseSave(text: string | null): Save {
+  if (text === null) return freshSave();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return freshSave();
+  }
+  if (!isObject(raw) || raw.version !== SAVE_VERSION) return freshSave();
+  const fresh = freshSave();
+  const daily = isObject(raw.daily) ? raw.daily : {};
+  const settings = isObject(raw.settings) ? raw.settings : {};
+  return {
+    version: SAVE_VERSION,
+    progress: parseProgress(raw.progress),
+    daily: {
+      lastDay: dayKeyOrNull(daily.lastDay),
+      streak: count(daily.streak, 0),
+      lastCatches: count(daily.lastCatches, 0),
+      best: count(daily.best, 0),
+    },
+    settings: {
+      sound: flag(settings.sound, fresh.settings.sound),
+      vibration: flag(settings.vibration, fresh.settings.vibration),
+    },
+  };
+}

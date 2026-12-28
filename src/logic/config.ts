@@ -36,7 +36,7 @@ export const HUD_BAND_PX = 56;
 export const ARENA_SCREEN_FRACTION = 0.92;
 /** Banners, in ms of real time; no ticks run while one shows. */
 export const ROUND_INTRO_MS = 900;
-export const ROUND_CLEAR_MS = 1_000;
+export const ROUND_CLEAR_MS = 1_800;
 export const DEATH_PAUSE_MS = 700;
 /** Ghost opacity once solid, and while phasing in (harmless). */
 export const GHOST_SOLID_ALPHA = 0.85;
@@ -48,3 +48,16 @@ export const SPARK_PITCH_HZ = 660;
 export const SPARK_PITCH_MAX_SEMITONES = 12;
 /** Loudness of all sound effects, 0 to 1. */
 export const SFX_VOLUME = 0.3;
+
+// Progress and economy (docs/GDD.md "Progress and economy"). These do not affect replays.
+
+/** 3 stars when a round's spark ticks are at most this many per catch (round N has N + 1 catches). */
+export const PAR_TICKS_PER_CATCH = 180;
+export const FIRST_CLEAR_COINS = 10;
+export const FIRST_CLEAR_COINS_PER_ROUND = 2;
+export const REPLAY_CLEAR_COINS = 3;
+export const COINS_PER_NEW_STAR = 5;
+/** The first clear of every round that is a multiple of this gives a free shield. */
+export const FREE_SHIELD_EVERY = 5;
+export const MAX_SHIELDS = 9;
+export const SHIELD_PRICE = 60;
