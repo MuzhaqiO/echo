@@ -7,6 +7,8 @@ type Wave = OscillatorType;
 export class Sfx {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** No sound at all while true (the Menu's sound toggle). */
+  muted = false;
   private noise: AudioBuffer | null = null;
   private readonly unlock = (): void => this.start();
 
@@ -38,7 +40,7 @@ export class Sfx {
   caught(): void {
     const ctx = this.context;
     const out = this.master;
-    if (!ctx || !out || !this.noise) return;
+    if (!ctx || !out || !this.noise || this.muted) return;
     const now = ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = this.noise;
@@ -106,7 +108,7 @@ export class Sfx {
   private sweep(fromHz: number, toHz: number, wave: Wave, delay: number, length: number, level: number): void {
     const ctx = this.context;
     const out = this.master;
-    if (!ctx || !out) return;
+    if (!ctx || !out || this.muted) return;
     const at = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     osc.type = wave;

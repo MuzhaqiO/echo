@@ -1,9 +1,9 @@
 // Flags the smoke test and scripted playthroughs read from the page.
 export {};
 
-/** Plain snapshot of the running game, updated every tick. */
-interface GameState {
-  scene: string;
+/** Plain snapshot of the Play scene, updated every tick. */
+interface PlayState {
+  scene: 'Play';
   mode: 'rounds' | 'daily' | 'practice';
   seed: number;
   /** Game round (level), from 1. */
@@ -26,6 +26,20 @@ interface GameState {
   /** Dot center in arena units. */
   dot: { x: number; y: number };
 }
+
+/** The Menu, with the saved progress it shows. */
+interface MenuState {
+  scene: 'Menu';
+  /** Round "Play" continues at. */
+  nextRound: number;
+  coins: number;
+  shields: number;
+  stars: number;
+  /** Panel on show over the menu. */
+  panel: 'none' | 'rounds' | 'shop';
+}
+
+type GameState = PlayState | MenuState;
 
 declare global {
   interface Window {

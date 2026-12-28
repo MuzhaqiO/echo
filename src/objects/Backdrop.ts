@@ -3,7 +3,6 @@ import Phaser from 'phaser';
 import { themeIndex } from '../logic/rounds';
 import { THEMES, type Decor, type Theme } from './themes';
 
-const KEYS = ['backdrop-a', 'backdrop-b'] as const;
 type Slot = 0 | 1;
 const DEPTH = -10;
 /** Screen area per item, in px², outside the arena: smaller is denser. */
@@ -30,19 +29,23 @@ interface Geometry {
 
 export class Backdrop {
   private readonly images: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
-  /** Index into KEYS and images of the backdrop on show. */
+  /** Index into keys and images of the backdrop on show. */
   private front: Slot = 0;
   private round = 0;
   private geometry: Geometry = { width: 0, height: 0, cx: 0, cy: 0, r: 0 };
   private fade: Phaser.Tweens.Tween | null = null;
   private readonly g: Phaser.GameObjects.Graphics;
+  /** Texture keys per slot, owned by this scene: another scene's shutdown never removes them. */
+  private readonly keys: readonly [string, string];
 
   constructor(private readonly scene: Phaser.Scene) {
     this.g = scene.make.graphics();
+    const owner = scene.sys.settings.key;
+    this.keys = [`${owner}-backdrop-a`, `${owner}-backdrop-b`];
     this.images = [this.makeImage(), this.makeImage()];
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.g.destroy();
-      for (const key of KEYS) if (scene.textures.exists(key)) scene.textures.remove(key);
+      for (const key of this.keys) if (scene.textures.exists(key)) scene.textures.remove(key);
     });
   }
 
@@ -99,7 +102,7 @@ export class Backdrop {
   /** Bakes round `round`'s field into texture `slot` and shows it on that slot's image. */
   private paint(slot: Slot, round: number): void {
     const { width, height } = this.geometry;
-    const key = KEYS[slot];
+    const key = this.keys[slot];
     const image = this.images[slot];
     if (width < 1 || height < 1) return;
     const theme = themeFor(round);

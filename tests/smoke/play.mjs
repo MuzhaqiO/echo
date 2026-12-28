@@ -1,4 +1,4 @@
-// Scripted play on the built game (dist/): holds ArrowRight, then drags with the mouse.
+// Scripted play on the built game (dist/): Enter on the Menu starts Play; holds ArrowRight, then drags with the mouse.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
@@ -14,6 +14,9 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__GAME_STATE__?.scene === 'Menu', null, { timeout: 10_000 });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__GAME_STATE__?.scene === 'Play', null, { timeout: 10_000 });
   const read = () => page.evaluate(() => window.__GAME_STATE__);
   const waitTicks = (from, count) =>
     page.waitForFunction((t) => window.__GAME_STATE__.tick >= t, from.tick + count, { timeout: 10_000 });

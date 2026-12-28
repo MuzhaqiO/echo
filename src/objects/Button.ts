@@ -8,6 +8,8 @@ export interface ButtonStyle {
   readonly color: number;
   /** Label size in px. */
   readonly fontPx?: number;
+  /** Moves the label up (negative) or down from the middle, in px. */
+  readonly labelY?: number;
 }
 
 const RADIUS_PX = 14;
@@ -26,7 +28,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.style = style;
     this.face = scene.add.graphics();
     this.label = scene.add
-      .text(0, -2, text, {
+      .text(0, (style.labelY ?? 0) - 2, text, {
         fontFamily: FONT,
         fontSize: `${style.fontPx ?? 24}px`,
         fontStyle: 'bold',

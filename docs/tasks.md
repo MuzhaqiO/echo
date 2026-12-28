@@ -124,7 +124,7 @@ Acceptance:
 Notes: From review: choice keys are Enter (shield) and R/Esc (retry), ignored for 250 ms; buttons only fire on a press that started on them; `?round=N` works on the dev server only.
 
 ## T21: Menu, round select and shop
-Status: open
+Status: done
 Files: src/scenes/MenuScene.ts, src/scenes/BootScene.ts, src/scenes/PlayScene.ts, src/objects/Button.ts, src/logic/shop.ts, src/main.ts, src/global.d.ts, tests/unit/shop.test.ts, tests/smoke/play.mjs
 Depends: T20
 Acceptance:

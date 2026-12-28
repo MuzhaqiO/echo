@@ -38,6 +38,11 @@ type Phase = 'intro' | 'playing' | 'cleared' | 'dead' | 'choice';
 /** A ghost step longer than this is the jump of a revive teleport: drawn without blending. */
 const JUMP_SQ = (SPEED_CAP * 2) ** 2;
 
+/** What the Menu asks Play to start. */
+export interface PlayData {
+  readonly round?: number;
+}
+
 const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
 
@@ -58,6 +63,9 @@ export class PlayScene extends Phaser.Scene {
   private shieldsUsed = 0;
   private shieldButton!: Button;
   private retryButton!: Button;
+  private menuButton!: Button;
+  /** Round asked for by the Menu, or null to continue the saved progress. */
+  private askedRound: number | null = null;
   private run!: Run; // set in create(), before the first update()
   private previousDot!: Vec; // set with `run`
   private ticker!: Ticker;
@@ -82,20 +90,26 @@ export class PlayScene extends Phaser.Scene {
     super('Play');
   }
 
+  init(data: PlayData): void {
+    this.askedRound = data.round !== undefined && Number.isInteger(data.round) && data.round >= 1 ? data.round : null;
+  }
+
   create(): void {
     this.store = storage();
-    this.round = startRoundFromUrl() ?? nextUnplayedRound(this.store.save.progress);
+    this.round = this.askedRound ?? startRoundFromUrl() ?? nextUnplayedRound(this.store.save.progress);
     this.ticker = new Ticker();
     this.backdrop = new Backdrop(this);
     this.arena = new Arena(this);
     this.controls = new Controls(this);
     this.hud = new Hud(this);
     this.sfx = new Sfx();
+    this.sfx.muted = !this.store.save.settings.sound;
     this.effects = new Effects(this);
     const buttonStyle = { width: 200, height: 56, fontPx: 22 };
     this.shieldButton = new Button(this, '', { ...buttonStyle, color: 0x3d8bff }, () => this.useShield()).setDepth(12);
     this.retryButton = new Button(this, 'Retry', { ...buttonStyle, color: 0xff7a59 }, () => this.retry()).setDepth(12);
     this.showChoice(false);
+    this.menuButton = new Button(this, 'Menu', { width: 84, height: 38, color: 0x6b5ca5, fontPx: 18 }, () => this.toMenu()).setDepth(12);
     this.layout(this.scale.width, this.scale.height);
     this.startRound();
 
@@ -263,6 +277,10 @@ export class PlayScene extends Phaser.Scene {
 
   private onKey(event: KeyboardEvent): void {
     if (event.repeat) return;
+    if (event.code === 'Escape' && this.phase !== 'choice') {
+      this.toMenu();
+      return;
+    }
     if (this.phase === 'choice') {
       // Not S or the arrows: they move the player, and may still be held from play.
       if (event.code === 'Enter') this.useShield();
@@ -270,6 +288,14 @@ export class PlayScene extends Phaser.Scene {
     } else if (event.code === 'Space' || event.code === 'Enter') {
       this.askSkip();
     }
+  }
+
+  /** Leaves the attempt: coins from pops so far are kept. */
+  private toMenu(): void {
+    const coins = this.bonusCoins;
+    this.bonusCoins = 0;
+    if (coins > 0) this.store.update((save) => ({ ...save, progress: addCoins(save.progress, coins) }));
+    this.scene.start('Menu');
   }
 
   /** Spends a shield and goes on from the moment of death, with every echo still there. */
@@ -326,6 +352,8 @@ export class PlayScene extends Phaser.Scene {
     arena.layout(width, height);
     this.backdrop.layout({ width, height, cx: arena.centerXPx, cy: arena.centerYPx, r: arena.radiusPx });
     this.hud.layout(width, height);
+    // Top-right corner below the band, across from the coins.
+    this.menuButton.setPosition(width - 16 - 42, 56 + 6 + 19);
     this.placeButtons();
   }
 
@@ -385,7 +413,7 @@ export class PlayScene extends Phaser.Scene {
     const { run } = this;
     const { progress } = this.store.save;
     window.__GAME_STATE__ = {
-      scene: this.scene.key,
+      scene: 'Play',
       mode: 'rounds',
       seed: run.seed,
       round: this.round,

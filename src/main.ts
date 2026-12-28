@@ -1,6 +1,7 @@
 // Entry point: builds the Phaser game config and starts the first scene.
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { MenuScene } from './scenes/MenuScene';
 import { PlayScene } from './scenes/PlayScene';
 
 new Phaser.Game({
@@ -18,5 +19,5 @@ new Phaser.Game({
   disableContextMenu: true,
   // Sound effects use their own WebAudio context (src/objects/Sfx.ts).
   audio: { noAudio: true },
-  scene: [BootScene, PlayScene],
+  scene: [BootScene, MenuScene, PlayScene],
 });
