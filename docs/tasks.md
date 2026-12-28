@@ -3,7 +3,7 @@ Build order for Echo. Format: see the gdd-and-tasks skill. Rules and numbers: do
 Every task keeps `npm test` green, including the smoke test (the first scene shown sets `window.__GAME_READY__ = true`).
 
 ## T01: Build the deterministic core simulation
-Status: open
+Status: done
 Files: src/logic/config.ts, src/logic/vec.ts, src/logic/rng.ts, src/logic/sim.ts, tests/unit/vec.test.ts, tests/unit/rng.test.ts, tests/unit/sim.test.ts
 Depends: none
 Acceptance:
@@ -135,3 +135,13 @@ Acceptance:
 - When the tab or app is hidden, the simulation pauses with "Tap to resume"; no ticks run while hidden, and the drag starts fresh on resume.
 - With 30 ghosts at 1920x1080 in headless Chromium, the average frame time over 5 s stays under 16.7 ms; the smoke test passes.
 Notes: Dot is drawn 1.6x its hitbox (config knob), ghosts exactly at hitbox size (decisions.md, 2026-12-28). Report readability findings in docs/reports/ if a design change is needed.
+
+## T12: Allocation-free ghost checks and a tick-479 pickup test
+Status: open
+Files: src/logic/sim.ts, tests/unit/sim.test.ts
+Depends: T01
+Acceptance:
+- Ghost collision reads the stored Int32Array paths directly: no closure or `{x, y}` object is created per ghost per tick in `step`.
+- A new test collects the spark on tick 479 and expects the round to end normally with `sparkTicks` 479 (spark check happens before the round-end check).
+- The golden checksum test still passes unchanged.
+Notes: From the T01 code review (nice-to-have). Do after T10 if the balance sim is slow; otherwise any time.
