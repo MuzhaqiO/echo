@@ -14,3 +14,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-28 T20 Shield revive
 2026-12-28 T21 Menu, round select and shop
 2026-12-28 T22 Daily challenge and streak
+2026-12-28 T23 Hats and colours

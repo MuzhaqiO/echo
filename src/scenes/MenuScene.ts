@@ -4,28 +4,35 @@ import { MAX_SHIELDS, SHIELD_PRICE } from '../logic/config';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
 import { dayKey } from '../logic/seed';
 import { isUnlocked, nextUnplayedRound, starsOf, totalStars } from '../logic/progress';
+import { buyCosmetic, COSMETICS, equip, isOwned, takeOffHat, type Cosmetic, type CosmeticKind } from '../logic/cosmetics';
 import { buyShield } from '../logic/shop';
+import type { Progress } from '../logic/progress';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
 import { FONT, STROKE } from '../objects/Hud';
-import { COIN_TEXTURE, PLAYER_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
+import { PlayerLook } from '../objects/PlayerLook';
+import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
 type Panel = 'none' | 'rounds' | 'shop';
+type ShopTab = 'shields' | CosmeticKind;
 
 const TEXT = { fontFamily: FONT, fontStyle: 'bold', color: '#ffffff', stroke: STROKE } as const;
 const PANEL_COLOR = 0x2b2140;
 const ICON_PX = 26;
 const TILE_PX = 62;
 const TILE_GAP_PX = 10;
-const ROWS = 4;
+const TITLE_GHOST_PX = 64;
+const SHOP_TILE_W = 120;
+const SHOP_TILE_H = 104;
+const SHOP_GAP_PX = 10;
 
 export class MenuScene extends Phaser.Scene {
   private store!: SaveStore; // set in create()
   private backdrop!: Backdrop;
   private title!: Phaser.GameObjects.Text;
-  private player!: Phaser.GameObjects.Image;
+  private player!: PlayerLook;
   private ghost!: Phaser.GameObjects.Image;
   private coins!: Phaser.GameObjects.Text;
   private shields!: Phaser.GameObjects.Text;
@@ -42,7 +49,9 @@ export class MenuScene extends Phaser.Scene {
   /** Everything of the open panel, destroyed when it closes or the screen resizes. */
   private panelObjects: Phaser.GameObjects.GameObject[] = [];
   private page = 0;
+  private titleGhostX = 0;
   private shopMessage = '';
+  private shopTab: ShopTab = 'shields';
 
   constructor() {
     super('Menu');
@@ -54,7 +63,7 @@ export class MenuScene extends Phaser.Scene {
     this.panelObjects = [];
     this.backdrop = new Backdrop(this);
     this.title = this.add.text(0, 0, 'Echo', { ...TEXT, fontSize: '76px', strokeThickness: 10 }).setOrigin(0.5);
-    this.player = this.add.image(0, 0, PLAYER_TEXTURE);
+    this.player = new PlayerLook(this, this.store.save.progress.equipped, 0);
     this.ghost = this.add.image(0, 0, GHOST_TEXTURE).setAlpha(0.85).setFlipX(true);
     const small = { ...TEXT, fontSize: '20px', strokeThickness: 4 };
     this.coinIcon = this.add.image(0, 0, COIN_TEXTURE).setDisplaySize(ICON_PX, ICON_PX);
@@ -84,7 +93,7 @@ export class MenuScene extends Phaser.Scene {
   override update(time: number): void {
     // The title ghosts float; drawing only.
     const bob = Math.sin(time * 0.003) * 6;
-    this.player.setY(this.title.y + bob);
+    this.player.place(this.titleGhostX, this.title.y + bob, TITLE_GHOST_PX, false);
     this.ghost.setY(this.title.y - bob);
     // The wait for the next daily counts down (setLabel only redraws on a change).
     this.daily.setLabel(this.dailyLabel());
@@ -153,9 +162,9 @@ export class MenuScene extends Phaser.Scene {
     this.backdrop.layout({ width, height, cx, cy, r });
 
     this.title.setFontSize(narrow ? '60px' : '76px').setPosition(cx, titleY);
-    const ghostPx = 64;
-    this.player.setDisplaySize(ghostPx, ghostPx).setPosition(cx - this.title.width / 2 - 44, titleY);
-    this.ghost.setDisplaySize(ghostPx, ghostPx).setPosition(cx + this.title.width / 2 + 44, titleY);
+    this.titleGhostX = cx - this.title.width / 2 - 44;
+    this.player.place(this.titleGhostX, titleY, TITLE_GHOST_PX, false);
+    this.ghost.setDisplaySize(TITLE_GHOST_PX, TITLE_GHOST_PX).setPosition(cx + this.title.width / 2 + 44, titleY);
 
     const iconX = 16 + ICON_PX / 2;
     this.coinIcon.setPosition(iconX, 24);
@@ -182,7 +191,10 @@ export class MenuScene extends Phaser.Scene {
       // Open at the page of the next round to play.
       this.page = Math.floor((nextUnplayedRound(this.store.save.progress) - 1) / this.perPage());
     }
-    if (panel === 'shop' && this.panel !== 'shop') this.shopMessage = '';
+    if (panel === 'shop' && this.panel !== 'shop') {
+      this.shopMessage = '';
+      this.shopTab = 'shields';
+    }
     this.panel = panel;
     const menu = [this.play, this.rounds, this.shop, this.daily];
     for (const button of menu) button.setVisible(panel === 'none');
@@ -195,8 +207,13 @@ export class MenuScene extends Phaser.Scene {
     return this.scale.width < 480 ? 4 : 5;
   }
 
+  /** Short screens (landscape phones, small laptops) fit 3 rows of tiles. */
+  private rows(): number {
+    return this.scale.height < 620 ? 3 : 4;
+  }
+
   private perPage(): number {
-    return this.columns() * ROWS;
+    return this.columns() * this.rows();
   }
 
   /** A dark panel that swallows taps, with a title and a Back button; returns its top y. */
@@ -204,7 +221,7 @@ export class MenuScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const dim = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.35).setInteractive();
     const panelWidth = Math.min(width - 24, 440);
-    const top = Math.max(110, (height - panelHeight) / 2);
+    const top = Math.max(8, (height - panelHeight) / 2);
     const g = this.add.graphics();
     g.fillStyle(PANEL_COLOR, 0.92).fillRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);
     g.lineStyle(3, 0xffffff, 0.8).strokeRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);
@@ -219,7 +236,8 @@ export class MenuScene extends Phaser.Scene {
     const { progress } = this.store.save;
     const columns = this.columns();
     const gridWidth = columns * TILE_PX + (columns - 1) * TILE_GAP_PX;
-    const gridHeight = ROWS * TILE_PX + (ROWS - 1) * TILE_GAP_PX;
+    const rows = this.rows();
+    const gridHeight = rows * TILE_PX + (rows - 1) * TILE_GAP_PX;
     const { top } = this.frame('Rounds', gridHeight + 190);
     const left = this.scale.width / 2 - gridWidth / 2 + TILE_PX / 2;
     const first = this.page * this.perPage() + 1;
@@ -259,32 +277,115 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildShop(): void {
+    const { width } = this.scale;
+    const panelHeight = 450;
+    const { top } = this.frame('Shop', panelHeight);
+    const tabs: [ShopTab, string][] = [
+      ['shields', 'Shields'],
+      ['colour', 'Colours'],
+      ['hat', 'Hats'],
+    ];
+    const tabW = Math.min(118, (Math.min(width - 24, 440) - 40) / 3);
+    tabs.forEach(([tab, label], i) => {
+      const button = new Button(this, label, { width: tabW, height: 42, color: tab === this.shopTab ? 0xffb020 : 0x4a3d78, fontPx: 18 }, () => {
+        this.shopTab = tab;
+        this.shopMessage = '';
+        this.open('shop');
+      });
+      button.setPosition(width / 2 + (i - 1) * (tabW + 8), top + 78);
+      this.panelObjects.push(button);
+    });
+    if (this.shopTab === 'shields') this.buildShieldRow(top + 150);
+    else this.buildLooks(this.shopTab, top + 120);
+    const message = this.add
+      .text(width / 2, top + panelHeight - 82, this.shopMessage, { ...TEXT, fontSize: '16px', strokeThickness: 3, color: '#ffe36b' })
+      .setOrigin(0.5);
+    this.panelObjects.push(message);
+  }
+
+  private buildShieldRow(rowY: number): void {
     const { progress } = this.store.save;
     const { width } = this.scale;
-    const { top } = this.frame('Shop', 300);
-    const rowY = top + 100;
-    const panelLeft = width / 2 - Math.min(width - 24, 440) / 2;
+    const panelWidth = Math.min(width - 24, 440);
+    const panelLeft = width / 2 - panelWidth / 2;
     const textX = panelLeft + 76;
     const icon = this.add.image(panelLeft + 40, rowY, SHIELD_TEXTURE).setDisplaySize(52, 52);
     const name = this.add
       .text(textX, rowY - 14, `Shield  (${progress.shields} / ${MAX_SHIELDS})`, { ...TEXT, fontSize: '20px', strokeThickness: 4 })
       .setOrigin(0, 0.5);
     const about = this.add
-      .text(textX, rowY + 12, 'Revive on the spot, keep your echoes', {
+      .text(textX, rowY + 4, 'Revive on the spot, keep your echoes', {
         ...TEXT,
         fontSize: '14px',
         fontStyle: 'normal',
         strokeThickness: 3,
-        wordWrap: { width: width / 2 + Math.min(width - 24, 440) / 2 - textX - 12 },
+        wordWrap: { width: panelLeft + panelWidth - textX - 12 },
       })
       .setOrigin(0, 0);
     const buy = new Button(this, `Buy  ${SHIELD_PRICE}`, { width: 150, height: 50, color: 0xffb020, fontPx: 20 }, () => this.buyShield());
-    buy.setPosition(width / 2, rowY + 70);
+    buy.setPosition(width / 2, rowY + 80);
     buy.add(this.add.image(52, -2, COIN_TEXTURE).setDisplaySize(20, 20));
-    const message = this.add
-      .text(width / 2, rowY + 120, this.shopMessage, { ...TEXT, fontSize: '16px', strokeThickness: 3, color: '#ffe36b' })
-      .setOrigin(0.5);
-    this.panelObjects.push(icon, name, about, buy, message);
+    this.panelObjects.push(icon, name, about, buy);
+  }
+
+  /** A 3 x 2 grid of colours or hats: preview, name, and price, star goal or state. */
+  private buildLooks(kind: CosmeticKind, gridTop: number): void {
+    const { progress } = this.store.save;
+    const items = COSMETICS.filter((item) => item.kind === kind);
+    const columns = 3;
+    const tileW = Math.min(SHOP_TILE_W, (Math.min(this.scale.width - 24, 440) - 24 - (columns - 1) * SHOP_GAP_PX) / columns);
+    const left = this.scale.width / 2 - ((columns - 1) * (tileW + SHOP_GAP_PX)) / 2;
+    items.forEach((item, i) => {
+      const x = left + (i % columns) * (tileW + SHOP_GAP_PX);
+      const y = gridTop + SHOP_TILE_H / 2 + Math.floor(i / columns) * (SHOP_TILE_H + SHOP_GAP_PX);
+      const worn = kind === 'colour' ? progress.equipped.colour === item.id : progress.equipped.hat === item.id;
+      const tile = new Button(this, '', { width: tileW, height: SHOP_TILE_H, color: worn ? 0x6b5ca5 : 0x3a2f5c }, () => this.pickLook(item));
+      tile.setPosition(x, y);
+      const look = kind === 'colour' ? { colour: item.id, hat: null } : { colour: progress.equipped.colour, hat: item.id };
+      const preview = new PlayerLook(this, look, 1);
+      preview.place(x, y - 14, 58, false, isOwned(progress, item) ? 1 : 0.55);
+      const name = this.add.text(x, y + 26, item.name, { ...TEXT, fontSize: '14px', strokeThickness: 3 }).setOrigin(0.5).setDepth(1);
+      const state = this.add
+        .text(x, y + 42, this.lookState(progress, item, worn), { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3, color: '#ffe36b' })
+        .setOrigin(0.5)
+        .setDepth(1);
+      this.panelObjects.push(tile, ...preview.parts, name, state);
+    });
+  }
+
+  private lookState(progress: Progress, item: Cosmetic, worn: boolean): string {
+    if (worn) return item.kind === 'hat' ? 'Tap to remove' : 'Worn';
+    if (isOwned(progress, item)) return 'Tap to wear';
+    if (item.stars !== undefined) return `${item.stars} stars`;
+    return `${item.price} coins`;
+  }
+
+  /** Wears an owned look (a worn hat comes off), or buys one and wears it. */
+  private pickLook(item: Cosmetic): void {
+    const { progress } = this.store.save;
+    let next: Progress | null = null;
+    if (item.kind === 'hat' && progress.equipped.hat === item.id) {
+      next = takeOffHat(progress);
+      this.shopMessage = '';
+    } else if (isOwned(progress, item)) {
+      next = equip(progress, item.id);
+      this.shopMessage = '';
+    } else {
+      const bought = buyCosmetic(progress, item.id);
+      if (bought.ok) {
+        next = equip(bought.progress, item.id);
+        this.shopMessage = `${item.name} bought!`;
+      } else {
+        this.shopMessage =
+          bought.reason === 'locked' ? `Earn ${item.stars ?? 0} stars to unlock it` : 'Not enough coins: clear rounds to earn more';
+      }
+    }
+    if (next) {
+      const chosen = next;
+      this.store.update((save) => ({ ...save, progress: chosen }));
+      this.player.setLook(chosen.equipped);
+    }
+    this.open('shop');
   }
 
   private buyShield(): void {

@@ -1,11 +1,28 @@
 // Code-drawn textures: the sheet ghost (white, tinted per round), the player ghost and the spark star.
 import Phaser from 'phaser';
+import { COSMETICS } from '../logic/cosmetics';
+import { DEFAULT_COLOUR } from '../logic/progress';
 
 export const GHOST_TEXTURE = 'ghost';
 export const PLAYER_TEXTURE = 'player';
 export const SPARK_TEXTURE = 'spark';
 export const COIN_TEXTURE = 'coin';
 export const SHIELD_TEXTURE = 'shield';
+/** Hat textures are this many px square; the hat's base sits at HAT_BASE_PX from the top. */
+export const HAT_TEXTURE_PX = 64;
+export const HAT_BASE_PX = 56;
+/** Top of the ghost's dome in its texture, in px from the top. */
+export const GHOST_DOME_TOP_PX = 12;
+
+/** Texture of the player ghost in one body colour (the default keeps the plain key). */
+export function playerTexture(colour: string): string {
+  return colour === DEFAULT_COLOUR ? PLAYER_TEXTURE : `${PLAYER_TEXTURE}-${colour}`;
+}
+
+export function hatTexture(hat: string): string {
+  return `hat-${hat}`;
+}
+
 /** HUD icons are this many px square. */
 export const ICON_TEXTURE_PX = 40;
 
@@ -17,7 +34,6 @@ export const SPARK_TEXTURE_PX = 64;
 /** Outer radius of the star: drawn at the spark radius. */
 export const SPARK_STAR_RADIUS_PX = 22;
 
-export const PLAYER_COLOR = 0xff7a59;
 const INK = 0x2b2140;
 const CENTER = GHOST_TEXTURE_PX / 2;
 
@@ -108,6 +124,77 @@ function drawShield(g: Phaser.GameObjects.Graphics): void {
   g.fillStyle(0xffffff, 0.35).fillEllipse(c - 5, 15, 8, 12);
 }
 
+const v = (x: number, y: number): Phaser.Math.Vector2 => new Phaser.Math.Vector2(x, y);
+
+function drawHat(g: Phaser.GameObjects.Graphics, hat: string): void {
+  const c = HAT_TEXTURE_PX / 2;
+  const base = HAT_BASE_PX;
+  g.lineStyle(3, INK, 1);
+  switch (hat) {
+    case 'leaf': {
+      const leaf: Phaser.Math.Vector2[] = [];
+      // A lens shape leaning right, from the stem up to its tip.
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16;
+        leaf.push(v(c - 2 + 16 * t + 7 * Math.sin(Math.PI * t), base - 4 - 34 * t));
+      }
+      for (let i = 16; i >= 0; i--) {
+        const t = i / 16;
+        leaf.push(v(c - 2 + 16 * t - 7 * Math.sin(Math.PI * t), base - 4 - 34 * t));
+      }
+      g.fillStyle(0x58b947, 1).fillPoints(leaf, true).strokePoints(leaf, true, true);
+      g.lineStyle(2, 0x2e7d32, 1).lineBetween(c - 2, base - 4, c + 12, base - 32);
+      g.lineStyle(3, INK, 1).lineBetween(c - 2, base, c - 2, base - 6);
+      break;
+    }
+    case 'flower': {
+      const fx = c + 4;
+      const fy = base - 16;
+      for (let i = 0; i < 5; i++) {
+        const angle = -Math.PI / 2 + (Math.PI * 2 * i) / 5;
+        const px = fx + 10 * Math.cos(angle);
+        const py = fy + 10 * Math.sin(angle);
+        g.fillStyle(0xff8fc7, 1).fillCircle(px, py, 8).strokeCircle(px, py, 8);
+      }
+      g.fillStyle(0xffd23f, 1).fillCircle(fx, fy, 6).strokeCircle(fx, fy, 6);
+      break;
+    }
+    case 'beanie': {
+      const dome: Phaser.Math.Vector2[] = [];
+      for (let i = 0; i <= 20; i++) {
+        const angle = Math.PI + (Math.PI * i) / 20;
+        dome.push(v(c + 24 * Math.cos(angle), base - 6 + 26 * Math.sin(angle)));
+      }
+      g.fillStyle(0x3d6cff, 1).fillPoints(dome, true).strokePoints(dome, true, true);
+      g.fillStyle(0x2a4bc0, 1).fillRoundedRect(c - 26, base - 12, 52, 12, 5).strokeRoundedRect(c - 26, base - 12, 52, 12, 5);
+      g.fillStyle(0xffffff, 1).fillCircle(c, base - 34, 7).strokeCircle(c, base - 34, 7);
+      break;
+    }
+    case 'party': {
+      const cone = [v(c - 18, base), v(c + 18, base), v(c + 2, base - 44)];
+      g.fillStyle(0xff5f8f, 1).fillPoints(cone, true);
+      g.lineStyle(4, 0xffe36b, 1).lineBetween(c - 11, base - 14, c + 13, base - 18).lineBetween(c - 4, base - 30, c + 8, base - 32);
+      g.lineStyle(3, INK, 1).strokePoints(cone, true, true);
+      g.fillStyle(0x7fe0ff, 1).fillCircle(c + 2, base - 46, 6).strokeCircle(c + 2, base - 46, 6);
+      break;
+    }
+    case 'tophat': {
+      g.fillStyle(0x2b2b38, 1).fillRect(c - 15, base - 42, 30, 38).strokeRect(c - 15, base - 42, 30, 38);
+      g.fillStyle(0xe8344e, 1).fillRect(c - 15, base - 15, 30, 7);
+      g.fillStyle(0x2b2b38, 1).fillRoundedRect(c - 27, base - 8, 54, 9, 4).strokeRoundedRect(c - 27, base - 8, 54, 9, 4);
+      g.fillStyle(0xffffff, 0.25).fillRect(c - 11, base - 38, 5, 20);
+      break;
+    }
+    default: {
+      // Crown.
+      const crown = [v(c - 24, base), v(c - 24, base - 30), v(c - 12, base - 16), v(c, base - 38), v(c + 12, base - 16), v(c + 24, base - 30), v(c + 24, base)];
+      g.fillStyle(0xffc83d, 1).fillPoints(crown, true).strokePoints(crown, true, true);
+      g.fillStyle(0xe8344e, 1).fillCircle(c, base - 10, 4);
+      g.fillStyle(0x3d8bff, 1).fillCircle(c - 14, base - 9, 3).fillCircle(c + 14, base - 9, 3);
+    }
+  }
+}
+
 /** Draws every texture once; Boot calls it before Play starts. */
 export function makeTextures(scene: Phaser.Scene): void {
   const g = scene.make.graphics();
@@ -118,7 +205,14 @@ export function makeTextures(scene: Phaser.Scene): void {
     g.generateTexture(key, size, size);
   };
   bake(GHOST_TEXTURE, GHOST_TEXTURE_PX, () => drawGhost(g, 0xffffff, INK, false));
-  bake(PLAYER_TEXTURE, GHOST_TEXTURE_PX, () => drawGhost(g, PLAYER_COLOR, 0xffffff, true));
+  for (const item of COSMETICS) {
+    const body = item.body;
+    if (item.kind === 'colour' && body !== undefined) {
+      bake(playerTexture(item.id), GHOST_TEXTURE_PX, () => drawGhost(g, body, 0xffffff, true));
+    } else if (item.kind === 'hat') {
+      bake(hatTexture(item.id), HAT_TEXTURE_PX, () => drawHat(g, item.id));
+    }
+  }
   bake(SPARK_TEXTURE, SPARK_TEXTURE_PX, () => drawSpark(g));
   bake(COIN_TEXTURE, ICON_TEXTURE_PX, () => drawCoin(g));
   bake(SHIELD_TEXTURE, ICON_TEXTURE_PX, () => drawShield(g));

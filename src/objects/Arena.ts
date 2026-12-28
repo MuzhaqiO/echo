@@ -13,12 +13,13 @@ import {
   HUD_BAND_PX,
   SPARK_RADIUS,
 } from '../logic/config';
+import type { Look } from '../logic/progress';
 import type { MutableVec, Vec } from '../logic/vec';
+import { PlayerLook } from './PlayerLook';
 import {
   GHOST_FIT_RADIUS_PX,
   GHOST_TEXTURE,
   GHOST_TEXTURE_PX,
-  PLAYER_TEXTURE,
   SPARK_STAR_RADIUS_PX,
   SPARK_TEXTURE,
   SPARK_TEXTURE_PX,
@@ -61,7 +62,7 @@ export class Arena {
   private centerY = 0;
   private radius = 0;
   private readonly spark: Phaser.GameObjects.Image;
-  private readonly player: Phaser.GameObjects.Image;
+  private readonly player: PlayerLook;
   /** Pooled: one image per ghost, reused across rounds. */
   private readonly ghosts: Phaser.GameObjects.Image[] = [];
   private ghostTint = 0xffffff;
@@ -70,12 +71,15 @@ export class Arena {
   /** Scene time of the last catch pop, in ms. */
   private poppedAt = -Infinity;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    look: Look,
+  ) {
     // On the arena edge, under the ghosts.
     this.timer = scene.add.graphics().setDepth(-1);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
-    this.player = scene.add.image(0, 0, PLAYER_TEXTURE).setDepth(1);
+    this.player = new PlayerLook(scene, look, 1);
   }
 
   /** Arena radius on screen, in px. */
@@ -97,7 +101,6 @@ export class Arena {
     this.centerX = width / 2;
     this.centerY = HUD_BAND_PX + free / 2;
     this.playerPx = this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE);
-    this.player.setDisplaySize(this.playerPx, this.playerPx);
     const ghostPx = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
     for (const ghost of this.ghosts) ghost.setDisplaySize(ghostPx, ghostPx);
   }
@@ -127,13 +130,12 @@ export class Arena {
 
   /** `timeMs` drives the bob and pulse only; it never changes where anything is in the rules. */
   draw(view: ArenaView, timeMs: number): void {
-    this.face(this.player, this.placeX(view.dot));
+    const x = this.placeX(view.dot);
+    this.face(this.player.body, x);
     const pop = (timeMs - this.poppedAt) / POP_MS;
     const swell = pop >= 0 && pop < 1 ? 1 + POP_FRACTION * Math.sin(Math.PI * pop) : 1;
-    this.player
-      .setPosition(this.placeX(view.dot), this.placeY(view.dot))
-      .setDisplaySize(this.playerPx * swell, this.playerPx * swell)
-      .setAlpha(view.blink && Math.floor(timeMs / BLINK_MS) % 2 === 0 ? 0.35 : 1);
+    const alpha = view.blink && Math.floor(timeMs / BLINK_MS) % 2 === 0 ? 0.35 : 1;
+    this.player.place(x, this.placeY(view.dot), this.playerPx * swell, this.player.body.flipX, alpha);
     this.drawTimer(view.timeLeft, view.warning, timeMs);
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);

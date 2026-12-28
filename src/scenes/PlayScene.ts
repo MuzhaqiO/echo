@@ -109,7 +109,7 @@ export class PlayScene extends Phaser.Scene {
     this.round = this.askedRound ?? startRoundFromUrl() ?? nextUnplayedRound(this.store.save.progress);
     this.ticker = new Ticker();
     this.backdrop = new Backdrop(this);
-    this.arena = new Arena(this);
+    this.arena = new Arena(this, this.store.save.progress.equipped);
     this.controls = new Controls(this);
     this.hud = new Hud(this);
     this.sfx = new Sfx();

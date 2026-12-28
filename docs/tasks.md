@@ -145,7 +145,7 @@ Acceptance:
 - Coins: 1 per catch + 5 x min(streak, 7); the smoke tests pass.
 
 ## T23: Hats and colours
-Status: open
+Status: done
 Files: src/logic/cosmetics.ts, src/objects/textures.ts, src/objects/Arena.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/cosmetics.test.ts
 Depends: T22
 Acceptance:
