@@ -7,6 +7,7 @@ import { createRun, ghostsSolidAt, step, type Run } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import type { MutableVec, Vec } from '../logic/vec';
 import { Arena } from '../objects/Arena';
+import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Controls } from '../objects/Controls';
 import { Hud } from '../objects/Hud';
 
@@ -24,6 +25,7 @@ export class PlayScene extends Phaser.Scene {
   private run!: Run; // set in create(), before the first update()
   private previousDot!: Vec; // set with `run`
   private ticker!: Ticker;
+  private backdrop!: Backdrop;
   private arena!: Arena;
   private controls!: Controls;
   private hud!: Hud;
@@ -45,6 +47,7 @@ export class PlayScene extends Phaser.Scene {
     this.seed = dailySeed(new Date());
     this.round = startRoundFromUrl();
     this.ticker = new Ticker();
+    this.backdrop = new Backdrop(this);
     this.arena = new Arena(this);
     this.controls = new Controls(this);
     this.hud = new Hud(this);
@@ -77,6 +80,7 @@ export class PlayScene extends Phaser.Scene {
         this.bestCleared = Math.max(this.bestCleared, this.round);
         const goal = goalFor(this.round + 1);
         this.enter('cleared', ROUND_CLEAR_MS);
+        this.backdrop.show(this.round + 1, ROUND_CLEAR_MS);
         this.hud.banner(`Round ${this.round} cleared!`, `Next: survive ${goal} echoes`);
       } else if (result?.death) {
         const cause = result.death.cause === 'ghost' ? 'Caught by your echo' : 'Missed the spark';
@@ -110,6 +114,9 @@ export class PlayScene extends Phaser.Scene {
     this.run = createRun(roundSeed(this.seed, this.round), { goal });
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
+    // Already showing after a clear, which crossfades it in; at once on the first round.
+    this.backdrop.show(this.round, 0);
+    this.arena.setGhostTint(themeFor(this.round).ghostTint);
     this.enter('intro', ROUND_INTRO_MS);
     this.hud.banner(`Round ${this.round}`, `Survive a loop with ${goal} ${goal === 1 ? 'echo' : 'echoes'}`);
     this.publishState();
@@ -128,7 +135,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private layout(width: number, height: number): void {
-    this.arena.layout(width, height);
+    const { arena } = this;
+    arena.layout(width, height);
+    this.backdrop.layout({ width, height, cx: arena.centerXPx, cy: arena.centerYPx, r: arena.radiusPx });
     this.hud.layout(width, height);
   }
 

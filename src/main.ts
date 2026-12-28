@@ -6,7 +6,8 @@ import { PlayScene } from './scenes/PlayScene';
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#0b0d17',
+  // Theme 1's field, so the page doesn't flash dark before the first backdrop.
+  backgroundColor: '#6fbf4a',
   scale: {
     mode: Phaser.Scale.RESIZE,
     width: window.innerWidth,

@@ -74,7 +74,8 @@ function drawSpark(g: Phaser.GameObjects.Graphics): void {
     star.push(new Phaser.Math.Vector2(c + radius * Math.cos(angle), c + radius * Math.sin(angle)));
   }
   g.fillStyle(0xffd23f, 1).fillPoints(star, true);
-  g.lineStyle(3, 0xfff6c8, 1).strokePoints(star, true, true);
+  // A warm outline keeps the star visible on the pale sand and snow floors.
+  g.lineStyle(3, 0xe07b00, 1).strokePoints(star, true, true);
   g.fillStyle(0xffffff, 0.8).fillCircle(c - 3, c - 4, 3);
 }
 

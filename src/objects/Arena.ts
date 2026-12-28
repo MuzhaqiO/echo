@@ -1,4 +1,4 @@
-// Draws the arena, sparks, ghosts and the player. Takes arena units and places them on screen.
+// Draws the sparks, ghosts and the player (the field and the arena edge are the Backdrop's). Takes arena units and places them on screen.
 import Phaser from 'phaser';
 import {
   ARENA_RADIUS,
@@ -24,8 +24,6 @@ import {
   SPARK_TEXTURE_PX,
 } from './textures';
 
-const RING_COLOR = 0x2a2f4a;
-const LINE_PX = 2;
 /** Bob and pulse speeds, in radians per ms. */
 const BOB_SPEED = 0.004;
 const PULSE_SPEED = 0.006;
@@ -47,7 +45,6 @@ export class Arena {
   private centerX = 0;
   private centerY = 0;
   private radius = 0;
-  private readonly ring: Phaser.GameObjects.Arc;
   private readonly nextSpark: Phaser.GameObjects.Image;
   private readonly spark: Phaser.GameObjects.Image;
   private readonly player: Phaser.GameObjects.Image;
@@ -56,7 +53,6 @@ export class Arena {
   private ghostTint = 0xffffff;
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.ring = scene.add.circle(0, 0, 1).setStrokeStyle(LINE_PX, RING_COLOR);
     this.nextSpark = scene.add.image(0, 0, SPARK_TEXTURE).setAlpha(NEXT_SPARK_ALPHA);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
@@ -67,6 +63,13 @@ export class Arena {
   get radiusPx(): number {
     return this.radius;
   }
+  /** Arena centre on screen, in px. */
+  get centerXPx(): number {
+    return this.centerX;
+  }
+  get centerYPx(): number {
+    return this.centerY;
+  }
 
   /** Fits the arena into the screen below the HUD band. */
   layout(width: number, height: number): void {
@@ -74,7 +77,6 @@ export class Arena {
     this.radius = (Math.min(width, free) * ARENA_SCREEN_FRACTION) / 2;
     this.centerX = width / 2;
     this.centerY = HUD_BAND_PX + free / 2;
-    this.ring.setPosition(this.centerX, this.centerY).setRadius(this.radius);
     this.player.setDisplaySize(this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE), this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE));
     for (const ghost of this.ghosts) ghost.setDisplaySize(this.ghostSizePx(GHOST_RADIUS), this.ghostSizePx(GHOST_RADIUS));
   }

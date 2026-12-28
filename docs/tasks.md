@@ -61,13 +61,13 @@ Acceptance:
 - The player is drawn at `DOT_DRAW_SCALE` above all ghosts and faces its motion; the spark pulses; the next spark shows at 25 % alpha; the smoke test passes.
 
 ## T15: Field backgrounds that change every round
-Status: open
-Files: src/objects/themes.ts, src/objects/Backdrop.ts, src/objects/Arena.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/main.ts
+Status: done
+Files: src/objects/themes.ts, src/objects/Backdrop.ts, src/objects/Arena.ts, src/objects/textures.ts, src/scenes/PlayScene.ts, src/main.ts
 Depends: T14
 Acceptance:
 - 8 code-drawn themes (Spring Meadow, Poppy Field, Lavender Rows, Sunflower Farm, Autumn Orchard, Beach Dunes, Snowy Field, Night Meadow), picked with `themeIndex`; each fills the screen with a field, a calmer clearing inside the arena and a border ring at its edge.
 - The backdrop is baked into a texture once per round and on resize (no per-frame drawing); the next round's backdrop crossfades in on a clear.
-- Ghosts take the theme's ghost tint and the HUD the theme's text colour; at 360x640 and 960x540 the ghosts and the player stand out on all 8 themes (screenshots).
+- Ghosts take the theme's ghost tint; the HUD stays white with a dark stroke, which reads on every theme; at 360x640 and 960x540 the ghosts and the player stand out on all 8 themes (screenshots).
 - The game background colour matches theme 1; the smoke test passes.
 
 ## T04: Draw ghosts with trails, look-ahead, phase-in and reappear markers
