@@ -18,6 +18,11 @@ export const GHOST_LOOK_AHEAD_TICKS = 20;
 /** A solid ghost passing this close (centre to centre) without a hit is a near miss. */
 export const NEAR_MISS_DISTANCE = 1_100;
 export const SPARK_EDGE_MARGIN = 1_200;
+/** When this many ghosts are on the field, one of them (picked by the seed) starts to chase you. */
+export const CHASER_MIN_GHOSTS = 5;
+/** Chaser speed in percent of SPEED_CAP: from 5 ghosts, from 10, and from 15 on. */
+export const CHASER_SPEED_PERCENT = [60, 70, 80] as const;
+export const CHASER_FASTER_AT = [10, 15] as const;
 /** After a shield revive, ghosts cannot kill for this many ticks. */
 export const REVIVE_GRACE_TICKS = 90;
 /** The revive spot keeps away from where the ghosts will be over this many ticks. */

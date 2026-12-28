@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 import {
   BANNER_SKIP_AFTER_MS,
   CAMPAIGN_SEED,
+  CHASER_MIN_GHOSTS,
+  GHOST_PHASE_IN_TICKS,
   HIT_STOP_MS,
   POP_COINS,
   ROUND_CLEAR_MS,
@@ -18,6 +20,7 @@ import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, parTicks, spendShield } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
+import { fieldFor } from '../logic/fields';
 import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
@@ -52,6 +55,7 @@ type Mode = 'rounds' | 'daily' | 'practice';
 
 const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
+const HUNTER_COLOR = '#ff8a8a';
 
 export class PlayScene extends Phaser.Scene {
   private round = 1;
@@ -64,6 +68,8 @@ export class PlayScene extends Phaser.Scene {
   private skipAsked = false;
   /** Death banner waiting for the hit-stop to end. */
   private deathBanner: readonly [string, string] | null = null;
+  /** The run whose chaser was announced with a "Hunter!" pop. */
+  private huntAnnounced: Run | null = null;
   /** Coins from "Quick!" and "Close!" pops in this attempt, paid when it ends. */
   private bonusCoins = 0;
   /** Shields spent in this attempt (a shielded clear earns 1 star). */
@@ -94,8 +100,11 @@ export class PlayScene extends Phaser.Scene {
     timeLeft: null as number | null,
     warning: false,
     blink: false,
+    spawns: [] as Vec[],
   };
   private readonly ghostFrom: MutableVec = { x: 0, y: 0 };
+  /** The run and ghost count view.spawns was taken for: they only change when a ghost is added. */
+  private spawnsOf: { run: Run | null; ghosts: number } = { run: null, ghosts: -1 };
 
   constructor() {
     super('Play');
@@ -171,6 +180,13 @@ export class PlayScene extends Phaser.Scene {
       this.sfx.pop();
       this.popAtPlayer(`Close!${popText}`, CLOSE_COLOR);
     }
+    const { chaser } = this.run;
+    if (chaser !== null && result.tick === GHOST_PHASE_IN_TICKS && this.huntAnnounced !== this.run) {
+      // Once a run: the moment the chaser starts to move.
+      this.huntAnnounced = this.run;
+      const at = this.run.ghostPosition(chaser, result.tick);
+      this.effects.pop('Hunter!', this.arena.screenX(at), this.arena.screenY(at) - this.arena.unitsToPx(900), HUNTER_COLOR);
+    }
     if (result.pickedSpark) {
       this.effects.starBurst(this.arena.screenX(spark), this.arena.screenY(spark), this.burstScale());
       this.arena.popPlayer(this.time.now);
@@ -192,7 +208,7 @@ export class PlayScene extends Phaser.Scene {
       this.bonusCoins = 0;
       this.store.update((save) => ({ ...save, progress: reward.progress }));
       this.enter('cleared', ROUND_CLEAR_MS);
-      this.backdrop.show(this.round + 1, ROUND_CLEAR_MS);
+      this.backdrop.show(this.round + 1, ROUND_CLEAR_MS, fieldFor(this.round + 1));
       const shield = reward.shieldAwarded ? '  +1 shield' : '';
       const time = `Time ${seconds(this.run.sparkTicks)}`;
       const why =
@@ -289,16 +305,18 @@ export class PlayScene extends Phaser.Scene {
     if (this.mode === 'daily' && !canPlayScored(this.store.save.daily, today)) this.mode = 'practice';
     if (this.mode === 'daily') this.store.update((save) => ({ ...save, daily: startScored(save.daily, today) }));
     const seed = dailySeed(now);
-    this.run = createRun(seed);
+    // A field of its own for the day.
+    const field = (seed % 8) + 1;
+    const shape = fieldFor(field);
+    this.run = createRun(seed, { field: shape });
+    this.arena.setField(shape);
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
     this.bonusCoins = 0;
     this.shieldsUsed = 0;
     this.deathBanner = null;
     this.showChoice(false);
-    // A field of its own for the day.
-    const field = (seed % 8) + 1;
-    this.backdrop.show(field, 0);
+    this.backdrop.show(field, 0, shape);
     this.arena.setGhostTint(themeFor(field).ghostTint);
     this.enter('intro', ROUND_INTRO_MS * 2);
     if (this.mode === 'daily') this.hud.banner('Daily challenge', 'One try today: catch as many stars as you can');
@@ -327,7 +345,9 @@ export class PlayScene extends Phaser.Scene {
   /** A fresh run for the current round: dot at the start, no ghosts, intro banner. */
   private startRound(): void {
     const goal = goalFor(this.round);
-    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal });
+    const field = fieldFor(this.round);
+    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field });
+    this.arena.setField(field);
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
     this.bonusCoins = 0;
@@ -335,12 +355,14 @@ export class PlayScene extends Phaser.Scene {
     this.deathBanner = null;
     this.showChoice(false);
     // Already showing after a clear, which crossfades it in; at once on the first round.
-    this.backdrop.show(this.round, 0);
+    this.backdrop.show(this.round, 0, field);
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
     this.enter('intro', ROUND_INTRO_MS);
     this.hud.banner(
       `Round ${this.round}`,
-      `Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n3 stars: finish in under ${seconds(parTicks(this.round))}`,
+      `Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n${
+        goal >= CHASER_MIN_GHOSTS ? `From ${CHASER_MIN_GHOSTS} echoes, the one with no ring hunts you\n` : ''
+      }3 stars: finish in under ${seconds(parTicks(this.round))}`,
     );
     this.publishState();
   }
@@ -477,11 +499,16 @@ export class PlayScene extends Phaser.Scene {
     view.timeLeft = run.cleared ? null : timeLeft(run.over ? run.tick + 1 : run.tick);
     view.warning = !run.cleared && inWarning(run.tick);
     view.blink = run.graceLeft > 0;
-    while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false });
+    while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });
+    if (run !== this.spawnsOf.run || run.ghostCount !== this.spawnsOf.ghosts) {
+      view.spawns = run.spawnPoints();
+      this.spawnsOf = { run, ghosts: run.ghostCount };
+    }
     for (let i = 0; i < view.ghosts.length; i++) {
       const ghost = view.ghosts[i]!; // i is below the length
       run.ghostPosition(i, last, ghost);
       ghost.solid = run.ghostSolid(i, last);
+      ghost.chasing = i === run.chaser;
       // A ghost that just started its path again jumps there: no blending across the jump.
       if (run.ghostFrame(i, last) === 0) continue;
       run.ghostPosition(i, before, this.ghostFrom);

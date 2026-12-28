@@ -158,6 +158,7 @@ export class MenuScene extends Phaser.Scene {
     const r = Math.max(60, Math.min(width * 0.46, (bottom - top) / 2));
     const cx = width / 2;
     const cy = top + (bottom - top) / 2;
+    // The next round's theme, in the round clearing: the menu buttons sit on it.
     this.backdrop.show(nextUnplayedRound(this.store.save.progress), 0);
     this.backdrop.layout({ width, height, cx, cy, r });
 

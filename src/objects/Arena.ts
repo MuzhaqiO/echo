@@ -13,8 +13,10 @@ import {
   HUD_BAND_PX,
   SPARK_RADIUS,
 } from '../logic/config';
+import type { FieldShape } from '../logic/fields';
 import type { Look } from '../logic/progress';
 import type { MutableVec, Vec } from '../logic/vec';
+import { outlinesPx, partOfOutline } from './fieldOutlines';
 import { PlayerLook } from './PlayerLook';
 import {
   GHOST_FIT_RADIUS_PX,
@@ -38,10 +40,18 @@ const BLINK_MS = 110;
 const TIMER_COLOR = 0xe8ecff;
 const TIMER_WARN_COLOR = 0xff4d6d;
 const TIMER_TRACK_COLOR = 0x1b1530;
+/** The chasing ghost is drawn dark, over a pulsing red ring: no player colour looks like it. */
+const CHASER_TINT = 0x4b3b78;
+const CHASER_RING_COLOR = 0xff3b5c;
+const SPAWN_MARK_COLOR = 0x1b1530;
+const SPAWN_MARK_ALPHA = 0.4;
+const SPAWN_MARK_DASHES = 8;
 
 export interface GhostView extends MutableVec {
   /** Can kill this tick; otherwise it is phasing in after (re)starting its path. */
   solid: boolean;
+  /** Hunts the player instead of replaying its path. */
+  chasing: boolean;
 }
 
 export interface ArenaView {
@@ -55,6 +65,8 @@ export interface ArenaView {
   readonly warning: boolean;
   /** Shield grace after a revive: the player blinks. */
   readonly blink: boolean;
+  /** Where the replaying ghosts start their paths: a dashed ring each. */
+  readonly spawns: readonly Vec[];
 }
 
 export class Arena {
@@ -67,6 +79,11 @@ export class Arena {
   private readonly ghosts: Phaser.GameObjects.Image[] = [];
   private ghostTint = 0xffffff;
   private readonly timer: Phaser.GameObjects.Graphics;
+  private readonly marks: Phaser.GameObjects.Graphics;
+  private field: FieldShape = 'circle';
+  /** The timer's line on screen: the middle of the outer border. */
+  private timerLine: Phaser.Math.Vector2[] = [];
+  private readonly timerPart: Phaser.Math.Vector2[] = [];
   private playerPx = 0;
   /** Scene time of the last catch pop, in ms. */
   private poppedAt = -Infinity;
@@ -77,6 +94,7 @@ export class Arena {
   ) {
     // On the arena edge, under the ghosts.
     this.timer = scene.add.graphics().setDepth(-1);
+    this.marks = scene.add.graphics().setDepth(-1);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
     this.player = new PlayerLook(scene, look, 1);
@@ -103,6 +121,22 @@ export class Arena {
     this.playerPx = this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE);
     const ghostPx = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
     for (const ghost of this.ghosts) ghost.setDisplaySize(ghostPx, ghostPx);
+    this.layoutTimer();
+  }
+
+  /** The field's shape, for the timer line along its edge. */
+  setField(shape: FieldShape): void {
+    if (shape === this.field) return;
+    this.field = shape;
+    this.layoutTimer();
+  }
+
+  private layoutTimer(): void {
+    // On the middle of the Backdrop's border (7 % of the radius wide).
+    const edge = Math.max(8, this.radius * 0.07);
+    const pxPerUnit = this.radius / ARENA_RADIUS;
+    if (pxPerUnit <= 0) return;
+    this.timerLine = outlinesPx(this.field, -edge / 2 / pxPerUnit, this.centerX, this.centerY, pxPerUnit)[0] ?? [];
   }
 
   /** Colour multiplied into every ghost (white ghosts by default). */
@@ -151,6 +185,7 @@ export class Arena {
       const size = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
       this.ghosts.push(this.scene.add.image(0, 0, GHOST_TEXTURE).setDisplaySize(size, size).setTint(this.ghostTint));
     }
+    this.drawSpawns(view.spawns);
     const bobPx = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
     for (let i = 0; i < this.ghosts.length; i++) {
       const image = this.ghosts[i]!; // i is below the length
@@ -162,22 +197,47 @@ export class Arena {
       // Each ghost bobs on its own beat, so a crowd doesn't move in step.
       image
         .setPosition(x, this.placeY(position) + bobPx * Math.sin(timeMs * BOB_SPEED + i * 1.7))
-        .setAlpha(position.solid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA);
+        .setAlpha(position.solid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA)
+        .setTint(position.chasing ? CHASER_TINT : this.ghostTint);
+      if (position.chasing) this.drawHunterRing(x, this.placeY(position), position.solid, timeMs);
     }
   }
 
   private drawTimer(timeLeft: number | null, warning: boolean, timeMs: number): void {
     const g = this.timer.clear();
-    if (timeLeft === null) return;
-    // On the middle of the Backdrop's edge ring (7 % of the radius wide).
+    if (timeLeft === null || this.timerLine.length === 0) return;
     const edge = Math.max(8, this.radius * 0.07);
-    const at = this.radius + edge / 2;
     const width = Math.max(3, edge * 0.45) * (warning ? 1 + 0.25 * Math.abs(Math.sin(timeMs * 0.012)) : 1);
-    g.lineStyle(width, TIMER_TRACK_COLOR, 0.3).strokeCircle(this.centerX, this.centerY, at);
+    g.lineJoin('round');
+    g.lineStyle(width, TIMER_TRACK_COLOR, 0.3).strokePoints(this.timerLine, true, true);
     if (timeLeft <= 0) return;
-    const start = -Math.PI / 2;
-    g.lineStyle(width, warning ? TIMER_WARN_COLOR : TIMER_COLOR, 0.95).beginPath();
-    g.arc(this.centerX, this.centerY, at, start, start + Math.PI * 2 * timeLeft, false).strokePath();
+    const part = partOfOutline(this.timerLine, timeLeft, this.timerPart);
+    g.lineStyle(width, warning ? TIMER_WARN_COLOR : TIMER_COLOR, 0.95).strokePoints(part, false, false);
+  }
+
+  /** A red ring under the chaser, pulsing while it can kill. */
+  private drawHunterRing(x: number, y: number, solid: boolean, timeMs: number): void {
+    const radius = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * 0.8;
+    const beat = solid ? 0.5 + 0.5 * Math.abs(Math.sin(timeMs * 0.008)) : 0.3;
+    this.marks.lineStyle(Math.max(2, radius * 0.22), CHASER_RING_COLOR, 0.35 + 0.45 * beat).strokeCircle(x, y, radius * (1 + 0.15 * beat));
+  }
+
+  /** A dashed ring where each replaying ghost starts its path. */
+  private drawSpawns(spawns: readonly Vec[]): void {
+    const g = this.marks.clear();
+    const radius = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * 0.75;
+    const dash = Math.PI / SPAWN_MARK_DASHES;
+    g.lineStyle(Math.max(1.5, radius * 0.14), SPAWN_MARK_COLOR, SPAWN_MARK_ALPHA);
+    for (const spawn of spawns) {
+      const x = this.placeX(spawn);
+      const y = this.placeY(spawn);
+      for (let k = 0; k < SPAWN_MARK_DASHES; k++) {
+        g.beginPath();
+        g.arc(x, y, radius, k * 2 * dash, k * 2 * dash + dash, false);
+        g.strokePath();
+      }
+      g.fillStyle(SPAWN_MARK_COLOR, SPAWN_MARK_ALPHA).fillCircle(x, y, Math.max(1.5, radius * 0.12));
+    }
   }
 
   /** Turns an image to face its horizontal motion; it keeps its facing while moving straight up or down. */

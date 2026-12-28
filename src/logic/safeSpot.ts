@@ -1,23 +1,34 @@
 // Where a shield revive puts the dot: the grid point that keeps farthest from every ghost over the next ticks.
 import { ARENA_RADIUS, REVIVE_GRID_STEP, SPARK_EDGE_MARGIN } from './config';
+import { insideField, type FieldShape } from './fields';
 import type { Vec } from './vec';
 
 const REACH = ARENA_RADIUS - SPARK_EDGE_MARGIN;
+const candidates = new Map<FieldShape, readonly Vec[]>();
 
-/** Candidate points, row by row from the top left: a square grid inside radius REACH. */
-export const REVIVE_CANDIDATES: readonly Vec[] = (() => {
+/**
+ * Candidate points, row by row from the top left: a square grid at least SPARK_EDGE_MARGIN
+ * inside the field's edges.
+ */
+export function reviveCandidates(shape: FieldShape): readonly Vec[] {
+  const known = candidates.get(shape);
+  if (known) return known;
   const points: Vec[] = [];
   const steps = Math.floor(REACH / REVIVE_GRID_STEP);
   for (let j = -steps; j <= steps; j++) {
     for (let i = -steps; i <= steps; i++) {
-      const x = i * REVIVE_GRID_STEP;
-      const y = j * REVIVE_GRID_STEP;
       // + 0 turns -0 into 0, which positions never hold elsewhere.
-      if (x * x + y * y <= REACH * REACH) points.push({ x: x + 0, y: y + 0 });
+      const x = i * REVIVE_GRID_STEP + 0;
+      const y = j * REVIVE_GRID_STEP + 0;
+      if (insideField(shape, x, y, SPARK_EDGE_MARGIN)) points.push({ x, y });
     }
   }
+  candidates.set(shape, points);
   return points;
-})();
+}
+
+/** The circle's candidates. */
+export const REVIVE_CANDIDATES: readonly Vec[] = reviveCandidates('circle');
 
 /**
  * Smallest squared distance from `point` to any ghost over ticks `from` to `from + ticks - 1`.
@@ -43,11 +54,18 @@ export function clearance(paths: readonly Int32Array[], point: Vec, from: number
  * The candidate with the largest clearance; ties go to the first candidate. Without ghosts,
  * `fallback` (the dot stays where it is).
  */
-export function safeSpot(paths: readonly Int32Array[], from: number, ticks: number, fallback: Vec): Vec {
+export function safeSpot(
+  paths: readonly Int32Array[],
+  from: number,
+  ticks: number,
+  fallback: Vec,
+  shape: FieldShape = 'circle',
+): Vec {
   if (paths.length === 0) return fallback;
-  let best = REVIVE_CANDIDATES[0] ?? fallback;
+  const points = reviveCandidates(shape);
+  let best = points[0] ?? fallback;
   let bestClearance = -1;
-  for (const point of REVIVE_CANDIDATES) {
+  for (const point of points) {
     const c = clearance(paths, point, from, ticks);
     if (c > bestClearance) {
       best = point;

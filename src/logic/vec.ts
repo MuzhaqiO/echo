@@ -19,7 +19,7 @@ export function distanceSq(a: Vec, b: Vec): number {
 }
 
 /** Shrinks an integer vector toward zero until its length is at most `max`. */
-function limitLength(v: Vec, max: number): Vec {
+export function limitLength(v: Vec, max: number): Vec {
   const lenSq = v.x * v.x + v.y * v.y;
   if (lenSq <= max * max) return v;
   const len = Math.floor(Math.sqrt(lenSq));

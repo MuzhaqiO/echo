@@ -15,8 +15,8 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - **Score:** rounds keep their best stars (1 cleared, 2 cleared without a shield, 3 also within par spark ticks). Spark ticks: the sum over completed loops of the tick index (0 to 479) at which the spark was collected; lower is faster. The daily scores catches (loops survived).
 - **Exact rules (all in `src/logic/`, pure TypeScript, no Phaser):**
   - Fixed 60 ticks per second, independent of frame rate. A loop is ticks 0 to at most 479; it ends on the tick its spark is picked up.
-  - Integer positions; the arena is a circle of radius 10 000 units around (0, 0). A round's run starts with the dot at (0, 0); between loops the dot keeps its position.
-  - Each tick: (1) apply the capped input vector, (2) clamp the dot's center to radius 9 680 (arena radius minus dot radius), (3) record the position, (4) check ghosts, (5) check the spark: a pickup ends the loop (or clears the round, if the loop has the round's goal of N ghosts), (6) a tick 479 without the spark is a death.
+  - Integer positions; the arena fits the square of +-10 000 units around (0, 0). Its shape changes by round: circle, square, hexagon, diamond, racetrack, cross, then again (`fieldFor` in src/logic/fields.ts). A round's run starts with the dot at (0, 0) (on the racetrack: the middle of the top straight); between loops the dot keeps its position.
+  - Each tick: (1) apply the capped input vector, (2) keep the dot's center a dot radius inside the field (on the circle: clamp to radius 9 680; on other shapes a blocked move slides along the edge), (3) record the position, (4) check ghosts, (5) check the spark: a pickup ends the loop (or clears the round, if the loop has the round's goal of N ghosts), (6) a tick 479 without the spark is a death.
   - The spark of loop N exists only during loop N. Pickup when distance² ≤ (dot radius + spark radius)². The next loop's spark is not shown.
   - When loop N ends, its recorded positions (ticks 0 to the pickup tick, length L) become ghost N. In every later loop, at tick t ghost k is at its position for tick t mod L_k: a ghost whose path is shorter than the loop so far starts it again from the beginning.
   - A ghost is harmless (drawn faded) during the first 20 ticks of its path, every time it starts it (so at every loop start and after every restart), and solid otherwise. Death when distance² < (dot radius + ghost radius)² with any solid ghost. Ghost collision is checked before the spark.
@@ -30,6 +30,12 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 3. **Game feel:** generated sounds, star-burst particles, "Quick!" and "Close!" pops, timer ring, hit-stop, shake and vibration on death.
 4. **Daily challenge:** one scored endless run a day on the UTC daily seed, no shields, a day streak; unscored practice on the same seed.
 5. **Cosmetics:** player colours and hats bought with coins or unlocked by total stars.
+
+## The hunter
+- From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on the racetrack, round the infield by lane waypoints when it cannot see the dot).
+- Each loop it starts at its own path's start, harmless for the phase-in like any ghost, and waits there through it.
+- Speed: 60 % of the player's speed with 5-9 ghosts, 70 % with 10-14, 80 % from 15.
+- Every replaying ghost's start has a dashed ring on the floor; the hunter's start has none. The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
 
 ## Progress and economy (numbers in config.ts)
 - **Stars:** 1 for a clear, 2 for a clear without a shield, 3 for that plus spark ticks <= 240 x (N + 1) in round N (4 s per catch). A round keeps its best. The intro shows the 3-star time, the clear banner your time against it.

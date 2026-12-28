@@ -1,6 +1,9 @@
 // The field behind the arena: drawn once per round and on resize, baked into a texture.
 import Phaser from 'phaser';
+import { ARENA_RADIUS } from '../logic/config';
+import { insideField, type FieldShape } from '../logic/fields';
 import { themeIndex } from '../logic/rounds';
+import { alongOutline, outlinesPx } from './fieldOutlines';
 import { THEMES, type Decor, type Theme } from './themes';
 
 type Slot = 0 | 1;
@@ -32,6 +35,7 @@ export class Backdrop {
   /** Index into keys and images of the backdrop on show. */
   private front: Slot = 0;
   private round = 0;
+  private shape: FieldShape = 'circle';
   private geometry: Geometry = { width: 0, height: 0, cx: 0, cy: 0, r: 0 };
   private fade: Phaser.Tweens.Tween | null = null;
   private readonly g: Phaser.GameObjects.Graphics;
@@ -54,20 +58,21 @@ export class Backdrop {
     this.geometry = geometry;
     if (this.round === 0) return;
     this.stopFade();
-    this.paint(this.front, this.round);
+    this.paint(this.front, this.round, this.shape);
   }
 
-  /** Shows a round's field, crossfading over `fadeMs` (0: at once). Same round: nothing to do. */
-  show(round: number, fadeMs: number): void {
-    if (round === this.round) return;
+  /** Shows a round's field in a shape, crossfading over `fadeMs` (0: at once). The same again: nothing to do. */
+  show(round: number, fadeMs: number, shape: FieldShape = 'circle'): void {
+    if (round === this.round && shape === this.shape) return;
     this.round = round;
+    this.shape = shape;
     this.stopFade();
     if (fadeMs <= 0) {
-      this.paint(this.front, round);
+      this.paint(this.front, round, shape);
       return;
     }
     const back: Slot = this.front === 0 ? 1 : 0;
-    this.paint(back, round);
+    this.paint(back, round, shape);
     const incoming = this.images[back];
     const outgoing = this.images[this.front];
     incoming.setDepth(DEPTH + 1).setAlpha(0).setVisible(true);
@@ -100,7 +105,7 @@ export class Backdrop {
   }
 
   /** Bakes round `round`'s field into texture `slot` and shows it on that slot's image. */
-  private paint(slot: Slot, round: number): void {
+  private paint(slot: Slot, round: number, shape: FieldShape): void {
     const { width, height } = this.geometry;
     const key = this.keys[slot];
     const image = this.images[slot];
@@ -109,7 +114,7 @@ export class Backdrop {
     // Same round, same field: decorations come from a generator seeded by the round.
     const rnd = new Phaser.Math.RandomDataGenerator([`echo-field-${round}`]);
     this.g.clear();
-    drawField(this.g, theme, this.geometry, rnd);
+    drawField(this.g, theme, this.geometry, rnd, shape);
     // generateTexture draws onto an existing canvas texture without clearing it.
     if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.g.generateTexture(key, Math.ceil(width), Math.ceil(height));
@@ -117,19 +122,34 @@ export class Backdrop {
   }
 }
 
-function drawField(g: Phaser.GameObjects.Graphics, theme: Theme, at: Geometry, rnd: Phaser.Math.RandomDataGenerator): void {
+function drawField(
+  g: Phaser.GameObjects.Graphics,
+  theme: Theme,
+  at: Geometry,
+  rnd: Phaser.Math.RandomDataGenerator,
+  shape: FieldShape,
+): void {
   const { width, height, cx, cy, r } = at;
   const unit = Math.max(0.6, Math.min(width, height) / 600);
   const edgeWidth = Math.max(8, r * 0.07);
-  const outsideArena = (x: number, y: number, margin: number): boolean => (x - cx) ** 2 + (y - cy) ** 2 > (r + edgeWidth + margin) ** 2;
-  const insideArena = (x: number, y: number, margin: number): boolean => (x - cx) ** 2 + (y - cy) ** 2 < (r - margin) ** 2;
+  const pxPerUnit = r / ARENA_RADIUS;
+  const unitsPerPx = ARENA_RADIUS / r;
+  /** (x, y) in px is at least `margin` px inside the play area (negative: that far outside it). */
+  const inside = (x: number, y: number, margin: number): boolean => insideField(shape, (x - cx) * unitsPerPx, (y - cy) * unitsPerPx, margin * unitsPerPx);
+  const outsideArena = (x: number, y: number, margin: number): boolean => !inside(x, y, -(edgeWidth + margin));
+  const insideArena = (x: number, y: number, margin: number): boolean => inside(x, y, margin);
   const area = width * height;
+  // The border's middle line: the outer edge, and on the track the infield's edge too.
+  const [outer, infield] = outlinesPx(shape, (-edgeWidth / 2) * unitsPerPx, cx, cy, pxPerUnit);
 
   g.fillStyle(theme.base, 1).fillRect(0, 0, width, height);
   for (let i = 0; i < area / PATCH_AREA; i++) {
     const size = rnd.realInRange(40, 140) * unit;
     g.fillStyle(rnd.pick(theme.patches), 0.45).fillEllipse(rnd.realInRange(0, width), rnd.realInRange(0, height), size * 1.6, size);
   }
+  // The clearing: a calmer floor (the track's infield stays field).
+  if (outer) g.fillStyle(theme.floor, 1).fillPoints(outer, true, true);
+  if (infield) g.fillStyle(theme.base, 1).fillPoints(infield, true, true);
   for (let i = 0; i < area / MARK_AREA; i++) {
     const x = rnd.realInRange(0, width);
     const y = rnd.realInRange(0, height);
@@ -144,8 +164,7 @@ function drawField(g: Phaser.GameObjects.Graphics, theme: Theme, at: Geometry, r
     if (outsideArena(x, y, 10 * unit)) drawDecor(g, theme.decor, theme.decorColors, x, y, unit, 1, rnd);
   }
 
-  // The clearing: a calmer floor with a few faint patches and flowers.
-  g.fillStyle(theme.floor, 1).fillCircle(cx, cy, r + edgeWidth / 2);
+  // A few faint patches and flowers on the floor.
   for (let i = 0; i < (r * r) / PATCH_AREA; i++) {
     const size = rnd.realInRange(30, 90) * unit;
     const x = cx + rnd.realInRange(-r, r);
@@ -158,15 +177,22 @@ function drawField(g: Phaser.GameObjects.Graphics, theme: Theme, at: Geometry, r
     if (insideArena(x, y, 12 * unit)) drawDecor(g, theme.decor, theme.decorColors, x, y, unit * 0.8, FLOOR_DECOR_ALPHA, rnd);
   }
 
-  // The border: a thick ring just outside the play area, dotted with flowers, foam or snow.
-  g.lineStyle(edgeWidth, theme.edge, 1).strokeCircle(cx, cy, r + edgeWidth / 2);
-  g.lineStyle(Math.max(2, edgeWidth * 0.18), 0x000000, 0.12).strokeCircle(cx, cy, r + edgeWidth * 0.1);
-  const dabs = Math.floor((2 * Math.PI * r) / (9 * unit));
-  for (let i = 0; i < dabs; i++) {
-    const angle = (2 * Math.PI * i) / dabs + rnd.realInRange(-0.02, 0.02);
-    const at = r + edgeWidth * rnd.realInRange(0.25, 0.8);
-    g.fillStyle(rnd.pick(theme.edgeAccents), 0.9).fillCircle(cx + at * Math.cos(angle), cy + at * Math.sin(angle), rnd.realInRange(1.2, 2.4) * unit);
+  // The border: a thick band just outside the play area, dotted with flowers, foam or snow.
+  const shadow = outlinesPx(shape, (-edgeWidth * 0.1) * unitsPerPx, cx, cy, pxPerUnit);
+  g.lineJoin('round');
+  for (const [k, line] of [outer, infield].entries()) {
+    if (!line) continue;
+    g.lineStyle(edgeWidth, theme.edge, 1).strokePoints(line, true, true);
+    const inner = shadow[k];
+    if (inner) g.lineStyle(Math.max(2, edgeWidth * 0.18), 0x000000, 0.12).strokePoints(inner, true, true);
+    // Away from the play area: outward on the outer edge, into the infield on the track.
+    const away = k === 0 ? 1 : -1;
+    alongOutline(line, 9 * unit, (x, y, nx, ny) => {
+      const off = edgeWidth * rnd.realInRange(-0.25, 0.3) * away;
+      g.fillStyle(rnd.pick(theme.edgeAccents), 0.9).fillCircle(x + nx * off, y + ny * off, rnd.realInRange(1.2, 2.4) * unit);
+    });
   }
+  g.lineJoin();
 }
 
 function drawMark(g: Phaser.GameObjects.Graphics, theme: Theme, x: number, y: number, unit: number, rnd: Phaser.Math.RandomDataGenerator): void {

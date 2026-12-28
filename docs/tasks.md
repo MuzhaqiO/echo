@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T25: Field shapes, the hunter and spawn rings
+Status: done
+Files: src/logic/fields.ts, src/logic/chaser.ts, src/logic/sim.ts, src/logic/sparks.ts, src/logic/safeSpot.ts, src/objects/fieldOutlines.ts, src/objects/Backdrop.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/fields.test.ts, tests/unit/chaser.test.ts
+Depends: T24
+Acceptance:
+- Rounds cycle circle, square, hexagon, diamond, racetrack (with an infield), cross; the dot, sparks and revive spots stay inside; a blocked move slides along the edge; the circle keeps its old rule and golden checksum.
+- From 5 ghosts one seeded ghost hunts the player at 60 / 70 / 80 % speed (5 / 10 / 15 ghosts), reaches a still target on every shape, and cannot catch a player who keeps moving.
+- Dashed rings mark each replaying ghost's start; the hunter's start is unmarked and it is drawn dark over a red ring.
+Notes: From playtest feedback (2026-12-28).
+
 ## T24: Death choice, visible 3-star time, ghost wording
 Status: done
 Files: src/scenes/PlayScene.ts, src/logic/config.ts, src/global.d.ts, tests/unit/progress.test.ts
