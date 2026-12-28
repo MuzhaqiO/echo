@@ -1,2 +1,137 @@
 # Tasks
-(Written by game-designer. Format: see the gdd-and-tasks skill.)
+Build order for Echo. Format: see the gdd-and-tasks skill. Rules and numbers: docs/GDD.md.
+Every task keeps `npm test` green, including the smoke test (the first scene shown sets `window.__GAME_READY__ = true`).
+
+## T01: Build the deterministic core simulation
+Status: open
+Files: src/logic/config.ts, src/logic/vec.ts, src/logic/rng.ts, src/logic/sim.ts, tests/unit/vec.test.ts, tests/unit/rng.test.ts, tests/unit/sim.test.ts
+Depends: none
+Acceptance:
+- `capInput` leaves vectors with x² + y² ≤ 110² unchanged and shrinks longer ones toward zero so the result is within the cap: (200, 0) gives (110, 0), (-200, 0) gives (-110, 0), (110, 110) gives (77, 77).
+- `clampToArena` keeps the dot center within 9 680 of (0, 0) using integer math only: (20 000, 0) gives (9 680, 0); a point already inside is unchanged.
+- The seeded RNG (mulberry32 with `Math.imul` and `>>>`) returns a recorded golden sequence for seed 12345, and `int(a, b)` stays inside [a, b] over 10 000 draws.
+- After 480 ticks with the spark collected, the run is in round 2 with 1 ghost, and ghost 1's position at tick t of round 2 equals the dot's recorded position at tick t of round 1 (checked for t = 0, 19, 20, 479).
+- An overlap with a ghost at tick 19 does not kill; the same overlap at tick 20 kills with cause `ghost` (distance² < 640²); ending tick 479 without the spark kills with cause `missed-spark`; pickup uses distance² ≤ 740².
+- `simulate(seed, log)` run twice gives identical results and state checksums; a fixed scripted log gives a recorded golden checksum; a log with a vector longer than the cap is rejected as invalid.
+Notes: GDD "Core loop / Exact rules" gives the per-tick order. All knobs from the GDD tuning table go in config.ts (rule knobs now, client knobs may be added as later tasks need them). Until T02, `createRun` takes spark positions from a `sparkFor(round)` option; tests pass fixed sparks. Store each round's path as an Int32Array of 960 numbers. For the cap and clamp, scale by cap / ceil(sqrt(len²)) with `Math.trunc`, then step the larger component toward zero while still over. Keep src/logic/score.ts for now: PlayScene still imports it (removed in T03).
+
+## T02: Derive the daily seed and place sparks
+Status: open
+Files: src/logic/seed.ts, src/logic/sparks.ts, src/logic/sim.ts, tests/unit/seed.test.ts, tests/unit/sparks.test.ts
+Depends: T01
+Acceptance:
+- `dailySeed(date)` is FNV-1a 32-bit of "echo-v1-YYYY-MM-DD" in UTC: 2026-12-28T00:00:00Z and 2026-12-28T23:59:59Z give the same recorded seed, 2026-12-29T00:00:00Z gives a different one.
+- `dayKey` and `weekKey` (ISO week, UTC): 2026-12-28 gives "2026-12-28" and "2026-W53"; 2027-01-03 gives "2026-W53"; 2027-01-04 gives "2027-W01".
+- For 1 000 seeds and 50 rounds each, every spark center satisfies x² + y² ≤ 8 800² and lies at least 5 000 from the previous spark (round 1: from (0, 0)).
+- After 64 rejected draws the spark goes to radius 8 800 opposite the previous spark, or (8 800, 0) if the previous one is (0, 0); tested with a stub RNG that only yields rejected points.
+- `createRun(seed)` uses the seeded spark sequence by default; two runs with the same seed and different input logs see the same sparks.
+Notes: Sparks never depend on the player's position (GDD fairness). Random practice seeds come from `crypto.getRandomValues` in the client, never from src/logic.
+
+## T03: Make the first playable Play scene
+Status: open
+Files: src/scenes/PlayScene.ts, src/objects/Arena.ts, src/objects/Controls.ts, src/logic/ticker.ts, src/main.ts, src/global.d.ts, tests/unit/ticker.test.ts; delete src/logic/score.ts and tests/unit/score.test.ts
+Depends: T02
+Acceptance:
+- `ticker` (fixed-step accumulator) turns frame deltas into whole ticks at 60 per second, never more than 5 ticks per frame, and drops the excess time; unit tested with deltas of 8, 16.7, 33.4 and 500 ms.
+- Touch or mouse drag anywhere moves the dot by the finger's motion converted to arena units (10 000 / arena radius in px, times drag gain 100 %), capped at 110 per tick; releasing stops the dot on the next tick; arrows/WASD move at the cap, diagonals give (77, 77).
+- The arena fits the screen; the current spark is drawn solid and the next spark as a 25 % outline; collected sparks disappear; ghosts are drawn as plain filled circles (full visuals in T04).
+- On death the run restarts at round 1 with the same seed (placeholder until T05). The run uses today's daily seed with no attempt limit yet.
+- The placeholder score.ts and score.test.ts are deleted; PlayScene sets `window.__GAME_READY__ = true` and updates `window.__GAME_STATE__ = { scene, mode, seed, round, tick, ghosts, sparkCollected, alive, score }` every tick; the smoke test passes with 0 console errors.
+Notes: First playable build. Rendering interpolates between the previous and current tick. When a frame runs several ticks, split the pending drag delta across them (each capped). Every tick's capped vector is appended to the run's input log.
+
+## T04: Draw ghosts with trails, look-ahead, phase-in and reappear markers
+Status: open
+Files: src/logic/ghostView.ts, src/objects/GhostLayer.ts, src/scenes/PlayScene.ts, tests/unit/ghostView.test.ts
+Depends: T03
+Acceptance:
+- `isSolid(tick)` is false for ticks 0 to 19 and true for 20 to 479; `markersVisible(tick)` is true exactly for ticks 420 to 479; marker positions are the tick-0 positions of every ghost plus the round being recorded.
+- `lookAhead(path, tick)` returns positions tick+1 to min(tick+20, 479) and never wraps into the next round.
+- `alphaForAge(age)` = max(35, 90 - 3 × age) percent (age 0 gives 90, age 19 and older give 35); hue moves from cyan to violet over 20 rounds of age.
+- Phase-in ghosts render as hollow rings and solid ghosts as filled circles; each ghost has a 12-tick trail that never draws a line across the round-start jump; markers render as 40 % rings.
+- Each ghost gets its display objects once when it is added and reuses them every frame (pooled); the smoke test passes.
+Notes: GDD "Ghost readability" feature and tuning rows. The player dot is drawn above all ghosts.
+
+## T05: Add death, game over, fast restart and the HUD
+Status: open
+Files: src/logic/result.ts, src/objects/Hud.ts, src/objects/GameOverPanel.ts, src/scenes/PlayScene.ts, tests/unit/result.test.ts
+Depends: T04
+Acceptance:
+- `compareResults`: more rounds survived wins; equal rounds, lower spark ticks wins; dying in round 7 scores 6; spark ticks sum only completed rounds (unit tested).
+- The HUD shows "Round N" and the score; a timer ring around the arena edge empties over 480 ticks and turns #ff4d6d during the last 120 ticks while the spark is uncollected.
+- On death the simulation stops and the game-over panel shows the cause ("Touched your echo" or "Missed the spark"), rounds survived and spark ticks, with a Retry button.
+- Retry (tap, Space or Enter) is accepted from 400 ms after death; from the Retry input to the first controllable tick takes under 1 s, without reloading textures.
+- After death `__GAME_STATE__` has `alive: false` and `deathCause`; the smoke test passes.
+Notes: Retry resets the run state in place rather than restarting the Phaser scene, to stay under 1 s.
+
+## T06: Save daily runs and rank local boards
+Status: open
+Files: src/logic/boards.ts, src/logic/runCodec.ts, src/storage.ts, src/scenes/PlayScene.ts, src/objects/GameOverPanel.ts, tests/unit/boards.test.ts, tests/unit/runCodec.test.ts
+Depends: T05
+Acceptance:
+- `runCodec` round-trips any capped input log; a 30-round log (14 400 ticks) encodes to under 64 KB; decoding garbage returns null.
+- `boards` returns today's, this week's and all-time best with `compareResults`, using UTC `dayKey`/`weekKey`, and `attemptsUsed(day)` counts daily runs started that day (unit tested with fixed dates).
+- Storage uses one localStorage key "echo.v1" holding { version, runs, replays, settings }; corrupt JSON, a wrong version or a quota error leaves an empty store and throws nothing.
+- A daily attempt record is written when round 1 starts and updated at every round end and at death, so closing the tab mid-run keeps the attempt used with the rounds finished so far.
+- Only the last 30 run records are kept; input logs (with seed and rules version) are kept only for today's best and the all-time best; practice runs are never stored.
+- The game-over panel shows today's best and "New best today" or "New all-time best" when beaten; once 3 daily attempts are used, Retry starts a practice run.
+Notes: Until T07 there is no menu: Play starts a daily attempt while attempts remain, otherwise practice. GDD "Modes and screens / Daily rules".
+
+## T07: Add the menu with Daily, Practice and local boards
+Status: open
+Files: src/scenes/MenuScene.ts, src/scenes/BootScene.ts, src/scenes/PlayScene.ts, src/objects/GameOverPanel.ts, src/main.ts, src/logic/seed.ts, tests/unit/seed.test.ts
+Depends: T06
+Acceptance:
+- Boot goes to Menu; Menu sets `__GAME_READY__ = true` and `__GAME_STATE__ = { scene: 'Menu', attemptsLeft }`; the smoke test passes.
+- The Daily button shows the UTC date and "N of 3 left"; with 0 left it is disabled and shows the time until the next UTC midnight (`msUntilUtcMidnight` unit tested).
+- Practice starts a run with a random 32-bit seed from `crypto.getRandomValues`; Retry in practice draws a new seed; nothing is stored.
+- Menu shows today's, this week's and all-time best (rounds and spark ticks) and the last 10 daily runs (date, rounds), with "-" when empty; the game-over panel gains a Menu button.
+- The URL `?mode=practice&seed=123` starts Play directly with that seed, for scripted playthroughs.
+Notes: After a daily death, Retry starts the next attempt if one is left; otherwise it reads "Practice".
+
+## T08: Add the replay viewer for saved runs
+Status: open
+Files: src/logic/replay.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, tests/unit/replay.test.ts
+Depends: T07
+Acceptance:
+- `verifyReplay(record)` re-simulates seed + decoded log and is ok only when rounds and spark ticks equal the stored ones; a tampered log reports a mismatch (unit tested).
+- Menu shows Watch buttons for today's best and the all-time best when a saved log exists.
+- Replay mode runs the Play scene from the log with controls disabled and the same ghosts, markers and HUD, labelled "Replay"; `__GAME_STATE__.mode` is "replay".
+- Tap or F toggles 1x and 4x speed; Esc or a Back button returns to the menu; at the end the result shows and a tap returns to the menu.
+- Replays never write to storage or use a daily attempt; a mismatch shows "Replay is from an older version" and does not play.
+Notes: Same data drives play and replay (GDD "Exact rules": a run is seed + input log).
+
+## T09: Add sound, vibration, screen shake and hit-stop
+Status: open
+Files: src/objects/Sfx.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/storage.ts, src/logic/config.ts, tests/unit/sfx.test.ts
+Depends: T08
+Acceptance:
+- WebAudio-generated sounds, no audio files: spark pickup (80 ms sine blip), round start (40 ms click), warning beep every 30 ticks in the last 120 ticks while the spark is uncollected, ghost death (300 ms noise burst), missed spark (440 to 220 Hz over 400 ms).
+- `sparkPitch(round)` is 660 Hz at round 1, one semitone higher per round, and 1 320 Hz from round 13 on (unit tested); with no AudioContext every sound call is a no-op without errors.
+- Audio unlocks on the first pointer or key input; `navigator.vibrate(15)` on spark and `navigator.vibrate(120)` on death, only where supported and enabled, never in replay mode.
+- On death: 100 ms hit-stop (simulation and drawing frozen), then a 250 ms camera shake at intensity 0.012, then the game-over panel; the 400 ms retry lock counts from death.
+- Sound and vibration toggles on the Menu are saved in storage settings; the smoke test passes with 0 console errors.
+Notes: Effects read sim events only and never change sim state.
+
+## T10: Add the balance-sim script and centralise tuning
+Status: open
+Files: src/logic/bots.ts, src/logic/config.ts, tests/unit/bots.test.ts, tests/unit/purity.test.ts, tests/sim/balance.sim.ts, package.json, vite.config.ts, docs/reports/balance.md, docs/decisions.md
+Depends: T09
+Acceptance:
+- `parkBot` and `moverBot` return one capped input per tick from the run state only, choosing among a fixed 16-entry integer direction table (no `Math.sin`/`Math.cos`); the same seed gives the same result (unit tested on 5 seeds).
+- Both bots dash to the spark with the same ghost avoidance; after collecting, the park bot stands still and the mover bot heads toward the next-spark preview while avoiding solid ghosts and the reappear markers.
+- `npm run sim` plays both bots on 200 seeds and writes docs/reports/balance.md with median, p90 and max rounds per bot; the default `npm test` does not run the 200-seed sim.
+- The park bot's median is not above the mover bot's median; if it is, knobs in config.ts are tuned (round length 480 to 360 first) and the change is logged in docs/decisions.md.
+- `purity.test.ts` fails if any file in src/logic imports Phaser or uses `Math.random`, `Math.sin`, `Math.cos` or `Date.now`; scenes and objects take every tuning value from config.ts.
+Notes: Run the sim through Vitest with a separate include (e.g. `vitest run --dir tests/sim`) so TypeScript imports need no new dependency. The human target of round 15 to 30 is checked by playtest; record the sim numbers next to it.
+
+## T11: Make 20+ ghosts readable and play well on phones
+Status: open
+Files: src/logic/layout.ts, src/objects/GhostLayer.ts, src/objects/Hud.ts, src/objects/Controls.ts, src/scenes/PlayScene.ts, index.html, tests/unit/layout.test.ts
+Depends: T10
+Acceptance:
+- `arenaLayout(width, height)` gives a diameter of 92 % of min(width, height - 56) and keeps the arena fully on screen without touching the HUD band at 360x640, 390x844, 844x390 and 1920x1080 (unit tested); resizing or rotating mid-run rescales without changing sim positions.
+- `?mode=practice&seed=123&debugGhosts=25` starts at round 26 with 25 ghosts taken from a mover-bot run on that seed; in a 360x640 screenshot every ghost is drawn at 35 % opacity or more and the player dot is drawn above all ghosts.
+- On a phone browser the page does not scroll, zoom or pull-to-refresh during a drag (canvas `touch-action: none`, viewport without user scaling); a second finger is ignored; `pointercancel` or leaving the canvas counts as lifting the finger.
+- When the tab or app is hidden, the simulation pauses with "Tap to resume"; no ticks run while hidden, and the drag starts fresh on resume.
+- With 30 ghosts at 1920x1080 in headless Chromium, the average frame time over 5 s stays under 16.7 ms; the smoke test passes.
+Notes: GDD open question on dot size on small phones: keep drawn size equal to the hitbox; report findings in docs/reports/ if readability needs a design change.
