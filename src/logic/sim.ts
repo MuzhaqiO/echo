@@ -9,6 +9,7 @@ import {
   START_X,
   START_Y,
 } from './config';
+import { createSparkSequence } from './sparks';
 import { capInput, clampToArena, distanceSq, type Vec } from './vec';
 
 export type DeathCause = 'ghost' | 'missed-spark';
@@ -20,8 +21,8 @@ export interface Death {
 }
 
 export interface RunOptions {
-  /** Spark position of a round (rounds start at 1). Must be pure. */
-  readonly sparkFor: (round: number) => Vec;
+  /** Test override for the seeded sparks: position of a round (from 1). Must be pure. */
+  readonly sparkFor?: (round: number) => Vec;
 }
 
 export interface StepResult {
@@ -51,13 +52,13 @@ export class Run {
   #path = new Int32Array(PATH_LENGTH);
   readonly #ghosts: Int32Array[] = [];
   readonly #inputLog: Vec[] = [];
-  readonly #sparkFor: RunOptions['sparkFor'];
+  readonly #sparkFor: (round: number) => Vec;
 
   constructor(
     readonly seed: number,
-    options: RunOptions,
+    options: RunOptions = {},
   ) {
-    this.#sparkFor = options.sparkFor;
+    this.#sparkFor = options.sparkFor ?? createSparkSequence(seed);
     this.#spark = this.#sparkFor(1);
   }
 
@@ -190,7 +191,7 @@ function toUnits(value: number): number {
   return Number.isFinite(value) ? Math.trunc(value) + 0 : 0;
 }
 
-export function createRun(seed: number, options: RunOptions): Run {
+export function createRun(seed: number, options?: RunOptions): Run {
   return new Run(seed, options);
 }
 
@@ -215,7 +216,7 @@ function isLegalInput(v: Vec): boolean {
 }
 
 /** Re-runs a recorded input log. Logs that live play could not have produced are invalid. */
-export function simulate(seed: number, log: readonly Vec[], options: RunOptions): SimResult {
+export function simulate(seed: number, log: readonly Vec[], options?: RunOptions): SimResult {
   const run = createRun(seed, options);
   for (const [index, input] of log.entries()) {
     if (!isLegalInput(input)) return { valid: false, reason: 'illegal input vector', index };

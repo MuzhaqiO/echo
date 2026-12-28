@@ -16,7 +16,7 @@ Acceptance:
 Notes: GDD "Core loop / Exact rules" gives the per-tick order. All knobs from the GDD tuning table go in config.ts (rule knobs now, client knobs may be added as later tasks need them). Until T02, `createRun` takes spark positions from a `sparkFor(round)` option; tests pass fixed sparks. Store each round's path as an Int32Array of 960 numbers. For the cap and clamp, scale by cap / ceil(sqrt(len²)) with `Math.trunc`, then step the larger component toward zero while still over. Keep src/logic/score.ts for now: PlayScene still imports it (removed in T03).
 
 ## T02: Derive the daily seed and place sparks
-Status: open
+Status: done
 Files: src/logic/seed.ts, src/logic/sparks.ts, src/logic/sim.ts, tests/unit/seed.test.ts, tests/unit/sparks.test.ts
 Depends: T01
 Acceptance:
