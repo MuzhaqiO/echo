@@ -1,0 +1,27 @@
+{
+  "name": "echo",
+  "version": "0.1.0",
+  "description": "Echo, a Phaser 4 web game",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test:unit": "vitest run",
+    "smoke": "node tests/smoke/smoke.mjs",
+    "test": "vitest run && tsc --noEmit && vite build && node tests/smoke/smoke.mjs"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,17 @@
+// Entry point: builds the Phaser game config and starts the first scene.
+import Phaser from 'phaser';
+import { BootScene } from './scenes/BootScene';
+import { PlayScene } from './scenes/PlayScene';
+
+new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  backgroundColor: '#0b0d17',
+  scale: {
+    mode: Phaser.Scale.RESIZE,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  },
+  input: { activePointers: 2 },
+  scene: [BootScene, PlayScene],
+});
