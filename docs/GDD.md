@@ -92,6 +92,6 @@ All live in `src/logic/config.ts`.
 - Shrinking ghosts or growing arena: only if top play plateaus.
 
 ## Open questions
-- On a 360 px wide phone the dot is about 5 px in radius; hitboxes equal drawn sizes. Check readability in the phone pass.
+- Dot readability on small phones: decided 2026-12-28, the dot is drawn 1.6x its hitbox, ghosts exactly at hitbox size. Confirm in the phone pass.
 - Does parking beat moving? The balance sim decides; round length 360 is the first fallback.
 - "Echo" is a crowded store name; working title only. Search stores for similar "ghost / past self" games before any store release.

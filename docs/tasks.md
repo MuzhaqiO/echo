@@ -134,4 +134,4 @@ Acceptance:
 - On a phone browser the page does not scroll, zoom or pull-to-refresh during a drag (canvas `touch-action: none`, viewport without user scaling); a second finger is ignored; `pointercancel` or leaving the canvas counts as lifting the finger.
 - When the tab or app is hidden, the simulation pauses with "Tap to resume"; no ticks run while hidden, and the drag starts fresh on resume.
 - With 30 ghosts at 1920x1080 in headless Chromium, the average frame time over 5 s stays under 16.7 ms; the smoke test passes.
-Notes: GDD open question on dot size on small phones: keep drawn size equal to the hitbox; report findings in docs/reports/ if readability needs a design change.
+Notes: Dot is drawn 1.6x its hitbox (config knob), ghosts exactly at hitbox size (decisions.md, 2026-12-28). Report readability findings in docs/reports/ if a design change is needed.
