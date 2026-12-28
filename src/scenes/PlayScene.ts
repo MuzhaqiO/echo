@@ -3,10 +3,10 @@ import Phaser from 'phaser';
 import { DEATH_PAUSE_MS, ROUND_CLEAR_MS, ROUND_INTRO_MS } from '../logic/config';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed } from '../logic/seed';
-import { createRun, ghostsSolidAt, step, type Run } from '../logic/sim';
+import { createRun, step, type Run } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import type { MutableVec, Vec } from '../logic/vec';
-import { Arena } from '../objects/Arena';
+import { Arena, type GhostView } from '../objects/Arena';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Controls } from '../objects/Controls';
 import { Hud } from '../objects/Hud';
@@ -33,9 +33,7 @@ export class PlayScene extends Phaser.Scene {
   private readonly view = {
     dot: { x: 0, y: 0 },
     spark: null as Vec | null,
-    nextSpark: { x: 0, y: 0 } as Vec,
-    ghosts: [] as MutableVec[],
-    ghostsSolid: false,
+    ghosts: [] as GhostView[],
   };
   private readonly ghostFrom: MutableVec = { x: 0, y: 0 };
 
@@ -81,7 +79,7 @@ export class PlayScene extends Phaser.Scene {
         const goal = goalFor(this.round + 1);
         this.enter('cleared', ROUND_CLEAR_MS);
         this.backdrop.show(this.round + 1, ROUND_CLEAR_MS);
-        this.hud.banner(`Round ${this.round} cleared!`, `Next: survive ${goal} echoes`);
+        this.hud.banner(`Round ${this.round} cleared!`, `Next: ${goal} echoes`);
       } else if (result?.death) {
         const cause = result.death.cause === 'ghost' ? 'Caught by your echo' : 'Missed the spark';
         this.enter('dead', DEATH_PAUSE_MS);
@@ -118,7 +116,7 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop.show(this.round, 0);
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
     this.enter('intro', ROUND_INTRO_MS);
-    this.hud.banner(`Round ${this.round}`, `Survive a loop with ${goal} ${goal === 1 ? 'echo' : 'echoes'}`);
+    this.hud.banner(`Round ${this.round}`, `Catch a star with ${goal} ${goal === 1 ? 'echo' : 'echoes'} chasing you`);
     this.publishState();
   }
 
@@ -150,14 +148,15 @@ export class PlayScene extends Phaser.Scene {
     const before = Math.max(0, last - 1);
 
     this.blend(this.previousDot, run.dot, alpha, view.dot);
-    view.spark = run.sparkCollected ? null : run.spark;
-    view.nextSpark = run.nextSpark;
-    view.ghostsSolid = ghostsSolidAt(last);
-    while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0 });
+    view.spark = run.cleared ? null : run.spark;
+    while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false });
     for (let i = 0; i < view.ghosts.length; i++) {
       const ghost = view.ghosts[i]!; // i is below the length
-      run.ghostPosition(i, before, this.ghostFrom);
       run.ghostPosition(i, last, ghost);
+      ghost.solid = run.ghostSolid(i, last);
+      // A ghost that just started its path again jumps there: no blending across the jump.
+      if (run.ghostFrame(i, last) === 0) continue;
+      run.ghostPosition(i, before, this.ghostFrom);
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
     this.arena.draw(view, this.time.now);
@@ -182,10 +181,9 @@ export class PlayScene extends Phaser.Scene {
       phase: this.phase,
       tick: run.tick,
       ghosts: run.ghostCount,
-      sparkCollected: run.sparkCollected,
       alive: run.alive,
       score: this.bestCleared,
-      spark: run.sparkCollected ? null : { x: run.spark.x, y: run.spark.y },
+      spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
     };
   }

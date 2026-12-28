@@ -70,6 +70,16 @@ Acceptance:
 - Ghosts take the theme's ghost tint; the HUD stays white with a dark stroke, which reads on every theme; at 360x640 and 960x540 the ghosts and the player stand out on all 8 themes (screenshots).
 - The game background colour matches theme 1; the smoke test passes.
 
+## T16: End the loop on pickup, loop ghost paths, hide the next spark, bigger ghosts
+Status: done
+Files: src/logic/sim.ts, src/logic/config.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/sim.test.ts, tests/unit/sparks.test.ts
+Depends: T15
+Acceptance:
+- Picking up the spark ends the loop on that tick: the path so far (pickup tick + 1 positions) becomes a ghost and the next loop starts at tick 0; in the goal loop the pickup clears the round. 480 ticks without the spark is a death.
+- Ghost k at tick t is at its path position t mod L_k; it is harmless for the first 20 ticks of each pass (`ghostFrame`, `ghostSolid`); drawing never blends across a restart.
+- Ghost collision reads the stored paths without allocating; tests cover a pickup on tick 479 and `ghostPosition` filling `out` (T12).
+- The next spark is not drawn; ghosts are drawn at `GHOST_DRAW_SCALE` (1.6x, as big as the player) with the hitbox unchanged; the golden checksum is re-recorded; the smoke tests pass.
+
 ## T04: Draw ghosts with trails, look-ahead, phase-in and reappear markers
 Status: open
 Files: src/logic/ghostView.ts, src/objects/GhostLayer.ts, src/scenes/PlayScene.ts, tests/unit/ghostView.test.ts
@@ -80,7 +90,7 @@ Acceptance:
 - `alphaForAge(age)` = max(35, 90 - 3 × age) percent (age 0 gives 90, age 19 and older give 35); hue moves from cyan to violet over 20 rounds of age.
 - Phase-in ghosts render as hollow rings and solid ghosts as filled circles; each ghost has a 12-tick trail that never draws a line across the round-start jump; markers render as 40 % rings.
 - Each ghost gets its display objects once when it is added and reuses them every frame (pooled); the smoke test passes.
-Notes: GDD "Ghost readability" feature and tuning rows. The player dot is drawn above all ghosts. Since T14, phase-in ghosts are faded sheet ghosts rather than hollow rings, and since T15 the colour comes from the round theme: age shows as opacity only.
+Notes: Reword before starting: since T16 markers, look-ahead and the next-spark preview are dropped (ghosts restart at different times), so T04 is trails and opacity by age only. GDD "Ghost readability" feature and tuning rows. The player dot is drawn above all ghosts. Since T14, phase-in ghosts are faded sheet ghosts rather than hollow rings, and since T15 the colour comes from the round theme: age shows as opacity only.
 
 ## T05: Add death, game over, fast restart and the HUD
 Status: open
@@ -168,7 +178,7 @@ Acceptance:
 Notes: Dot is drawn 1.6x its hitbox (config knob), ghosts exactly at hitbox size (decisions.md, 2026-12-28). Report readability findings in docs/reports/ if a design change is needed.
 
 ## T12: Allocation-free ghost checks and a tick-479 pickup test
-Status: open
+Status: done (in T16; the golden checksum was re-recorded for the new rules)
 Files: src/logic/sim.ts, tests/unit/sim.test.ts
 Depends: T01
 Acceptance:

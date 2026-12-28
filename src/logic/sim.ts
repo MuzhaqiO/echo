@@ -24,8 +24,8 @@ export interface RunOptions {
   /** Test override for the seeded sparks: position of a loop (from 1). Must be pure. */
   readonly sparkFor?: (loop: number) => Vec;
   /**
-   * Ghosts to survive with: the run is cleared when a loop that started with this many
-   * ghosts ends with its spark. Without it the run is endless.
+   * Ghosts to survive with: the run is cleared when the spark is picked up in a loop with
+   * this many ghosts. Without it the run is endless.
    */
   readonly goal?: number;
 }
@@ -34,11 +34,12 @@ export interface StepResult {
   /** Loop and tick that were just simulated. */
   readonly loop: number;
   readonly tick: number;
-  /** True only on the tick the spark is picked up. */
+  /**
+   * True on the tick the spark is picked up. That ends the loop: unless the run is cleared,
+   * it is now at tick 0 of the next loop, with one more ghost.
+   */
   readonly pickedSpark: boolean;
-  /** True when the loop was completed; unless cleared, the run is now at tick 0 of the next one. */
-  readonly loopEnded: boolean;
-  /** True when the loop just completed was the goal loop: the run is over, won. */
+  /** True when the spark was picked up in the goal loop: the run is over, won. */
   readonly cleared: boolean;
   readonly death: Death | null;
 }
@@ -53,11 +54,11 @@ export class Run {
   #loop = 1;
   #tick = 0;
   #spark: Vec;
-  #sparkTick: number | null = null;
   #sparkTicks = 0;
   #death: Death | null = null;
   #cleared = false;
   #path = new Int32Array(PATH_LENGTH);
+  /** One path per ghost, 2 numbers (x, y) per tick, as long as its loop lasted. */
   readonly #ghosts: Int32Array[] = [];
   readonly #inputLog: Vec[] = [];
   readonly #sparkFor: (loop: number) => Vec;
@@ -79,20 +80,13 @@ export class Run {
   get loop(): number {
     return this.#loop;
   }
-  /** Next tick to simulate (0 to 479). After a death it stays at the fatal tick. */
+  /** Next tick to simulate (0 to 479). After the run ends it stays at the last tick. */
   get tick(): number {
     return this.#tick;
   }
-  /** Spark of the current loop; check `sparkCollected` before drawing it. */
+  /** Spark of the current loop. After a clear it is the one that was picked up. */
   get spark(): Vec {
     return this.#spark;
-  }
-  /** Preview of the next loop's spark. */
-  get nextSpark(): Vec {
-    return this.#sparkFor(this.#loop + 1);
-  }
-  get sparkCollected(): boolean {
-    return this.#sparkTick !== null;
   }
   /** Sum of the pickup tick indexes over completed loops (tiebreak, lower wins). */
   get sparkTicks(): number {
@@ -112,7 +106,7 @@ export class Run {
   get goal(): number | null {
     return this.#goal;
   }
-  /** The goal loop was completed: the run is over, won. */
+  /** The spark of the goal loop was picked up: the run is over, won. */
   get cleared(): boolean {
     return this.#cleared;
   }
@@ -128,14 +122,32 @@ export class Run {
     return this.#inputLog;
   }
 
+  /** Ticks in ghost `index`'s path (0 is the loop 1 ghost): its loop's length. */
+  ghostLength(index: number): number {
+    const path = this.#ghosts[index];
+    if (!path) throw new RangeError(`no ghost ${index}`);
+    return path.length / 2;
+  }
+
   /**
-   * Position of ghost `index` (0 is the loop 1 ghost) at a tick of any later loop.
-   * Writes into `out` and returns it when given.
+   * Which tick of its path ghost `index` replays at `tick` of a later loop. A ghost whose
+   * path is shorter than the loop so far starts it again from the beginning.
    */
+  ghostFrame(index: number, tick: number): number {
+    return tick % this.ghostLength(index);
+  }
+
+  /** Ghost `index` can kill at `tick`: not during the first ticks after it (re)starts its path. */
+  ghostSolid(index: number, tick: number): boolean {
+    return this.ghostFrame(index, tick) >= GHOST_PHASE_IN_TICKS;
+  }
+
+  /** Position of ghost `index` at `tick` of a later loop. Writes into `out` and returns it when given. */
   ghostPosition(index: number, tick: number, out?: MutableVec): Vec {
     const path = this.#ghosts[index];
-    const x = path?.[tick * 2];
-    const y = path?.[tick * 2 + 1];
+    const frame = path ? tick % (path.length / 2) : 0;
+    const x = path?.[frame * 2];
+    const y = path?.[frame * 2 + 1];
     if (x === undefined || y === undefined) throw new RangeError(`no ghost ${index} at tick ${tick}`);
     if (!out) return { x, y };
     out.x = x;
@@ -156,28 +168,19 @@ export class Run {
     this.#path[tick * 2 + 1] = this.#dot.y;
 
     let pickedSpark = false;
-    let loopEnded = false;
     if (this.#hitsGhost(tick)) {
       this.#death = { cause: 'ghost', loop, tick };
+    } else if (distanceSq(this.#dot, this.#spark) <= SPARK_PICKUP_SQ) {
+      pickedSpark = true;
+      this.#sparkTicks += tick;
+      if (this.#ghosts.length === this.#goal) this.#cleared = true;
+      else this.#endLoop(tick);
+    } else if (tick < ROUND_TICKS - 1) {
+      this.#tick = tick + 1;
     } else {
-      if (this.#sparkTick === null && distanceSq(this.#dot, this.#spark) <= SPARK_PICKUP_SQ) {
-        this.#sparkTick = tick;
-        pickedSpark = true;
-      }
-      if (tick < ROUND_TICKS - 1) {
-        this.#tick = tick + 1;
-      } else if (this.#sparkTick === null) {
-        this.#death = { cause: 'missed-spark', loop, tick };
-      } else if (this.#ghosts.length === this.#goal) {
-        this.#sparkTicks += this.#sparkTick;
-        this.#cleared = true;
-        loopEnded = true;
-      } else {
-        this.#endLoop(this.#sparkTick);
-        loopEnded = true;
-      }
+      this.#death = { cause: 'missed-spark', loop, tick };
     }
-    return { loop, tick, pickedSpark, loopEnded, cleared: this.#cleared, death: this.#death };
+    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death };
   }
 
   /** 32-bit FNV-1a over the whole rule state, to compare replays. */
@@ -195,33 +198,37 @@ export class Run {
     add(this.#dot.y);
     add(this.#spark.x);
     add(this.#spark.y);
-    add(this.#sparkTick ?? -1);
     add(this.#sparkTicks);
     add(this.#cleared ? 3 : this.#death === null ? 0 : this.#death.cause === 'ghost' ? 1 : 2);
-    for (const path of this.#ghosts) path.forEach(add);
+    for (const path of this.#ghosts) {
+      add(path.length);
+      path.forEach(add);
+    }
     this.#path.forEach(add);
     return hash;
   }
 
+  /** Reads the stored paths directly: nothing is allocated per ghost per tick. */
   #hitsGhost(tick: number): boolean {
-    if (!ghostsSolidAt(tick)) return false;
-    return this.#ghosts.some((_, i) => distanceSq(this.#dot, this.ghostPosition(i, tick)) < GHOST_HIT_SQ);
+    const { x, y } = this.#dot;
+    for (const path of this.#ghosts) {
+      const frame = tick % (path.length / 2);
+      if (frame < GHOST_PHASE_IN_TICKS) continue;
+      const dx = x - (path[frame * 2] ?? 0);
+      const dy = y - (path[frame * 2 + 1] ?? 0);
+      if (dx * dx + dy * dy < GHOST_HIT_SQ) return true;
+    }
+    return false;
   }
 
-  #endLoop(sparkTick: number): void {
-    this.#ghosts.push(this.#path);
+  /** The path so far (ticks 0 to `tick`) becomes a ghost and the next loop starts. */
+  #endLoop(tick: number): void {
+    this.#ghosts.push(this.#path.slice(0, (tick + 1) * 2));
     this.#path = new Int32Array(PATH_LENGTH);
-    this.#sparkTicks += sparkTick;
-    this.#sparkTick = null;
     this.#loop += 1;
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
   }
-}
-
-/** Ghosts can kill from tick GHOST_PHASE_IN_TICKS of every loop; before that they are phasing in. */
-export function ghostsSolidAt(tick: number): boolean {
-  return tick >= GHOST_PHASE_IN_TICKS;
 }
 
 /** Live input may be fractional or broken; the rules only take integers. */

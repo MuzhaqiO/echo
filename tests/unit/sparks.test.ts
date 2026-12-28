@@ -68,7 +68,7 @@ describe('seeded runs', () => {
     step(runs[0], { x: 110, y: 0 });
     step(runs[1], { x: 0, y: -110 });
     for (const run of runs) {
-      expect([run.spark, run.nextSpark]).toEqual([sparkFor(1), sparkFor(2)]);
+      expect(run.spark).toEqual(sparkFor(1));
     }
   });
 
@@ -76,11 +76,9 @@ describe('seeded runs', () => {
     const sparkFor = createSparkSequence(12345);
     const run = createRun(12345);
     const target = sparkFor(1);
-    for (let tick = 0; tick < 480; tick++) {
-      const clamp = (d: number): number => Math.max(-70, Math.min(70, d));
-      step(run, { x: clamp(target.x - run.dot.x), y: clamp(target.y - run.dot.y) });
-    }
-    expect([run.loop, run.spark, run.nextSpark]).toEqual([2, sparkFor(2), sparkFor(3)]);
+    const clamp = (d: number): number => Math.max(-70, Math.min(70, d));
+    while (run.loop === 1 && run.alive) step(run, { x: clamp(target.x - run.dot.x), y: clamp(target.y - run.dot.y) });
+    expect([run.loop, run.spark]).toEqual([2, sparkFor(2)]);
     const replay = simulate(12345, run.inputLog);
     expect(replay.valid && replay.checksum).toBe(run.checksum());
   });

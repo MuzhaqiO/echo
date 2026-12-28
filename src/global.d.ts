@@ -16,7 +16,6 @@ interface GameState {
   /** Next tick to simulate in this loop. */
   tick: number;
   ghosts: number;
-  sparkCollected: boolean;
   alive: boolean;
   /** Highest round cleared. */
   score: number;

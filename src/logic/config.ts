@@ -27,16 +27,17 @@ export const DAILY_SEED_PREFIX = 'echo-v1-';
 export const DRAG_GAIN_PERCENT = 100;
 /** A slow frame runs at most this many ticks; the rest of its time is dropped. */
 export const MAX_TICKS_PER_FRAME = 5;
-/** The dot is drawn this much larger than its hitbox. Ghosts are drawn at hitbox size. */
+/** The dot is drawn this much larger than its hitbox. */
 export const DOT_DRAW_SCALE = 16 / 10;
+/** Ghosts are drawn as big as the player: you can graze a ghost's edge and live. */
+export const GHOST_DRAW_SCALE = DOT_DRAW_SCALE;
 export const HUD_BAND_PX = 56;
 /** Arena diameter as a share of min(width, height minus the HUD band). */
 export const ARENA_SCREEN_FRACTION = 0.92;
-export const NEXT_SPARK_ALPHA = 0.25;
 /** Banners, in ms of real time; no ticks run while one shows. */
-export const ROUND_INTRO_MS = 1_200;
-export const ROUND_CLEAR_MS = 1_200;
-export const DEATH_PAUSE_MS = 800;
+export const ROUND_INTRO_MS = 900;
+export const ROUND_CLEAR_MS = 1_000;
+export const DEATH_PAUSE_MS = 700;
 /** Ghost opacity once solid, and while phasing in (harmless). */
 export const GHOST_SOLID_ALPHA = 0.85;
 export const GHOST_PHASE_IN_ALPHA = 0.35;

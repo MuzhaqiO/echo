@@ -6,14 +6,14 @@ import {
   DOT_DRAW_SCALE,
   DOT_RADIUS,
   GHOST_BOB_FRACTION,
+  GHOST_DRAW_SCALE,
   GHOST_PHASE_IN_ALPHA,
   GHOST_RADIUS,
   GHOST_SOLID_ALPHA,
   HUD_BAND_PX,
-  NEXT_SPARK_ALPHA,
   SPARK_RADIUS,
 } from '../logic/config';
-import type { Vec } from '../logic/vec';
+import type { MutableVec, Vec } from '../logic/vec';
 import {
   GHOST_FIT_RADIUS_PX,
   GHOST_TEXTURE,
@@ -31,21 +31,22 @@ const PULSE_FRACTION = 0.08;
 /** Horizontal screen motion, in px, below which a ghost keeps facing the same way. */
 const TURN_PX = 0.05;
 
+export interface GhostView extends MutableVec {
+  /** Can kill this tick; otherwise it is phasing in after (re)starting its path. */
+  solid: boolean;
+}
+
 export interface ArenaView {
   readonly dot: Vec;
-  /** null once collected. */
+  /** null once the round is cleared. */
   readonly spark: Vec | null;
-  readonly nextSpark: Vec;
-  readonly ghosts: readonly Vec[];
-  /** Ghosts are solid (can kill) this tick; otherwise they are phasing in. */
-  readonly ghostsSolid: boolean;
+  readonly ghosts: readonly GhostView[];
 }
 
 export class Arena {
   private centerX = 0;
   private centerY = 0;
   private radius = 0;
-  private readonly nextSpark: Phaser.GameObjects.Image;
   private readonly spark: Phaser.GameObjects.Image;
   private readonly player: Phaser.GameObjects.Image;
   /** Pooled: one image per ghost, reused across rounds. */
@@ -53,7 +54,6 @@ export class Arena {
   private ghostTint = 0xffffff;
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.nextSpark = scene.add.image(0, 0, SPARK_TEXTURE).setAlpha(NEXT_SPARK_ALPHA);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
     this.player = scene.add.image(0, 0, PLAYER_TEXTURE).setDepth(1);
@@ -78,7 +78,8 @@ export class Arena {
     this.centerX = width / 2;
     this.centerY = HUD_BAND_PX + free / 2;
     this.player.setDisplaySize(this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE), this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE));
-    for (const ghost of this.ghosts) ghost.setDisplaySize(this.ghostSizePx(GHOST_RADIUS), this.ghostSizePx(GHOST_RADIUS));
+    const ghostPx = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
+    for (const ghost of this.ghosts) ghost.setDisplaySize(ghostPx, ghostPx);
   }
 
   /** Colour multiplied into every ghost (white ghosts by default). */
@@ -94,7 +95,6 @@ export class Arena {
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);
     const sparkPx = this.sparkSizePx();
-    this.nextSpark.setPosition(this.placeX(view.nextSpark), this.placeY(view.nextSpark)).setDisplaySize(sparkPx, sparkPx);
     this.spark.setVisible(view.spark !== null);
     if (view.spark) {
       this.spark
@@ -103,11 +103,10 @@ export class Arena {
     }
 
     while (this.ghosts.length < view.ghosts.length) {
-      const size = this.ghostSizePx(GHOST_RADIUS);
+      const size = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
       this.ghosts.push(this.scene.add.image(0, 0, GHOST_TEXTURE).setDisplaySize(size, size).setTint(this.ghostTint));
     }
-    const alpha = view.ghostsSolid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA;
-    const bobPx = this.toPx(GHOST_RADIUS) * GHOST_BOB_FRACTION;
+    const bobPx = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
     for (let i = 0; i < this.ghosts.length; i++) {
       const image = this.ghosts[i]!; // i is below the length
       const position = view.ghosts[i];
@@ -116,7 +115,9 @@ export class Arena {
       const x = this.placeX(position);
       this.face(image, x);
       // Each ghost bobs on its own beat, so a crowd doesn't move in step.
-      image.setPosition(x, this.placeY(position) + bobPx * Math.sin(timeMs * BOB_SPEED + i * 1.7)).setAlpha(alpha);
+      image
+        .setPosition(x, this.placeY(position) + bobPx * Math.sin(timeMs * BOB_SPEED + i * 1.7))
+        .setAlpha(position.solid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA);
     }
   }
 
