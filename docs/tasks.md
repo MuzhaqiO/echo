@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T24: Death choice, visible 3-star time, ghost wording
+Status: done
+Files: src/scenes/PlayScene.ts, src/logic/config.ts, src/global.d.ts, tests/unit/progress.test.ts
+Depends: T23
+Acceptance:
+- After any death (rounds, daily or practice) the game waits for a choice: Use shield (rounds, shield held, echoes on the field), Retry (Practice after the daily) or Menu; Enter, R/Space and Esc work, and input in the first 250 ms is ignored.
+- Par is 4 s per catch; the intro shows "3 stars: finish in under X s" and the clear banner shows the time against it, or that a shield was used.
+- The intro says echoes replay your moves (they do not chase); a missed spark reads "Time's up!"; `__GAME_STATE__.echoes` lists ghost positions for tests.
+Notes: From playtest feedback (2026-12-28).
+
 ## T04: Draw ghosts with trails, look-ahead, phase-in and reappear markers
 Status: open
 Files: src/logic/ghostView.ts, src/objects/GhostLayer.ts, src/scenes/PlayScene.ts, tests/unit/ghostView.test.ts

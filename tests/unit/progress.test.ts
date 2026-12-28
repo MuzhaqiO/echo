@@ -16,10 +16,10 @@ const withStars = (stars: number[], extra: Partial<Progress> = {}): Progress => 
 
 describe('progress', () => {
   it('gives 1 star with a shield, 2 without, 3 within par', () => {
-    expect(parTicks(4)).toBe(900);
+    expect(parTicks(4)).toBe(1_200);
     expect(starsFor({ round: 4, sparkTicks: 100, shieldsUsed: 1 })).toBe(1);
-    expect(starsFor({ round: 4, sparkTicks: 901, shieldsUsed: 0 })).toBe(2);
-    expect(starsFor({ round: 4, sparkTicks: 900, shieldsUsed: 0 })).toBe(3);
+    expect(starsFor({ round: 4, sparkTicks: 1_201, shieldsUsed: 0 })).toBe(2);
+    expect(starsFor({ round: 4, sparkTicks: 1_200, shieldsUsed: 0 })).toBe(3);
   });
 
   it('pays a first clear, a replay and new stars', () => {

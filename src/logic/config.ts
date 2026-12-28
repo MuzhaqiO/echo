@@ -45,9 +45,8 @@ export const HUD_BAND_PX = 56;
 /** Arena diameter as a share of min(width, height minus the HUD band). */
 export const ARENA_SCREEN_FRACTION = 0.92;
 /** Banners, in ms of real time; no ticks run while one shows. */
-export const ROUND_INTRO_MS = 900;
+export const ROUND_INTRO_MS = 1_400;
 export const ROUND_CLEAR_MS = 1_800;
-export const DEATH_PAUSE_MS = 500;
 /** Ghost opacity once solid, and while phasing in (harmless). */
 export const GHOST_SOLID_ALPHA = 0.85;
 export const GHOST_PHASE_IN_ALPHA = 0.35;
@@ -62,7 +61,7 @@ export const SFX_VOLUME = 0.3;
 // Progress and economy (docs/GDD.md "Progress and economy"). These do not affect replays.
 
 /** 3 stars when a round's spark ticks are at most this many per catch (round N has N + 1 catches). */
-export const PAR_TICKS_PER_CATCH = 180;
+export const PAR_TICKS_PER_CATCH = 240;
 export const FIRST_CLEAR_COINS = 10;
 export const FIRST_CLEAR_COINS_PER_ROUND = 2;
 export const REPLAY_CLEAR_COINS = 3;
@@ -75,8 +74,7 @@ export const SHIELD_PRICE = 60;
 export const DAILY_COINS_PER_CATCH = 1;
 export const DAILY_STREAK_COINS = 5;
 export const DAILY_STREAK_CAP = 7;
-/** The daily result banner shows this long (a tap skips it). */
-export const DAILY_RESULT_MS = 3_000;
+
 
 // Game feel (docs/GDD.md "Progress and economy" and T19). Drawing and sound only.
 

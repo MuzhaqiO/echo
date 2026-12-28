@@ -25,6 +25,8 @@ interface PlayState {
   spark: { x: number; y: number } | null;
   /** Dot center in arena units. */
   dot: { x: number; y: number };
+  /** Each ghost's position, path frame and whether it can kill, this tick. */
+  echoes: { x: number; y: number; frame: number; solid: boolean }[];
 }
 
 /** The Menu, with the saved progress it shows. */

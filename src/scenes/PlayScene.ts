@@ -3,20 +3,19 @@ import Phaser from 'phaser';
 import {
   BANNER_SKIP_AFTER_MS,
   CAMPAIGN_SEED,
-  DAILY_RESULT_MS,
-  DEATH_PAUSE_MS,
   HIT_STOP_MS,
   POP_COINS,
   ROUND_CLEAR_MS,
   ROUND_INTRO_MS,
   SPARK_RADIUS,
   SPEED_CAP,
+  TICKS_PER_SECOND,
   VIBRATE_CATCH_MS,
   VIBRATE_DEATH_MS,
 } from '../logic/config';
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
-import { addCoins, applyClear, nextUnplayedRound, spendShield } from '../logic/progress';
+import { addCoins, applyClear, nextUnplayedRound, parTicks, spendShield } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { createRun, step, type Run, type StepResult } from '../logic/sim';
@@ -71,6 +70,9 @@ export class PlayScene extends Phaser.Scene {
   private shieldsUsed = 0;
   private shieldButton!: Button;
   private retryButton!: Button;
+  private homeButton!: Button;
+  /** The death choice includes "Use shield". */
+  private shieldOffered = false;
   private menuButton!: Button;
   /** Round asked for by the Menu, or null to continue the saved progress. */
   private askedRound: number | null = null;
@@ -118,6 +120,7 @@ export class PlayScene extends Phaser.Scene {
     const buttonStyle = { width: 200, height: 56, fontPx: 22 };
     this.shieldButton = new Button(this, '', { ...buttonStyle, color: 0x3d8bff }, () => this.useShield()).setDepth(12);
     this.retryButton = new Button(this, 'Retry', { ...buttonStyle, color: 0xff7a59 }, () => this.retry()).setDepth(12);
+    this.homeButton = new Button(this, 'Menu', { ...buttonStyle, color: 0x6b5ca5 }, () => this.choiceReady() && this.toMenu()).setDepth(12);
     this.showChoice(false);
     this.menuButton = new Button(this, 'Menu', { width: 84, height: 38, color: 0x6b5ca5, fontPx: 18 }, () => this.toMenu()).setDepth(12);
     this.layout(this.scale.width, this.scale.height);
@@ -191,21 +194,27 @@ export class PlayScene extends Phaser.Scene {
       this.enter('cleared', ROUND_CLEAR_MS);
       this.backdrop.show(this.round + 1, ROUND_CLEAR_MS);
       const shield = reward.shieldAwarded ? '  +1 shield' : '';
-      this.hud.banner(`Round ${this.round} cleared!`, `${coinText(reward.coins)}${shield}`);
+      const time = `Time ${seconds(this.run.sparkTicks)}`;
+      const why =
+        this.shieldsUsed > 0
+          ? 'A shield was used: 1 star'
+          : reward.stars < 3
+            ? `${time}  ·  3 stars under ${seconds(parTicks(this.round))}`
+            : time;
+      this.hud.banner(`Round ${this.round} cleared!`, `${why}\n${coinText(reward.coins)}${shield}`);
       this.hud.showStars(reward.stars);
     } else if (result.death) {
       const caught = result.death.cause === 'ghost';
       if (caught) this.sfx.caught();
       else this.sfx.missed();
       this.effects.vibrate(VIBRATE_DEATH_MS, settings.vibration);
-      const title = caught ? 'Caught by your echo' : 'Missed the spark';
-      // Frozen for the hit-stop first; the shake and the banner follow.
+      const title = caught ? 'Caught by your echo' : "Time's up!";
+      // Frozen for the hit-stop first; then the shake, the banner and the choice buttons.
+      this.enter('dead', HIT_STOP_MS);
       if (this.mode === 'rounds') {
         const coins = this.payBonus();
-        this.enter('dead', HIT_STOP_MS + DEATH_PAUSE_MS);
-        this.deathBanner = [title, `Retry round ${this.round}${coins > 0 ? `  ${coinText(coins)}` : ''}`];
+        this.deathBanner = [title, `Round ${this.round}${coins > 0 ? `  ·  ${coinText(coins)}` : ''}`];
       } else {
-        this.enter('dead', HIT_STOP_MS + DAILY_RESULT_MS);
         this.deathBanner = [title, this.endDaily()];
       }
     } else if (result.pickedSpark) {
@@ -224,22 +233,25 @@ export class PlayScene extends Phaser.Scene {
     }
     if (this.deathBanner && this.phaseSpentMs >= HIT_STOP_MS) {
       this.effects.shake();
-      const [title, retryText] = this.deathBanner;
+      const [title, line] = this.deathBanner;
       this.deathBanner = null;
       const { shields } = this.store.save.progress;
-      if (this.mode === 'rounds' && shields > 0 && this.run.ghostCount > 0) {
+      this.shieldOffered = this.mode === 'rounds' && shields > 0 && this.run.ghostCount > 0;
+      if (this.shieldOffered) {
         const echoes = this.run.ghostCount;
         this.hud.banner(title, `Keep your ${echoes} ${echoes === 1 ? 'echo' : 'echoes'} with a shield?`);
         this.shieldButton.setLabel(`Use shield (${shields})`);
-        this.placeButtons();
-        this.showChoice(true);
-        this.enter('choice', 0);
-        this.publishState();
-        return;
+      } else {
+        this.hud.banner(title, line);
       }
-      this.hud.banner(title, retryText);
+      this.retryButton.setLabel(this.mode === 'daily' ? 'Practice' : 'Retry');
+      this.placeButtons();
+      this.showChoice(true);
+      this.enter('choice', 0);
+      this.publishState();
+      return;
     }
-    // Waits for a button.
+    // A death waits for a button.
     if (this.phase === 'choice') {
       this.skipAsked = false;
       return;
@@ -252,13 +264,8 @@ export class PlayScene extends Phaser.Scene {
       this.ticker = new Ticker();
       this.hud.hideBanner();
       this.enter('playing', 0);
-    } else if (this.mode === 'daily') {
-      this.scene.start('Menu');
-      return;
-    } else if (this.mode === 'practice') {
-      this.startDaily();
-    } else {
-      this.round = nextRound(this.round, this.phase === 'cleared' ? 'cleared' : 'died');
+    } else if (this.phase === 'cleared') {
+      this.round = nextRound(this.round, 'cleared');
       this.startRound();
     }
     this.publishState();
@@ -331,7 +338,10 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop.show(this.round, 0);
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
     this.enter('intro', ROUND_INTRO_MS);
-    this.hud.banner(`Round ${this.round}`, `Catch a star with ${goal} ${goal === 1 ? 'echo' : 'echoes'} chasing you`);
+    this.hud.banner(
+      `Round ${this.round}`,
+      `Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n3 stars: finish in under ${seconds(parTicks(this.round))}`,
+    );
     this.publishState();
   }
 
@@ -350,14 +360,18 @@ export class PlayScene extends Phaser.Scene {
 
   private onKey(event: KeyboardEvent): void {
     if (event.repeat) return;
-    if (event.code === 'Escape' && this.phase !== 'choice') {
-      this.toMenu();
+    if (event.code === 'Escape') {
+      if (this.phase !== 'choice' || this.choiceReady()) this.toMenu();
       return;
     }
     if (this.phase === 'choice') {
       // Not S or the arrows: they move the player, and may still be held from play.
-      if (event.code === 'Enter') this.useShield();
-      else if (event.code === 'KeyR' || event.code === 'Escape') this.retry();
+      if (event.code === 'Enter') {
+        if (this.shieldOffered) this.useShield();
+        else this.retry();
+      } else if (event.code === 'KeyR' || event.code === 'Space') {
+        this.retry();
+      }
     } else if (event.code === 'Space' || event.code === 'Enter') {
       this.askSkip();
     }
@@ -373,7 +387,7 @@ export class PlayScene extends Phaser.Scene {
 
   /** Spends a shield and goes on from the moment of death, with every echo still there. */
   private useShield(): void {
-    if (!this.choiceReady()) return;
+    if (!this.choiceReady() || !this.shieldOffered) return;
     const progress = spendShield(this.store.save.progress);
     if (!progress) return;
     this.store.update((save) => ({ ...save, progress }));
@@ -388,11 +402,16 @@ export class PlayScene extends Phaser.Scene {
     this.publishState();
   }
 
-  /** Gives up the shield: the round starts again from 0 echoes. */
+  /** The round again from 0 echoes; after the daily, unscored practice on the same run. */
   private retry(): void {
     if (!this.choiceReady()) return;
     this.showChoice(false);
-    this.startRound();
+    if (this.mode === 'rounds') {
+      this.startRound();
+    } else {
+      this.mode = 'practice';
+      this.startDaily();
+    }
   }
 
   /** The choice is showing and has been up long enough that a press was meant for it. */
@@ -401,8 +420,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private showChoice(visible: boolean): void {
-    this.shieldButton.setVisible(visible);
+    this.shieldButton.setVisible(visible && this.shieldOffered);
     this.retryButton.setVisible(visible);
+    this.homeButton.setVisible(visible);
   }
 
   private popAtPlayer(text: string, color: string): void {
@@ -434,14 +454,15 @@ export class PlayScene extends Phaser.Scene {
   private placeButtons(): void {
     const { width } = this.scale;
     const y = this.hud.rowY;
-    if (width < 460) {
-      this.shieldButton.setPosition(width / 2, y);
-      this.retryButton.setPosition(width / 2, y + 70);
-    } else {
-      this.shieldButton.setPosition(width / 2 - 110, y);
-      this.retryButton.setPosition(width / 2 + 110, y);
-    }
+    const shown = this.shieldOffered ? [this.shieldButton, this.retryButton, this.homeButton] : [this.retryButton, this.homeButton];
+    const step = 200 + 16;
+    const stacked = width < shown.length * step + 16;
+    shown.forEach((button, i) => {
+      if (stacked) button.setPosition(width / 2, y + i * 66);
+      else button.setPosition(width / 2 + (i - (shown.length - 1) / 2) * step, y);
+    });
   }
+
 
   private draw(): void {
     const { run, view } = this;
@@ -502,6 +523,12 @@ export class PlayScene extends Phaser.Scene {
       shields: progress.shields,
       spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
+      // Where each ghost is this tick (frame of its path, and whether it can kill), for tests.
+      echoes: Array.from({ length: run.ghostCount }, (_, i) => ({
+        ...run.ghostPosition(i, run.tick),
+        frame: run.ghostFrame(i, run.tick),
+        solid: run.ghostSolid(i, run.tick),
+      })),
     };
   }
 }
@@ -514,6 +541,11 @@ function startRoundFromUrl(): number | null {
   if (!import.meta.env.DEV) return null;
   const round = Number(new URLSearchParams(window.location.search).get('round'));
   return Number.isInteger(round) && round >= 1 ? round : null;
+}
+
+/** Ticks as seconds, such as "7.4 s". */
+function seconds(ticks: number): string {
+  return `${(ticks / TICKS_PER_SECOND).toFixed(1)} s`;
 }
 
 function coinText(coins: number): string {

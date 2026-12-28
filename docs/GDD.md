@@ -32,7 +32,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 5. **Cosmetics:** player colours and hats bought with coins or unlocked by total stars.
 
 ## Progress and economy (numbers in config.ts)
-- **Stars:** 1 for a clear, 2 for a clear without a shield, 3 for that plus spark ticks <= 180 x (N + 1) in round N. A round keeps its best.
+- **Stars:** 1 for a clear, 2 for a clear without a shield, 3 for that plus spark ticks <= 240 x (N + 1) in round N (4 s per catch). A round keeps its best. The intro shows the 3-star time, the clear banner your time against it.
 - **Coins:** first clear of round N gives 10 + 2N, a replay clear 3; each newly earned star 5; each "Quick!" catch (under 90 ticks) and each "Close!" near miss 1. Daily: 1 per catch + 5 x min(streak, 7).
 - **Shields:** a free one on the first clear of rounds 5, 10, 15...; 60 coins in the shop; at most 9 held; not usable in the daily.
 - **Saved** in localStorage key `echo.v1`; corrupt data gives a fresh save and never an error.
@@ -69,9 +69,9 @@ All live in `src/logic/config.ts`.
 | Ghost opacity | 90 % newest, minus 3 % per round of age, minimum 35 % | Old ghosts fade but stay visible |
 | Timer warning | last 120 ticks, if spark not collected | Ring turns red |
 | Round goal | N ghosts in round N | One more catch each round |
-| Round intro banner | 1 200 ms | Time to read the goal; no ticks run |
+| Round intro banner | 1 400 ms | Time to read the goal and the 3-star time; no ticks run |
 | Round clear banner | 1 200 ms | Backdrop crossfades meanwhile |
-| Death banner | 800 ms | Then the same round restarts |
+| Death banner | until a choice | Use shield (if held), Retry or Menu; ignores input for 250 ms |
 | Arena on screen | diameter 92 % of min(width, height minus 56 px HUD band) | Fits any screen, no scrolling |
 | Game-over input lock | 400 ms | No accidental retry |
 | Hit-stop on death | 100 ms | Makes the hit legible |
