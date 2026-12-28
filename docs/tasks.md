@@ -40,7 +40,7 @@ Acceptance:
 Notes: First playable build. Rendering interpolates between the previous and current tick. When a frame runs several ticks, split the pending drag delta across them (each capped). Every tick's capped vector is appended to the run's input log.
 
 ## T13: Rounds that start from 0 and are cleared by surviving N ghosts
-Status: open
+Status: done
 Files: src/logic/sim.ts, src/logic/sparks.ts, src/logic/rounds.ts, src/logic/config.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/sim.test.ts, tests/unit/sparks.test.ts, tests/unit/rounds.test.ts
 Depends: T03
 Acceptance:

@@ -72,7 +72,7 @@ describe('seeded runs', () => {
     }
   });
 
-  it('keep the sequence across a round end', () => {
+  it('keep the sequence across a loop end', () => {
     const sparkFor = createSparkSequence(12345);
     const run = createRun(12345);
     const target = sparkFor(1);
@@ -80,7 +80,7 @@ describe('seeded runs', () => {
       const clamp = (d: number): number => Math.max(-70, Math.min(70, d));
       step(run, { x: clamp(target.x - run.dot.x), y: clamp(target.y - run.dot.y) });
     }
-    expect([run.round, run.spark, run.nextSpark]).toEqual([2, sparkFor(2), sparkFor(3)]);
+    expect([run.loop, run.spark, run.nextSpark]).toEqual([2, sparkFor(2), sparkFor(3)]);
     const replay = simulate(12345, run.inputLog);
     expect(replay.valid && replay.checksum).toBe(run.checksum());
   });

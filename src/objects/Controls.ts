@@ -42,7 +42,7 @@ export class Controls {
       dx !== 0 || dy !== 0
         ? Array<Vec>(ticks).fill(keyVector(dx, dy))
         : splitDrag({ x: this.motionX, y: this.motionY }, ticks, arenaRadiusPx, this.released);
-    this.clearMotion();
+    this.discard();
     return inputs;
   }
 
@@ -50,7 +50,8 @@ export class Controls {
     return this.keySets.some((keys) => keys[direction].isDown);
   }
 
-  private clearMotion(): void {
+  /** Drops the motion no tick has used, for example while a banner shows. */
+  discard(): void {
     this.motionX = 0;
     this.motionY = 0;
     this.released = false;

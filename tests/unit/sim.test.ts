@@ -5,9 +5,9 @@ import type { Vec } from '../../src/logic/vec';
 const ORIGIN: Vec = { x: 0, y: 0 };
 const STILL: Vec = { x: 0, y: 0 };
 
-/** Spark of round N is positions[N - 1]; later rounds reuse the last one. */
+/** Spark of loop N is positions[N - 1]; later loops reuse the last one. */
 function sparks(...positions: Vec[]): RunOptions {
-  return { sparkFor: (round) => positions[Math.min(round, positions.length) - 1] ?? ORIGIN };
+  return { sparkFor: (loop) => positions[Math.min(loop, positions.length) - 1] ?? ORIGIN };
 }
 
 /** `count` copies of `move`. */
@@ -15,8 +15,8 @@ function repeat(move: Vec, count: number): Vec[] {
   return Array.from({ length: count }, () => move);
 }
 
-/** A full round: the given moves, then standing still. */
-function round(...moves: Vec[]): Vec[] {
+/** A full loop: the given moves, then standing still. */
+function loop(...moves: Vec[]): Vec[] {
   return [...moves, ...repeat(STILL, 480 - moves.length)];
 }
 
@@ -24,18 +24,18 @@ function play(run: Run, log: readonly Vec[]): void {
   for (const input of log) step(run, input);
 }
 
-describe('rounds and ghosts', () => {
-  it('turns a completed round into a ghost that replays it tick for tick', () => {
+describe('loops and ghosts', () => {
+  it('turns a completed loop into a ghost that replays it tick for tick', () => {
     const run = createRun(1, sparks(ORIGIN, { x: 4_400, y: 4_400 }));
     const recorded: Vec[] = [];
-    for (const input of round(...repeat({ x: 110, y: 0 }, 40))) {
+    for (const input of loop(...repeat({ x: 110, y: 0 }, 40))) {
       step(run, input);
       recorded.push(run.dot);
     }
-    expect([run.round, run.tick, run.ghostCount, run.roundsSurvived]).toEqual([2, 0, 1, 1]);
+    expect([run.loop, run.tick, run.ghostCount, run.loopsSurvived]).toEqual([2, 0, 1, 1]);
     expect(run.dot).toEqual({ x: 4_400, y: 0 });
 
-    const second = round(...repeat({ x: 0, y: 110 }, 40));
+    const second = loop(...repeat({ x: 0, y: 110 }, 40));
     for (const [t, input] of second.entries()) {
       if ([0, 19, 20, 479].includes(t)) {
         expect(run.tick).toBe(t);
@@ -43,10 +43,10 @@ describe('rounds and ghosts', () => {
       }
       step(run, input);
     }
-    expect([run.alive, run.round, run.ghostCount]).toEqual([true, 3, 2]);
+    expect([run.alive, run.loop, run.ghostCount]).toEqual([true, 3, 2]);
   });
 
-  it('adds the pickup tick to the tiebreak only when the round completes', () => {
+  it('adds the pickup tick to the tiebreak only when the loop completes', () => {
     const run = createRun(1, sparks({ x: 1_000, y: 0 }));
     play(run, repeat({ x: 110, y: 0 }, 3)); // at tick 2 the dot is at 330, 670 from the spark
     expect([run.sparkCollected, run.sparkTicks]).toEqual([true, 0]);
@@ -64,10 +64,10 @@ describe('rounds and ghosts', () => {
 });
 
 describe('death and pickup', () => {
-  /** Round 2 with a ghost standing at the origin. */
+  /** Loop 2 with a ghost standing at the origin. */
   function withGhostAtOrigin(): Run {
     const run = createRun(1, sparks(ORIGIN));
-    play(run, round());
+    play(run, loop());
     return run;
   }
 
@@ -76,7 +76,7 @@ describe('death and pickup', () => {
     play(run, repeat(STILL, 20)); // ticks 0 to 19
     expect([run.alive, run.tick]).toEqual([true, 20]);
     const result = step(run, STILL);
-    expect(result?.death).toEqual({ cause: 'ghost', round: 2, tick: 20 });
+    expect(result?.death).toEqual({ cause: 'ghost', loop: 2, tick: 20 });
     expect(run.alive).toBe(false);
     expect(step(run, STILL)).toBeNull();
     expect(run.inputLog).toHaveLength(480 + 21);
@@ -93,9 +93,9 @@ describe('death and pickup', () => {
   });
 
   it('checks ghosts before the spark', () => {
-    // The round 2 spark is in reach only from tick 20, the tick the ghost turns solid.
+    // The loop 2 spark is in reach only from tick 20, the tick the ghost turns solid.
     const run = createRun(1, sparks(ORIGIN, { x: 850, y: 0 }));
-    play(run, round());
+    play(run, loop());
     play(run, [...repeat(STILL, 20), { x: 110, y: 0 }]);
     expect(run.death?.cause).toBe('ghost');
     expect(run.sparkCollected).toBe(false);
@@ -106,8 +106,8 @@ describe('death and pickup', () => {
     play(run, repeat(STILL, 479));
     expect(run.alive).toBe(true);
     step(run, STILL);
-    expect(run.death).toEqual({ cause: 'missed-spark', round: 1, tick: 479 });
-    expect([run.roundsSurvived, run.ghostCount]).toEqual([0, 0]);
+    expect(run.death).toEqual({ cause: 'missed-spark', loop: 1, tick: 479 });
+    expect([run.loopsSurvived, run.ghostCount]).toEqual([0, 0]);
   });
 
   it('picks up the spark at distance 740 but not 741', () => {
@@ -119,19 +119,59 @@ describe('death and pickup', () => {
   });
 });
 
+describe('goal', () => {
+  /** Sparks on the start point, so loop 1 can stand still and collect. */
+  const goal = (n: number): RunOptions => ({ ...sparks(ORIGIN), goal: n });
+  /** From the origin, step aside before the ghost there turns solid; the spark is taken on tick 0. */
+  const aside = loop(...repeat({ x: 0, y: 110 }, 10));
+  /** From (0, 1100): dip to the origin spark, then step aside from both ghosts. */
+  const dipAndAside = loop(...repeat({ x: 0, y: -110 }, 4), ...repeat({ x: 110, y: 0 }, 12));
+
+  it('clears goal 1 at the end of loop 2, not loop 1', () => {
+    const run = createRun(1, goal(1));
+    play(run, loop());
+    expect([run.cleared, run.over, run.loop, run.ghostCount]).toEqual([false, false, 2, 1]);
+    const results = aside.map((input) => step(run, input));
+    expect(results.at(-1)).toMatchObject({ loop: 2, tick: 479, loopEnded: true, cleared: true, death: null });
+    expect(results.slice(0, -1).some((r) => r?.cleared)).toBe(false);
+    expect([run.cleared, run.over, run.alive, run.loopsSurvived]).toEqual([true, true, true, 2]);
+    expect(step(run, STILL)).toBeNull();
+  });
+
+  it('needs N ghosts for goal N', () => {
+    const run = createRun(1, goal(2));
+    play(run, [...loop(), ...aside]);
+    expect([run.cleared, run.loop, run.ghostCount]).toEqual([false, 3, 2]);
+    play(run, dipAndAside);
+    expect([run.cleared, run.alive, run.loopsSurvived]).toEqual([true, true, 3]);
+  });
+
+  it('is not a clear when the goal loop ends in a death', () => {
+    const run = createRun(1, goal(1));
+    play(run, [...loop(), ...repeat(STILL, 21)]);
+    expect([run.alive, run.cleared, run.over]).toEqual([false, false, true]);
+  });
+
+  it('replays a clear, and rejects inputs after it', () => {
+    const log = [...loop(), ...aside];
+    expect(simulate(1, log, goal(1))).toMatchObject({ valid: true, cleared: true, loopsSurvived: 2 });
+    expect(simulate(1, [...log, STILL], goal(1))).toMatchObject({ valid: false, index: 960 });
+  });
+});
+
 describe('simulate', () => {
   const options = sparks({ x: 4_400, y: 0 }, { x: 4_400, y: 4_400 }, { x: -4_400, y: 4_400 });
   const log = [
-    ...round(...repeat({ x: 110, y: 0 }, 40)),
-    ...round(...repeat({ x: 0, y: 110 }, 40)),
-    ...round(...repeat({ x: -110, y: 0 }, 80)),
+    ...loop(...repeat({ x: 110, y: 0 }, 40)),
+    ...loop(...repeat({ x: 0, y: 110 }, 40)),
+    ...loop(...repeat({ x: -110, y: 0 }, 80)),
     ...repeat({ x: 33, y: -77 }, 100),
   ];
 
   it('is deterministic and matches the golden checksum', () => {
     const first = simulate(12345, log, options);
     expect(simulate(12345, log, options)).toEqual(first);
-    expect(first).toMatchObject({ valid: true, round: 4, tick: 100, roundsSurvived: 3, death: null });
+    expect(first).toMatchObject({ valid: true, loop: 4, tick: 100, loopsSurvived: 3, cleared: false, death: null });
     expect(first.valid && first.checksum).toBe(3_724_400_692);
   });
 

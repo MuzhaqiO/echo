@@ -6,13 +6,19 @@ interface GameState {
   scene: string;
   mode: 'daily' | 'practice' | 'replay';
   seed: number;
+  /** Game round (level), from 1. */
   round: number;
-  /** Next tick to simulate in this round. */
+  /** 480-tick loop inside the round, from 1. */
+  loop: number;
+  /** Ghosts to survive with to clear the round. */
+  goal: number;
+  phase: 'intro' | 'playing' | 'cleared' | 'dead';
+  /** Next tick to simulate in this loop. */
   tick: number;
   ghosts: number;
   sparkCollected: boolean;
   alive: boolean;
-  /** Rounds survived. */
+  /** Highest round cleared. */
   score: number;
   /** Dot center in arena units. */
   dot: { x: number; y: number };

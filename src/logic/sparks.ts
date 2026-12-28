@@ -30,18 +30,18 @@ export function placeSpark(previous: Vec, rng: Rng): Vec {
   return oppositeOf(previous);
 }
 
-/** Spark position of each round (from 1) for a seed. Rounds can be read in any order. */
-export function createSparkSequence(seed: number): (round: number) => Vec {
+/** Spark position of each loop (from 1) for a seed. Loops can be read in any order. */
+export function createSparkSequence(seed: number): (loop: number) => Vec {
   const rng = createRng(seed);
   const sparks: Vec[] = [];
   let previous: Vec = { x: START_X, y: START_Y };
-  return (round) => {
-    if (!Number.isInteger(round) || round < 1) throw new RangeError(`no round ${round}`);
-    while (sparks.length < round) {
+  return (loop) => {
+    if (!Number.isInteger(loop) || loop < 1) throw new RangeError(`no loop ${loop}`);
+    while (sparks.length < loop) {
       previous = placeSpark(previous, rng);
       sparks.push(previous);
     }
-    // The loop above filled every index below `round`.
-    return sparks[round - 1]!;
+    // The loop above filled every index below `loop`.
+    return sparks[loop - 1]!;
   };
 }

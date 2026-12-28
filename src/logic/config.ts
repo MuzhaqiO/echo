@@ -33,3 +33,7 @@ export const HUD_BAND_PX = 56;
 /** Arena diameter as a share of min(width, height minus the HUD band). */
 export const ARENA_SCREEN_FRACTION = 0.92;
 export const NEXT_SPARK_ALPHA = 0.25;
+/** Banners, in ms of real time; no ticks run while one shows. */
+export const ROUND_INTRO_MS = 1_200;
+export const ROUND_CLEAR_MS = 1_200;
+export const DEATH_PAUSE_MS = 800;

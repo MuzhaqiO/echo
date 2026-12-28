@@ -1,19 +1,32 @@
-// Play: runs the simulation at a fixed tick rate and draws it between ticks.
+// Play: runs rounds (levels) of the simulation at a fixed tick rate and draws them between ticks.
 import Phaser from 'phaser';
+import { DEATH_PAUSE_MS, ROUND_CLEAR_MS, ROUND_INTRO_MS } from '../logic/config';
+import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed } from '../logic/seed';
 import { createRun, step, type Run } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import type { MutableVec, Vec } from '../logic/vec';
 import { Arena } from '../objects/Arena';
 import { Controls } from '../objects/Controls';
+import { Hud } from '../objects/Hud';
+
+/** intro: round banner; playing: ticks run; cleared and dead: result banner, then the next round. */
+type Phase = 'intro' | 'playing' | 'cleared' | 'dead';
 
 export class PlayScene extends Phaser.Scene {
   private seed = 0;
+  private round = 1;
+  /** Highest round cleared this session. */
+  private bestCleared = 0;
+  private phase: Phase = 'intro';
+  /** Real time left in the current banner, in ms. */
+  private phaseLeftMs = 0;
   private run!: Run; // set in create(), before the first update()
   private previousDot!: Vec; // set with `run`
   private ticker!: Ticker;
   private arena!: Arena;
   private controls!: Controls;
+  private hud!: Hud;
   // Reused by every draw(), so that drawing allocates nothing.
   private readonly view = {
     dot: { x: 0, y: 0 },
@@ -29,54 +42,101 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     this.seed = dailySeed(new Date());
+    this.round = startRoundFromUrl();
     this.ticker = new Ticker();
     this.arena = new Arena(this);
     this.controls = new Controls(this);
-    this.arena.layout(this.scale.width, this.scale.height);
-    this.restart();
+    this.hud = new Hud(this);
+    this.layout(this.scale.width, this.scale.height);
+    this.startRound();
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     });
 
-    this.publishState();
     this.draw();
     window.__GAME_READY__ = true;
   }
 
   override update(): void {
     // The raw delta: Phaser's smoothed one would make ticks drift from real time.
-    const ticks = this.ticker.advance(this.game.loop.rawDelta);
+    const delta = this.game.loop.rawDelta;
+    if (this.phase === 'playing') this.tick(delta);
+    else this.wait(delta);
+    this.draw();
+  }
+
+  private tick(delta: number): void {
+    const ticks = this.ticker.advance(delta);
     for (const input of this.controls.take(ticks, this.arena.radiusPx)) {
       this.previousDot = this.run.dot;
       const result = step(this.run, input);
-      this.publishState();
-      if (result?.death) {
-        // Placeholder until the game over panel: same seed, from round 1.
-        this.restart();
-        break;
+      if (result?.cleared) {
+        this.bestCleared = Math.max(this.bestCleared, this.round);
+        const goal = goalFor(this.round + 1);
+        this.enter('cleared', ROUND_CLEAR_MS);
+        this.hud.banner(`Round ${this.round} cleared!`, `Next: survive ${goal} echoes`);
+      } else if (result?.death) {
+        const cause = result.death.cause === 'ghost' ? 'Caught by your echo' : 'Missed the spark';
+        this.enter('dead', DEATH_PAUSE_MS);
+        this.hud.banner(cause, `Retry round ${this.round}`);
       }
+      this.publishState();
+      if (this.phase !== 'playing') break;
     }
-    this.draw();
   }
 
-  private restart(): void {
-    this.run = createRun(this.seed);
+  /** Counts down the banner, then moves on. No ticks run and finger motion is dropped. */
+  private wait(delta: number): void {
+    this.controls.discard();
+    if (Number.isFinite(delta) && delta > 0) this.phaseLeftMs -= delta;
+    if (this.phaseLeftMs > 0) return;
+    if (this.phase === 'intro') {
+      this.ticker = new Ticker();
+      this.hud.hideBanner();
+      this.enter('playing', 0);
+    } else {
+      this.round = nextRound(this.round, this.phase === 'cleared' ? 'cleared' : 'died');
+      this.startRound();
+    }
+    this.publishState();
+  }
+
+  /** A fresh run for the current round: dot at the start, no ghosts, intro banner. */
+  private startRound(): void {
+    const goal = goalFor(this.round);
+    this.run = createRun(roundSeed(this.seed, this.round), { goal });
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
+    this.enter('intro', ROUND_INTRO_MS);
+    this.hud.banner(`Round ${this.round}`, `Survive a loop with ${goal} ${goal === 1 ? 'echo' : 'echoes'}`);
+    this.publishState();
+  }
+
+  private enter(phase: Phase, ms: number): void {
+    this.phase = phase;
+    this.phaseLeftMs = ms;
+    // Frozen until ticks run again: draw the last tick as it is.
+    this.previousDot = this.run.dot;
   }
 
   private onResize(size: Phaser.Structs.Size): void {
-    this.arena.layout(size.width, size.height);
+    this.layout(size.width, size.height);
     this.draw();
+  }
+
+  private layout(width: number, height: number): void {
+    this.arena.layout(width, height);
+    this.hud.layout(width, height);
   }
 
   private draw(): void {
     const { run, view } = this;
-    const alpha = this.ticker.alpha;
-    // The last simulated tick of this round, and the one before it (no blending across rounds).
-    const last = Math.max(0, run.tick - 1);
+    const alpha = this.phase === 'playing' ? this.ticker.alpha : 1;
+    // The last simulated tick of this loop, and the one before it (no blending across loops).
+    // A finished run stays at its last tick.
+    const last = run.over ? run.tick : Math.max(0, run.tick - 1);
     const before = Math.max(0, last - 1);
 
     this.blend(this.previousDot, run.dot, alpha, view.dot);
@@ -90,6 +150,7 @@ export class PlayScene extends Phaser.Scene {
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
     this.arena.draw(view);
+    this.hud.show(this.round, run.ghostCount, goalFor(this.round));
   }
 
   /** Writes the point `alpha` of the way from `from` to `to` into `out`, which may be `to`. */
@@ -104,13 +165,22 @@ export class PlayScene extends Phaser.Scene {
       scene: this.scene.key,
       mode: 'daily',
       seed: this.seed,
-      round: run.round,
+      round: this.round,
+      loop: run.loop,
+      goal: goalFor(this.round),
+      phase: this.phase,
       tick: run.tick,
       ghosts: run.ghostCount,
       sparkCollected: run.sparkCollected,
       alive: run.alive,
-      score: run.roundsSurvived,
+      score: this.bestCleared,
       dot: { x: run.dot.x, y: run.dot.y },
     };
   }
+}
+
+/** `?round=N` starts at round N, for testing; otherwise round 1. */
+function startRoundFromUrl(): number {
+  const round = Number(new URLSearchParams(window.location.search).get('round'));
+  return Number.isInteger(round) && round >= 1 ? round : 1;
 }
