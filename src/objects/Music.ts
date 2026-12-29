@@ -18,8 +18,12 @@ export class Music {
   private step = 0;
   private nextAt = 0;
   private enabled = true;
+  /** Gain at full level: MUSIC_VOLUME scaled by the Settings volume. */
+  private level = MUSIC_VOLUME;
   private playing = true;
   private hidden = document.hidden;
+  /** Notes were being scheduled at the last apply(). */
+  private sounding = false;
   private readonly onVisibility = (): void => {
     this.hidden = document.hidden;
     this.apply();
@@ -49,6 +53,12 @@ export class Music {
     this.apply();
   }
 
+  /** The Settings volume, 0 to 100 %. */
+  setVolume(percent: number): void {
+    this.level = (MUSIC_VOLUME * Math.min(100, Math.max(0, percent))) / 100;
+    this.apply();
+  }
+
   /** False while the game is paused. */
   setPlaying(on: boolean): void {
     this.playing = on;
@@ -68,8 +78,8 @@ export class Music {
     const now = ctx.currentTime;
     out.gain.cancelScheduledValues(now);
     out.gain.setValueAtTime(out.gain.value, now);
-    out.gain.linearRampToValueAtTime(MUSIC_VOLUME * MUSIC_DUCK, now + 0.05);
-    out.gain.linearRampToValueAtTime(MUSIC_VOLUME, now + 1.2);
+    out.gain.linearRampToValueAtTime(this.level * MUSIC_DUCK, now + 0.05);
+    out.gain.linearRampToValueAtTime(this.level, now + 1.2);
   }
 
   destroy(): void {
@@ -82,7 +92,7 @@ export class Music {
   }
 
   private audible(): boolean {
-    return this.enabled && this.playing && !this.hidden;
+    return this.enabled && this.level > 0 && this.playing && !this.hidden;
   }
 
   /** Fades the output in or out to match the state; scheduling stops while silent. */
@@ -93,9 +103,11 @@ export class Music {
     const now = ctx.currentTime;
     out.gain.cancelScheduledValues(now);
     out.gain.setValueAtTime(out.gain.value, now);
-    out.gain.linearRampToValueAtTime(this.audible() ? MUSIC_VOLUME : 0, now + FADE_S);
-    // Start on a fresh bar after a silence.
-    if (this.audible()) {
+    const was = this.sounding;
+    this.sounding = this.audible();
+    out.gain.linearRampToValueAtTime(this.sounding ? this.level : 0, now + FADE_S);
+    // Start on a fresh bar after a silence (not when only the volume changed).
+    if (this.sounding && !was) {
       this.step = 0;
       this.nextAt = now + 0.05;
     }

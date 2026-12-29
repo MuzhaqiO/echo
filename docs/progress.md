@@ -26,3 +26,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-29 T32 Daily missions
 2026-12-29 T33 Installable app (PWA)
 2026-12-29 T34 Start on the first move
+2026-12-29 T35 Music volume

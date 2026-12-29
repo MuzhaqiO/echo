@@ -15,7 +15,7 @@ import { PlayerLook } from '../objects/PlayerLook';
 import { Sfx } from '../objects/Sfx';
 import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
 import { findMission, missionsOn, progressText, type MissionState } from '../logic/missions';
-import { resetProgress } from '../logic/save';
+import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
@@ -100,6 +100,7 @@ export class MenuScene extends Phaser.Scene {
     this.sfx = new Sfx();
     this.music = new Music(this.sfx);
     this.music.setEnabled(this.store.save.settings.music);
+    this.music.setVolume(this.store.save.settings.musicVolume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
       this.music.destroy();
@@ -147,6 +148,13 @@ export class MenuScene extends Phaser.Scene {
   private toggle(setting: Toggle): void {
     this.store.update((save) => ({ ...save, settings: { ...save.settings, [setting]: !save.settings[setting] } }));
     this.music.setEnabled(this.store.save.settings.music);
+    this.open('settings');
+  }
+
+  /** The music volume a step up or down (+1 or -1). */
+  private changeVolume(steps: number): void {
+    this.store.update((save) => ({ ...save, settings: { ...save.settings, musicVolume: stepMusicVolume(save.settings.musicVolume, steps) } }));
+    this.music.setVolume(this.store.save.settings.musicVolume);
     this.open('settings');
   }
 
@@ -205,27 +213,36 @@ export class MenuScene extends Phaser.Scene {
 
   private buildSettings(): void {
     const { width } = this.scale;
-    const panelHeight = 380;
+    const panelHeight = 442;
     const { top } = this.frame('Settings', panelHeight);
     const { settings } = this.store.save;
-    const rows: [Toggle, string][] = [
-      ['sound', 'Sound'],
-      ['music', 'Music'],
-      ['vibration', 'Vibration'],
-    ];
-    rows.forEach(([key, name], i) => {
+    const rowY = (i: number): number => top + 92 + i * 62;
+    const toggle = (key: Toggle, name: string, i: number): void => {
       const on = settings[key];
       const button = new Button(this, `${name}: ${on ? 'on' : 'off'}`, { width: 260, height: 50, color: on ? 0x4caf50 : 0x6b5ca5, fontPx: 20 }, () =>
         this.toggle(key),
       );
-      button.setPosition(width / 2, top + 92 + i * 62);
+      button.setPosition(width / 2, rowY(i));
       this.panelObjects.push(button);
-    });
+    };
+    toggle('sound', 'Sound', 0);
+    toggle('music', 'Music', 1);
+    // Music volume: - 70 % +
+    const step = { width: 56, height: 50, color: 0x3d8bff, fontPx: 26 };
+    const down = new Button(this, '−', step, () => this.changeVolume(-1)).setPosition(width / 2 - 102, rowY(2));
+    const up = new Button(this, '+', step, () => this.changeVolume(1)).setPosition(width / 2 + 102, rowY(2));
+    down.setEnabled(settings.musicVolume > 0);
+    up.setEnabled(settings.musicVolume < 100);
+    const volume = this.add
+      .text(width / 2, rowY(2), `Volume ${settings.musicVolume}%`, { ...TEXT, fontSize: '18px', strokeThickness: 3 })
+      .setOrigin(0.5);
+    this.panelObjects.push(down, up, volume);
+    toggle('vibration', 'Vibration', 3);
     const armed = this.time.now <= this.resetArmedUntil;
     const reset = new Button(this, armed ? 'Tap again to reset' : 'Reset progress', { width: 260, height: 50, color: 0xd64545, fontPx: 20 }, () =>
       this.reset(),
     );
-    reset.setPosition(width / 2, top + 92 + 3 * 62 + 8);
+    reset.setPosition(width / 2, rowY(4) + 8);
     this.panelObjects.push(reset);
   }
 

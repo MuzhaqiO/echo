@@ -73,7 +73,10 @@ export const SPARK_PITCH_MAX_SEMITONES = 12;
 /** Loudness of all sound effects, 0 to 1. */
 export const SFX_VOLUME = 0.3;
 /** Background music: its volume, and how many echoes bring in each layer and tempo. */
-export const MUSIC_VOLUME = 0.12;
+/** Music gain at 100 % volume; the Settings volume scales it. */
+export const MUSIC_VOLUME = 0.16;
+export const DEFAULT_MUSIC_VOLUME = 70;
+export const MUSIC_VOLUME_STEP = 10;
 export const MUSIC_ARP_FROM = 2;
 export const MUSIC_BASS_FROM = 5;
 export const MUSIC_HATS_FROM = 10;

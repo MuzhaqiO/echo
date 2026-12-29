@@ -160,6 +160,7 @@ export class PlayScene extends Phaser.Scene {
     this.sfx.muted = !this.store.save.settings.sound;
     this.music = new Music(this.sfx);
     this.music.setEnabled(this.store.save.settings.music);
+    this.music.setVolume(this.store.save.settings.musicVolume);
     this.effects = new Effects(this);
     this.hint = new HintBubble(this);
     const buttonStyle = { width: 200, height: 56, fontPx: 22 };

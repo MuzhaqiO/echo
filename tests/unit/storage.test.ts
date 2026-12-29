@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freshSave, parseSave, resetProgress, SAVE_VERSION } from '../../src/logic/save';
+import { freshSave, parseSave, resetProgress, SAVE_VERSION, stepMusicVolume } from '../../src/logic/save';
 import { SAVE_KEY, SaveStore, type KeyValueStore } from '../../src/storage';
 
 class FakeStore implements KeyValueStore {
@@ -54,7 +54,9 @@ describe('save', () => {
     });
     expect(broken.progress).toEqual({ ...save.progress, stars: [3, 0, 0, 0], coins: 0, shields: 0 });
     expect(broken.daily).toEqual(save.daily);
-    expect(broken.settings).toEqual({ sound: true, music: true, vibration: false });
+    expect(broken.settings).toEqual({ sound: true, music: true, musicVolume: 70, vibration: false });
+    const volume = (v: unknown): number => parseSave(JSON.stringify({ version: SAVE_VERSION, settings: { musicVolume: v } })).settings.musicVolume;
+    expect([volume(44), volume(-5), volume(250), volume('x')]).toEqual([40, 0, 100, 70]);
   });
 });
 
@@ -94,7 +96,7 @@ describe('resetProgress', () => {
       ...save,
       progress: { ...save.progress, stars: [3, 3], coins: 99, shields: 2 },
       daily: { lastDay: '2026-12-28', streak: 2, lastCatches: 4, best: 9 },
-      settings: { sound: false, music: true, vibration: false },
+      settings: { sound: false, music: true, musicVolume: 30, vibration: false },
       seen: ['move'],
     };
     const reset = resetProgress(played);
@@ -102,5 +104,11 @@ describe('resetProgress', () => {
     expect(reset.daily).toEqual(save.daily);
     expect(reset.settings).toEqual(played.settings);
     expect(reset.seen).toEqual(['move']);
+  });
+});
+
+describe('stepMusicVolume', () => {
+  it('moves in steps of 10 and stays from 0 to 100', () => {
+    expect([stepMusicVolume(70, 1), stepMusicVolume(70, -1), stepMusicVolume(100, 1), stepMusicVolume(0, -1)]).toEqual([80, 60, 100, 0]);
   });
 });

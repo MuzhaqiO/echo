@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T35: Music volume
+Status: done
+Files: src/logic/save.ts, src/logic/config.ts, src/objects/Music.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/storage.test.ts
+Depends: T34
+Acceptance:
+- Settings has a "− Volume N% +" row in 10 % steps (0 to 100, default 70); it saves, survives a reload, and broken values are repaired.
+- The music gain follows it at once, in the Menu and in Play; 0 % is silent.
+Notes: From playtest feedback (2026-12-29).
+
 ## T34: Start on the first move
 Status: done
 Files: src/scenes/PlayScene.ts

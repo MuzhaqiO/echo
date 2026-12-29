@@ -1,6 +1,6 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
-import { MAX_SHIELDS, MISSIONS_PER_DAY } from './config';
+import { DEFAULT_MUSIC_VOLUME, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP } from './config';
 import { findMission, NO_MISSIONS, type MissionState } from './missions';
 import { HINT_IDS } from './tutorial';
 
@@ -20,6 +20,8 @@ export interface DailyState {
 export interface Settings {
   readonly sound: boolean;
   readonly music: boolean;
+  /** Music volume in percent, a multiple of MUSIC_VOLUME_STEP from 0 to 100. */
+  readonly musicVolume: number;
   readonly vibration: boolean;
 }
 
@@ -38,7 +40,7 @@ export function freshSave(): Save {
     version: SAVE_VERSION,
     progress: freshProgress(),
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
-    settings: { sound: true, music: true, vibration: true },
+    settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true },
     seen: [],
     missions: NO_MISSIONS,
   };
@@ -81,6 +83,17 @@ function parseProgress(value: unknown): Progress {
     owned,
     equipped,
   };
+}
+
+/** A saved music volume, snapped to the steps; the default when broken. */
+function musicVolume(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_MUSIC_VOLUME;
+  return Math.min(100, Math.max(0, Math.round(value / MUSIC_VOLUME_STEP) * MUSIC_VOLUME_STEP));
+}
+
+/** The music volume `steps` steps up (or down when negative), kept from 0 to 100. */
+export function stepMusicVolume(volume: number, steps: number): number {
+  return Math.min(100, Math.max(0, volume + steps * MUSIC_VOLUME_STEP));
 }
 
 /** A day's missions as saved; anything off gives no missions (the day picks them again). */
@@ -129,6 +142,7 @@ export function parseSave(text: string | null): Save {
     settings: {
       sound: flag(settings.sound, fresh.settings.sound),
       music: flag(settings.music, fresh.settings.music),
+      musicVolume: musicVolume(settings.musicVolume),
       vibration: flag(settings.vibration, fresh.settings.vibration),
     },
     missions: parseMissions(raw.missions),
