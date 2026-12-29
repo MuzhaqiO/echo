@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T29: First-time tutorial
+Status: done
+Files: src/logic/tutorial.ts, src/logic/save.ts, src/objects/HintBubble.ts, src/scenes/PlayScene.ts, tests/unit/tutorial.test.ts, tests/unit/storage.test.ts
+Depends: T28
+Acceptance:
+- A fresh save's round 1 does not tick until the first move, with the move hint and an arrow to the star; the hint goes on the first move.
+- The echo hint shows over the first echo after the first catch, and the hunter hint over the first hunter, each for about 3 s while play goes on.
+- Each hint shows once per save (`seen`, repaired in parseSave); bubbles wrap to the screen width.
+Notes: From the improvement plan (2026-12-29).
+
 ## T28: Who killed you and path hints
 Status: done
 Files: src/logic/sim.ts, src/logic/config.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/sim.test.ts

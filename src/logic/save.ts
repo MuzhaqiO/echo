@@ -1,6 +1,7 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
 import { MAX_SHIELDS } from './config';
+import { HINT_IDS } from './tutorial';
 
 export const SAVE_VERSION = 1;
 
@@ -25,6 +26,8 @@ export interface Save {
   readonly progress: Progress;
   readonly daily: DailyState;
   readonly settings: Settings;
+  /** First-time hints already shown (ids from src/logic/tutorial.ts). */
+  readonly seen: readonly string[];
 }
 
 export function freshSave(): Save {
@@ -33,6 +36,7 @@ export function freshSave(): Save {
     progress: freshProgress(),
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
     settings: { sound: true, vibration: true },
+    seen: [],
   };
 }
 
@@ -101,5 +105,6 @@ export function parseSave(text: string | null): Save {
       sound: flag(settings.sound, fresh.settings.sound),
       vibration: flag(settings.vibration, fresh.settings.vibration),
     },
+    seen: Array.isArray(raw.seen) ? [...new Set(raw.seen.filter((id): id is string => typeof id === 'string' && (HINT_IDS as readonly string[]).includes(id)))] : [],
   };
 }

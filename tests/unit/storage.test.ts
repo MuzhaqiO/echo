@@ -29,6 +29,7 @@ describe('save', () => {
       ...save,
       progress: { ...save.progress, stars: [3, 2], coins: 40, shields: 2, owned: ['coral', 'mint'], equipped: { colour: 'mint', hat: null } },
       daily: { lastDay: '2026-12-28', streak: 3, lastCatches: 9, best: 14 },
+      seen: ['move', 'echo'],
     };
     expect(parseSave(JSON.stringify(good))).toEqual(good);
     const broken = parseSave(
@@ -37,8 +38,10 @@ describe('save', () => {
         progress: { stars: [3, 7, 'x', -1], coins: -5, shields: 50, owned: 'all', equipped: { colour: 'gold', hat: 'crown' } },
         daily: { lastDay: 'yesterday', streak: 1.5 },
         settings: { sound: 'loud', vibration: false },
+        seen: ['move', 'move', 'nonsense', 3],
       }),
     );
+    expect(broken.seen).toEqual(['move']);
     expect(broken.progress).toEqual({ ...save.progress, stars: [3, 0, 0, 0], coins: 0, shields: 0 });
     expect(broken.daily).toEqual(save.daily);
     expect(broken.settings).toEqual({ sound: true, vibration: false });

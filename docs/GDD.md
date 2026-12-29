@@ -31,6 +31,9 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 4. **Daily challenge:** one scored endless run a day on the UTC daily seed, no shields, a day streak; unscored practice on the same seed.
 5. **Cosmetics:** player colours and hats bought with coins or unlocked by total stars.
 
+## First-time hints
+- Once per save (`seen` in the save): round 1's clock waits for the first move under "Drag anywhere or use the arrow keys to catch the star" with an arrow to the star; after the first catch a bubble over the echo says it replays your last run; when a hunter first moves, a bubble over it says it hunts you.
+
 ## The hunter
 - From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on the racetrack, round the infield by lane waypoints when it cannot see the dot).
 - When picked it stops where it is, waits there for the 20 phase-in ticks (harmless), then hunts. It keeps its position through catches.

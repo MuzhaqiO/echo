@@ -26,7 +26,9 @@ import { fieldFor } from '../logic/fields';
 import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
+import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
+import { HintBubble } from '../objects/HintBubble';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
 import { Controls } from '../objects/Controls';
@@ -75,6 +77,13 @@ export class PlayScene extends Phaser.Scene {
   /** The intro banner of this attempt, shown again when a pause during the intro ends. */
   private introBanner: readonly [string, string] = ['', ''];
   private resumeButton!: Button;
+  private hint!: HintBubble;
+  /** What the hint points at: the player, or a ghost index. */
+  private hintOn: 'player' | number = 'player';
+  /** The first round waits for the first move before its clock starts. */
+  private waitForMove = false;
+  /** Real ms of this frame, 0 while paused: counts hints down. */
+  private frameMs = 0;
   /** The run whose chaser was announced with a "Hunter!" pop. */
   private huntAnnounced: Run | null = null;
   /** Coins from "Quick!" and "Close!" pops in this attempt, paid when it ends. */
@@ -140,6 +149,7 @@ export class PlayScene extends Phaser.Scene {
     this.sfx = new Sfx();
     this.sfx.muted = !this.store.save.settings.sound;
     this.effects = new Effects(this);
+    this.hint = new HintBubble(this);
     const buttonStyle = { width: 200, height: 56, fontPx: 22 };
     this.shieldButton = new Button(this, '', { ...buttonStyle, color: 0x3d8bff }, () => this.useShield()).setDepth(12);
     this.retryButton = new Button(this, 'Retry', { ...buttonStyle, color: 0xff7a59 }, () => this.retry()).setDepth(12);
@@ -171,6 +181,7 @@ export class PlayScene extends Phaser.Scene {
   override update(): void {
     // The raw delta: Phaser's smoothed one would make ticks drift from real time.
     const delta = this.game.loop.rawDelta;
+    this.frameMs = this.phase === 'paused' ? 0 : delta;
     if (this.phase === 'playing') this.tick(delta);
     else this.wait(delta);
     this.draw();
@@ -178,7 +189,15 @@ export class PlayScene extends Phaser.Scene {
 
   private tick(delta: number): void {
     const ticks = this.ticker.advance(delta);
-    for (const input of this.controls.take(ticks, this.arena.radiusPx)) {
+    const inputs = this.controls.take(ticks, this.arena.radiusPx);
+    if (this.waitForMove) {
+      // The first round's clock starts with the player's first move.
+      if (inputs.every((v) => v.x === 0 && v.y === 0)) return;
+      this.waitForMove = false;
+      this.hint.hide();
+      this.markHint('move');
+    }
+    for (const input of inputs) {
       this.previousDot = this.run.dot;
       // A pickup moves the run on to the next spark: keep the one that may be caught.
       const spark = this.run.spark;
@@ -204,8 +223,17 @@ export class PlayScene extends Phaser.Scene {
     if (chaser !== null && result.tick === GHOST_PHASE_IN_TICKS && this.huntAnnounced !== this.run) {
       // Once a run: the moment the chaser starts to move.
       this.huntAnnounced = this.run;
-      const at = this.run.ghostPosition(chaser, result.tick);
-      this.effects.pop('Hunter!', this.arena.screenX(at), this.arena.screenY(at) - this.arena.unitsToPx(900), HUNTER_COLOR);
+      const hint = nextHint(this.store.save.seen, 'hunter-moves');
+      if (hint) {
+        this.showHint(hint, chaser);
+      } else {
+        const at = this.run.ghostPosition(chaser, result.tick);
+        this.effects.pop('Hunter!', this.arena.screenX(at), this.arena.screenY(at) - this.arena.unitsToPx(900), HUNTER_COLOR);
+      }
+    }
+    if (result.pickedSpark && !result.cleared && this.run.ghostCount === 1) {
+      const hint = nextHint(this.store.save.seen, 'first-echo');
+      if (hint) this.showHint(hint, 0);
     }
     if (result.pickedSpark) {
       this.effects.starBurst(this.arena.screenX(spark), this.arena.screenY(spark), this.burstScale());
@@ -306,6 +334,11 @@ export class PlayScene extends Phaser.Scene {
       this.ticker = new Ticker();
       this.hud.hideBanner();
       this.enter('playing', 0);
+      const hint = this.mode === 'rounds' && this.round === 1 && this.run.ghostCount === 0 ? nextHint(this.store.save.seen, 'first-round-start') : null;
+      if (hint) {
+        this.showHint(hint, 'player');
+        this.waitForMove = true;
+      }
     } else if (this.phase === 'cleared') {
       this.round = nextRound(this.round, 'cleared');
       this.startRound();
@@ -339,6 +372,8 @@ export class PlayScene extends Phaser.Scene {
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
     this.clearKiller();
+    this.hint.hide();
+    this.waitForMove = false;
     this.bonusCoins = 0;
     this.shieldsUsed = 0;
     this.deathBanner = null;
@@ -381,6 +416,8 @@ export class PlayScene extends Phaser.Scene {
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
     this.clearKiller();
+    this.hint.hide();
+    this.waitForMove = false;
     this.bonusCoins = 0;
     this.shieldsUsed = 0;
     this.deathBanner = null;
@@ -609,11 +646,36 @@ export class PlayScene extends Phaser.Scene {
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
     this.arena.draw(view, this.time.now);
+    this.placeHint();
     if (this.mode === 'rounds') this.hud.show(`Round ${this.round}`, `Echoes ${run.ghostCount} / ${goalFor(this.round)}`);
     else this.hud.show(this.mode === 'daily' ? 'Daily' : 'Practice', `Catches ${run.loopsSurvived}`);
     const { progress } = this.store.save;
     // Pop coins count at once, though they are saved when the attempt ends.
     this.hud.wallet(progress.coins + this.bonusCoins, progress.shields);
+  }
+
+  /** Shows a first-time hint by the player or a ghost; timed hints count as seen at once. */
+  private showHint(hint: Hint, on: 'player' | number): void {
+    this.hint.show(hint.text, hint.ms);
+    this.hintOn = on;
+    if (hint.ms > 0) this.markHint(hint.id);
+  }
+
+  private markHint(id: HintId): void {
+    this.store.update((save) => ({ ...save, seen: markSeen(save.seen, id) }));
+  }
+
+  private placeHint(): void {
+    if (!this.hint.visible) return;
+    const live = this.run.alive && !this.run.cleared;
+    if (!live) {
+      this.hint.hide();
+      return;
+    }
+    const at = this.hintOn === 'player' ? this.view.dot : this.view.ghosts[this.hintOn];
+    if (!at) return;
+    const arrowTo = this.hintOn === 'player' && this.waitForMove ? { x: this.arena.screenX(this.run.spark), y: this.arena.screenY(this.run.spark) } : null;
+    this.hint.place(this.arena.screenX(at), this.arena.screenY(at), this.frameMs, this.time.now, arrowTo);
   }
 
   private clearKiller(): void {

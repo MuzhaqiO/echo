@@ -20,3 +20,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-29 T26 Ghosts keep moving
 2026-12-29 T27 Pause
 2026-12-29 T28 Who killed you and path hints
+2026-12-29 T29 First-time tutorial
