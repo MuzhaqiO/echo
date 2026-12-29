@@ -105,7 +105,7 @@ All live in `src/logic/config.ts`.
 ## Cut list (later)
 - Online leaderboards: needs a server that re-simulates seed + input logs; v1 rules are already deterministic for it.
 - Friends boards: depends on online boards.
-- PWA and Android APK: studio Phase 2.
+- Android APK: studio Phase 2. (The PWA is done: manifest, icons and an offline service worker, so it installs to a home screen; a Trusted Web Activity can wrap it for the Play Store.)
 - Clip export: replays exist in-game first.
 - Shrinking ghosts or growing arena: only if top play plateaus.
 

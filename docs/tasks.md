@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T33: Installable app (PWA)
+Status: done
+Files: public/manifest.webmanifest, public/sw.js, public/icons/*, scripts/make-icons.py, index.html, src/main.ts
+Depends: T32
+Acceptance:
+- The build serves a manifest (standalone, relative start_url and scope) with 192, 512 and maskable 512 icons drawn by scripts/make-icons.py.
+- The service worker registers in production only; the page is network-first, hashed assets and icons cache-first; old caches go on activate.
+- After one online visit the game reloads and plays offline.
+Notes: From the improvement plan (2026-12-29).
+
 ## T32: Daily missions
 Status: done
 Files: src/logic/missions.ts, src/logic/save.ts, src/logic/config.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/missions.test.ts, tests/unit/storage.test.ts

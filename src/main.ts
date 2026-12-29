@@ -21,3 +21,10 @@ new Phaser.Game({
   audio: { noAudio: true },
   scene: [BootScene, MenuScene, PlayScene],
 });
+
+// Offline play and "Add to Home Screen" (public/sw.js); not on the dev server, which it would cache.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+  });
+}
