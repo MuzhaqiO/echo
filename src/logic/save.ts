@@ -18,6 +18,7 @@ export interface DailyState {
 
 export interface Settings {
   readonly sound: boolean;
+  readonly music: boolean;
   readonly vibration: boolean;
 }
 
@@ -35,7 +36,7 @@ export function freshSave(): Save {
     version: SAVE_VERSION,
     progress: freshProgress(),
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
-    settings: { sound: true, vibration: true },
+    settings: { sound: true, music: true, vibration: true },
     seen: [],
   };
 }
@@ -79,6 +80,11 @@ function parseProgress(value: unknown): Progress {
   };
 }
 
+/** A fresh start that keeps the settings and the hints already seen (the Menu's "Reset progress"). */
+export function resetProgress(save: Save): Save {
+  return { ...freshSave(), settings: save.settings, seen: save.seen };
+}
+
 /** Reads a saved JSON string. Missing, corrupt or other-version data gives a fresh save. */
 export function parseSave(text: string | null): Save {
   if (text === null) return freshSave();
@@ -103,6 +109,7 @@ export function parseSave(text: string | null): Save {
     },
     settings: {
       sound: flag(settings.sound, fresh.settings.sound),
+      music: flag(settings.music, fresh.settings.music),
       vibration: flag(settings.vibration, fresh.settings.vibration),
     },
     seen: Array.isArray(raw.seen) ? [...new Set(raw.seen.filter((id): id is string => typeof id === 'string' && (HINT_IDS as readonly string[]).includes(id)))] : [],

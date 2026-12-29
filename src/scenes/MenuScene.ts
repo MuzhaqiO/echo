@@ -1,4 +1,4 @@
-// Menu: continue the rounds, pick a round, open the shop, toggle sound. Panels open over the field.
+// Menu: continue the rounds, pick a round, open the shop, change settings. Panels open over the field.
 import Phaser from 'phaser';
 import { MAX_SHIELDS, SHIELD_PRICE } from '../logic/config';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
@@ -12,10 +12,14 @@ import { Button } from '../objects/Button';
 import { FONT, STROKE } from '../objects/Hud';
 import { PlayerLook } from '../objects/PlayerLook';
 import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
+import { resetProgress } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
-type Panel = 'none' | 'rounds' | 'shop';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings';
+type Toggle = 'sound' | 'music' | 'vibration';
+/** A first tap on Reset arms it for this long. */
+const RESET_ARMED_MS = 3_000;
 type ShopTab = 'shields' | CosmeticKind;
 
 const TEXT = { fontFamily: FONT, fontStyle: 'bold', color: '#ffffff', stroke: STROKE } as const;
@@ -44,7 +48,9 @@ export class MenuScene extends Phaser.Scene {
   private rounds!: Button;
   private shop!: Button;
   private daily!: Button;
-  private soundToggle!: Button;
+  private settingsButton!: Button;
+  /** Scene time until which a second tap on Reset progress resets. */
+  private resetArmedUntil = 0;
   private panel: Panel = 'none';
   /** Everything of the open panel, destroyed when it closes or the screen resizes. */
   private panelObjects: Phaser.GameObjects.GameObject[] = [];
@@ -79,7 +85,7 @@ export class MenuScene extends Phaser.Scene {
     this.daily = new Button(this, '', { width: 270, height: 58, color: 0x9c5bd6, fontPx: 20 }, () =>
       this.scene.start('Play', { mode: 'daily' } satisfies PlayData),
     );
-    this.soundToggle = new Button(this, '', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.toggleSound());
+    this.settingsButton = new Button(this, 'Settings', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.open('settings'));
 
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
@@ -123,20 +129,56 @@ export class MenuScene extends Phaser.Scene {
     this.scene.start('Play', data);
   }
 
-  private toggleSound(): void {
-    this.store.update((save) => ({ ...save, settings: { ...save.settings, sound: !save.settings.sound } }));
-    this.refresh();
+  private toggle(setting: Toggle): void {
+    this.store.update((save) => ({ ...save, settings: { ...save.settings, [setting]: !save.settings[setting] } }));
+    this.open('settings');
+  }
+
+  /** The first tap arms the reset; a second one within RESET_ARMED_MS wipes progress and starts the menu again. */
+  private reset(): void {
+    if (this.time.now > this.resetArmedUntil) {
+      this.resetArmedUntil = this.time.now + RESET_ARMED_MS;
+      this.open('settings');
+      return;
+    }
+    this.store.update(resetProgress);
+    this.scene.restart();
+  }
+
+  private buildSettings(): void {
+    const { width } = this.scale;
+    const panelHeight = 380;
+    const { top } = this.frame('Settings', panelHeight);
+    const { settings } = this.store.save;
+    const rows: [Toggle, string][] = [
+      ['sound', 'Sound'],
+      ['music', 'Music'],
+      ['vibration', 'Vibration'],
+    ];
+    rows.forEach(([key, name], i) => {
+      const on = settings[key];
+      const button = new Button(this, `${name}: ${on ? 'on' : 'off'}`, { width: 260, height: 50, color: on ? 0x4caf50 : 0x6b5ca5, fontPx: 20 }, () =>
+        this.toggle(key),
+      );
+      button.setPosition(width / 2, top + 92 + i * 62);
+      this.panelObjects.push(button);
+    });
+    const armed = this.time.now <= this.resetArmedUntil;
+    const reset = new Button(this, armed ? 'Tap again to reset' : 'Reset progress', { width: 260, height: 50, color: 0xd64545, fontPx: 20 }, () =>
+      this.reset(),
+    );
+    reset.setPosition(width / 2, top + 92 + 3 * 62 + 8);
+    this.panelObjects.push(reset);
   }
 
   /** Texts that follow the save. */
   private refresh(): void {
-    const { progress, settings } = this.store.save;
+    const { progress } = this.store.save;
     const next = nextUnplayedRound(progress);
     this.play.setLabel(`Play  ·  Round ${next}`);
     this.coins.setText(String(progress.coins));
     this.shields.setText(String(progress.shields));
     this.stars.setText(String(totalStars(progress)));
-    this.soundToggle.setLabel(settings.sound ? 'Sound: on' : 'Sound: off');
     this.daily.setLabel(this.dailyLabel());
     window.__GAME_STATE__ = {
       scene: 'Menu',
@@ -174,7 +216,7 @@ export class MenuScene extends Phaser.Scene {
     this.shields.setPosition(iconX + ICON_PX / 2 + 6, 58);
     this.starIcon.setPosition(iconX, 92);
     this.stars.setPosition(iconX + ICON_PX / 2 + 6, 92);
-    this.soundToggle.setPosition(width - 16 - 60, 30);
+    this.settingsButton.setPosition(width - 16 - 60, 30);
 
     this.play.setPosition(cx, cy - 80);
     this.rounds.setPosition(cx - 72, cy);
@@ -192,15 +234,17 @@ export class MenuScene extends Phaser.Scene {
       // Open at the page of the next round to play.
       this.page = Math.floor((nextUnplayedRound(this.store.save.progress) - 1) / this.perPage());
     }
+    if (panel !== 'settings') this.resetArmedUntil = 0;
     if (panel === 'shop' && this.panel !== 'shop') {
       this.shopMessage = '';
       this.shopTab = 'shields';
     }
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.shop, this.daily];
+    const menu = [this.play, this.rounds, this.shop, this.daily, this.settingsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
+    else if (panel === 'settings') this.buildSettings();
     this.refresh();
   }
 

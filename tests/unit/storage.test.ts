@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freshSave, parseSave, SAVE_VERSION } from '../../src/logic/save';
+import { freshSave, parseSave, resetProgress, SAVE_VERSION } from '../../src/logic/save';
 import { SAVE_KEY, SaveStore, type KeyValueStore } from '../../src/storage';
 
 class FakeStore implements KeyValueStore {
@@ -44,7 +44,7 @@ describe('save', () => {
     expect(broken.seen).toEqual(['move']);
     expect(broken.progress).toEqual({ ...save.progress, stars: [3, 0, 0, 0], coins: 0, shields: 0 });
     expect(broken.daily).toEqual(save.daily);
-    expect(broken.settings).toEqual({ sound: true, vibration: false });
+    expect(broken.settings).toEqual({ sound: true, music: true, vibration: false });
   });
 });
 
@@ -74,5 +74,23 @@ describe('storage', () => {
       },
     };
     expect(new SaveStore(throwing).save).toEqual(freshSave());
+  });
+});
+
+describe('resetProgress', () => {
+  it('clears progress, the daily and coins but keeps settings and seen hints', () => {
+    const save = freshSave();
+    const played = {
+      ...save,
+      progress: { ...save.progress, stars: [3, 3], coins: 99, shields: 2 },
+      daily: { lastDay: '2026-12-28', streak: 2, lastCatches: 4, best: 9 },
+      settings: { sound: false, music: true, vibration: false },
+      seen: ['move'],
+    };
+    const reset = resetProgress(played);
+    expect(reset.progress).toEqual(save.progress);
+    expect(reset.daily).toEqual(save.daily);
+    expect(reset.settings).toEqual(played.settings);
+    expect(reset.seen).toEqual(['move']);
   });
 });

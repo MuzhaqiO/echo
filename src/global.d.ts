@@ -38,7 +38,7 @@ interface MenuState {
   shields: number;
   stars: number;
   /** Panel on show over the menu. */
-  panel: 'none' | 'rounds' | 'shop';
+  panel: 'none' | 'rounds' | 'shop' | 'settings';
 }
 
 type GameState = PlayState | MenuState;

@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T30: Settings panel
+Status: done
+Files: src/logic/save.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/storage.test.ts
+Depends: T29
+Acceptance:
+- The Menu's Settings button opens a panel with Sound, Music and Vibration toggles that are saved and survive a reload (`settings.music` defaults to on and is repaired in parseSave).
+- Reset progress asks for a second tap within 3 s, then clears stars, coins, shields, cosmetics and the daily, keeping settings and seen hints.
+Notes: From the improvement plan (2026-12-29).
+
 ## T29: First-time tutorial
 Status: done
 Files: src/logic/tutorial.ts, src/logic/save.ts, src/objects/HintBubble.ts, src/scenes/PlayScene.ts, tests/unit/tutorial.test.ts, tests/unit/storage.test.ts
