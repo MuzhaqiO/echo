@@ -8,7 +8,7 @@ Every time you catch a star, a ghost of that run joins the arena; touch any past
 Every few seconds the player darts for the star, weaves between ghosts that replay their own old dashes over and over, and picks a route that leaves room for the ghost they are recording right now. A death is always readable (the ghost was solid), and a retry takes under 1 second. Progress is saved per round, every clear earns 1 to 3 stars and coins, coins buy shields and cosmetics, and the Daily gives everyone the same endless run once a day with a streak, which is the reason to come back tomorrow.
 
 ## Core loop
-- **Controls:** relative drag anywhere on screen (touch or mouse): the dot copies the finger's motion, so the finger never covers it. Movement is capped per tick; lifting the finger stops the dot. Arrows/WASD move at the cap. Only the first finger counts.
+- **Controls:** touch: a floating joystick appears under the thumb wherever it lands (faint resting sticks in both bottom corners show where), so the finger never covers the arena; its push sets the speed up to the cap (a small dead zone), and the base follows a thumb that slides past the rim. Mouse: relative drag, the dot copies the motion. Arrows/WASD move at the cap. Lifting stops the dot. Only the first finger counts; a press on a button is not a move.
 - **Rounds and loops:** a *loop* lasts from its start until you catch its spark (at most 480 ticks, 8 s) and leaves one ghost. A *round* is a level: round N starts from 0 (dot at (0, 0), no ghosts) and is cleared by catching the spark of the loop with N ghosts, so it takes N + 1 catches. Each round has its own sparks and its own field background.
 - **Goal each loop:** catch this loop's spark within 480 ticks, and never touch a solid ghost.
 - **Fail state:** touching a solid ghost, or 480 ticks passing without the spark. A death retries the same round from 0 ghosts, unless the player spends a shield to revive on the spot (keeping every ghost).
@@ -38,7 +38,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - Every fresh run (each round attempt, the daily and practice) waits after its intro: nothing ticks, the timer included, until the first move. A "Move to start" bubble with an arrow to the star shows meanwhile. A shield revive and a resume from pause go on at once.
 
 ## First-time hints
-- Once per save (`seen` in the save): round 1's clock waits for the first move under "Drag anywhere or use the arrow keys to catch the star" with an arrow to the star; after the first catch a bubble over the echo says it replays your last run; when a hunter first moves, a bubble over it says it hunts you.
+- Once per save (`seen` in the save): round 1's clock waits for the first move under "Hold anywhere and steer, or use the arrows, to catch the star" with an arrow to the star; after the first catch a bubble over the echo says it replays your last run; when a hunter first moves, a bubble over it says it hunts you.
 
 ## The hunter
 - From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on the racetrack, round the infield by lane waypoints when it cannot see the dot).
@@ -78,7 +78,8 @@ All live in `src/logic/config.ts`.
 | Spark placement attempts | 64, then fallback | Rejection sampling always ends |
 | Daily scored tries | 1 | One shot a day; practice is free |
 | Daily seed | FNV-1a 32-bit of "echo-v1-YYYY-MM-DD" (UTC) | Same arena for everyone; bump "v1" when rules change |
-| Drag gain | 100 % of finger motion | 1:1 feel on screen |
+| Drag gain | 100 % of mouse motion | 1:1 feel on screen |
+| Joystick | 62 px radius, 14 % dead zone | thumb-sized, still when resting |
 | Max catch-up ticks per frame | 5 | Slow frames slow the game instead of teleporting |
 | Trail length | 12 ticks | Shows direction without clutter |
 | Ghost opacity | 90 % newest, minus 3 % per round of age, minimum 35 % | Old ghosts fade but stay visible |

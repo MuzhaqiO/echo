@@ -14,7 +14,7 @@ export interface Hint {
 }
 
 export const HINTS: readonly Hint[] = [
-  { id: 'move', event: 'first-round-start', text: 'Drag anywhere or use the arrow keys\nto catch the star', ms: 0 },
+  { id: 'move', event: 'first-round-start', text: 'Hold anywhere and steer, or use the arrows,\nto catch the star', ms: 0 },
   { id: 'echo', event: 'first-echo', text: "That's your echo: it replays your last run.\nDon't touch it!", ms: 3_200 },
   { id: 'hunter', event: 'hunter-moves', text: 'The dark one hunts you. Keep moving!', ms: 3_000 },
 ];

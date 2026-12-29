@@ -44,6 +44,9 @@ export const CAMPAIGN_SEED = 0x4543_484f;
 
 /** Arena units the dot moves per arena unit of finger motion, in percent. */
 export const DRAG_GAIN_PERCENT = 100;
+/** Touch joystick: the base's radius in screen px, and the still zone in percent of it. */
+export const STICK_RADIUS_PX = 62;
+export const STICK_DEAD_PERCENT = 14;
 /** A slow frame runs at most this many ticks; the rest of its time is dropped. */
 export const MAX_TICKS_PER_FRAME = 5;
 /** The dot is drawn this much larger than its hitbox. */

@@ -1,7 +1,16 @@
-// Reads the first finger (or mouse) drag and the arrows/WASD, one input vector per tick.
+// Reads the arrows/WASD, a floating joystick under the first finger, and mouse drags: one input vector per tick.
 import Phaser from 'phaser';
+import { STICK_RADIUS_PX } from '../logic/config';
+import { followBase, stickVector } from '../logic/stick';
 import { keyVector, splitDrag } from '../logic/ticker';
-import type { Vec } from '../logic/vec';
+import type { MutableVec, Vec } from '../logic/vec';
+
+/** The touch joystick, in screen px, for drawing. */
+export interface StickView {
+  active: boolean;
+  readonly base: MutableVec;
+  readonly knob: MutableVec;
+}
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 type Keys = Record<Direction, Phaser.Input.Keyboard.Key>;
@@ -16,9 +25,13 @@ export class Controls {
   /** The finger lifted, so the motion left over belongs to one last tick. */
   private released = false;
   private readonly keySets: Keys[] = [];
+  /** A finger steers the joystick (a mouse drags the dot instead: it doesn't hide the view). */
+  readonly stick: StickView = { active: false, base: { x: 0, y: 0 }, knob: { x: 0, y: 0 } };
+  private readonly scene: Phaser.Scene;
 
   // The input and keyboard plugins drop these listeners and keys when the scene shuts down.
   constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     const keyboard = scene.input.keyboard;
     if (keyboard) {
       this.keySets.push(
@@ -38,10 +51,13 @@ export class Controls {
     if (ticks === 0) return [];
     const dx = Number(this.held('right')) - Number(this.held('left'));
     const dy = Number(this.held('down')) - Number(this.held('up'));
+    const { stick } = this;
     const inputs =
       dx !== 0 || dy !== 0
         ? Array<Vec>(ticks).fill(keyVector(dx, dy))
-        : splitDrag({ x: this.motionX, y: this.motionY }, ticks, arenaRadiusPx, this.released);
+        : stick.active
+          ? Array<Vec>(ticks).fill(stickVector({ x: stick.knob.x - stick.base.x, y: stick.knob.y - stick.base.y }, STICK_RADIUS_PX))
+          : splitDrag({ x: this.motionX, y: this.motionY }, ticks, arenaRadiusPx, this.released);
     this.discard();
     return inputs;
   }
@@ -57,12 +73,23 @@ export class Controls {
     this.released = false;
   }
 
-  private onDown(pointer: Phaser.Input.Pointer): void {
-    if (this.pointerId !== null) return;
+  private onDown(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]): void {
+    // A press on a button (the pause button) is not a move.
+    if (this.pointerId !== null || over.length > 0) return;
     this.pointerId = pointer.id;
     this.released = false;
     this.lastX = pointer.x;
     this.lastY = pointer.y;
+    if (pointer.wasTouch) {
+      // The base appears under the thumb, kept whole on the screen.
+      const { width, height } = this.scene.scale;
+      const r = STICK_RADIUS_PX;
+      this.stick.active = true;
+      this.stick.base.x = Phaser.Math.Clamp(pointer.x, r, Math.max(r, width - r));
+      this.stick.base.y = Phaser.Math.Clamp(pointer.y, r, Math.max(r, height - r));
+      this.stick.knob.x = pointer.x;
+      this.stick.knob.y = pointer.y;
+    }
   }
 
   private onMove(pointer: Phaser.Input.Pointer): void {
@@ -70,6 +97,14 @@ export class Controls {
     // The release can get lost, for example when the window loses focus mid-drag.
     if (!pointer.isDown) {
       this.onUp(pointer);
+      return;
+    }
+    if (this.stick.active) {
+      const base = followBase(this.stick.base, pointer, STICK_RADIUS_PX);
+      this.stick.base.x = base.x;
+      this.stick.base.y = base.y;
+      this.stick.knob.x = pointer.x;
+      this.stick.knob.y = pointer.y;
       return;
     }
     this.motionX += pointer.x - this.lastX;
@@ -81,6 +116,10 @@ export class Controls {
   private onUp(pointer: Phaser.Input.Pointer): void {
     if (pointer.id !== this.pointerId) return;
     this.pointerId = null;
+    if (this.stick.active) {
+      this.stick.active = false;
+      return;
+    }
     // Keep what no tick has used yet, or a quick flick loses its end on fast screens.
     this.released = true;
   }

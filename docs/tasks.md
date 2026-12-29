@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T36: Touch joystick
+Status: done
+Files: src/logic/stick.ts, src/logic/config.ts, src/logic/tutorial.ts, src/objects/Controls.ts, src/objects/Joystick.ts, src/scenes/PlayScene.ts, tests/unit/stick.test.ts
+Depends: T35
+Acceptance:
+- A finger down anywhere (not on a button) shows a joystick under it; its push moves the dot, from still in the dead zone to full speed at the rim; the base follows past the rim; lifting stops the dot.
+- Touch screens show faint resting sticks in both bottom corners while playing; a mouse still drags as before; keys win over both.
+Notes: From playtest feedback (2026-12-29): dragging the dot hid the view on phones.
+
 ## T35: Music volume
 Status: done
 Files: src/logic/save.ts, src/logic/config.ts, src/objects/Music.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/storage.test.ts

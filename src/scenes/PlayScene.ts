@@ -31,6 +31,7 @@ import { recordMission, type MissionEvent } from '../logic/missions';
 import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
 import { HintBubble } from '../objects/HintBubble';
+import { Joystick } from '../objects/Joystick';
 import { Music } from '../objects/Music';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
@@ -83,6 +84,7 @@ export class PlayScene extends Phaser.Scene {
   private introBanner: readonly [string, string] = ['', ''];
   private resumeButton!: Button;
   private hint!: HintBubble;
+  private joystick!: Joystick;
   /** Ticks alive with a solid hunter out, not saved yet (for the hunter mission). */
   private hunterTicks = 0;
   private music!: Music;
@@ -155,6 +157,7 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this);
     this.arena = new Arena(this, this.store.save.progress.equipped);
     this.controls = new Controls(this);
+    this.joystick = new Joystick(this);
     this.hud = new Hud(this);
     this.sfx = new Sfx();
     this.sfx.muted = !this.store.save.settings.sound;
@@ -666,6 +669,9 @@ export class PlayScene extends Phaser.Scene {
     view.blink = run.graceLeft > 0;
     view.killedMs = this.time.now - this.killedAt;
     this.fillHints(last);
+    const steering = this.phase === 'playing' || this.phase === 'intro';
+    if (steering) this.joystick.draw(this.controls.stick, this.sys.game.device.input.touch, this.scale.width, this.scale.height);
+    else this.joystick.hide();
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });
     // The next echo's spot moves only when a loop starts or a revive restarts it.
     if (run !== this.spawnsOf.run || run.ghostCount !== this.spawnsOf.ghosts || run.tick <= 1) {
