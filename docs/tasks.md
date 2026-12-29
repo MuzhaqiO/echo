@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T31: Music
+Status: done
+Files: src/logic/music.ts, src/logic/config.ts, src/objects/Music.ts, src/objects/Sfx.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/music.test.ts
+Depends: T30
+Acceptance:
+- Music is generated (no files) on the Sfx's audio context with a lookahead scheduler; its layers and tempo follow the echo count (`layersFor`, tested).
+- It plays in the Menu (calm) and in Play, stops while paused, toggled off or hidden, ducks on a death; `__GAME_STATE__.music` reports it.
+Notes: From the improvement plan (2026-12-29). Volumes are untested by ear.
+
 ## T30: Settings panel
 Status: done
 Files: src/logic/save.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/storage.test.ts

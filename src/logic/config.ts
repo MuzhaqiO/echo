@@ -68,6 +68,15 @@ export const SPARK_PITCH_HZ = 660;
 export const SPARK_PITCH_MAX_SEMITONES = 12;
 /** Loudness of all sound effects, 0 to 1. */
 export const SFX_VOLUME = 0.3;
+/** Background music: its volume, and how many echoes bring in each layer and tempo. */
+export const MUSIC_VOLUME = 0.12;
+export const MUSIC_ARP_FROM = 2;
+export const MUSIC_BASS_FROM = 5;
+export const MUSIC_HATS_FROM = 10;
+/** Tempo with fewer than 5 echoes, 5 to 9, and 10 or more. */
+export const MUSIC_BPM = [92, 100, 108] as const;
+/** The music dips to this share of its volume for a moment when you die. */
+export const MUSIC_DUCK = 0.25;
 
 // Progress and economy (docs/GDD.md "Progress and economy"). These do not affect replays.
 

@@ -29,6 +29,7 @@ import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
 import { HintBubble } from '../objects/HintBubble';
+import { Music } from '../objects/Music';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
 import { Controls } from '../objects/Controls';
@@ -78,6 +79,7 @@ export class PlayScene extends Phaser.Scene {
   private introBanner: readonly [string, string] = ['', ''];
   private resumeButton!: Button;
   private hint!: HintBubble;
+  private music!: Music;
   /** What the hint points at: the player, or a ghost index. */
   private hintOn: 'player' | number = 'player';
   /** The first round waits for the first move before its clock starts. */
@@ -148,6 +150,8 @@ export class PlayScene extends Phaser.Scene {
     this.hud = new Hud(this);
     this.sfx = new Sfx();
     this.sfx.muted = !this.store.save.settings.sound;
+    this.music = new Music(this.sfx);
+    this.music.setEnabled(this.store.save.settings.music);
     this.effects = new Effects(this);
     this.hint = new HintBubble(this);
     const buttonStyle = { width: 200, height: 56, fontPx: 22 };
@@ -171,6 +175,7 @@ export class PlayScene extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.BLUR, this.pause, this);
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.pause, this);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
+      this.music.destroy();
       this.sfx.destroy();
     });
 
@@ -269,6 +274,7 @@ export class PlayScene extends Phaser.Scene {
       this.hud.showStars(reward.stars);
     } else if (result.death) {
       const caught = result.death.cause === 'ghost';
+      this.music.duck();
       if (caught) this.sfx.caught();
       else this.sfx.missed();
       this.effects.vibrate(VIBRATE_DEATH_MS, settings.vibration);
@@ -497,6 +503,7 @@ export class PlayScene extends Phaser.Scene {
   private pause(): void {
     if (!this.canPause()) return;
     this.pausedFrom = this.phase;
+    this.music.setPlaying(false);
     this.controls.discard();
     this.enter('paused', 0);
     this.hud.banner('Paused', this.mode === 'daily' ? "Menu ends today's try" : '');
@@ -508,6 +515,7 @@ export class PlayScene extends Phaser.Scene {
   /** Back to where the pause stopped: the intro starts again, play goes on from the same tick. */
   private resume(): void {
     if (this.phase !== 'paused') return;
+    this.music.setPlaying(true);
     this.showChoice(false);
     this.controls.discard();
     this.ticker = new Ticker();
@@ -645,6 +653,7 @@ export class PlayScene extends Phaser.Scene {
       if (distanceSq(this.ghostFrom, ghost) > JUMP_SQ) continue;
       this.blend(this.ghostFrom, ghost, alpha, ghost);
     }
+    this.music.setEchoes(run.ghostCount);
     this.arena.draw(view, this.time.now);
     this.placeHint();
     if (this.mode === 'rounds') this.hud.show(`Round ${this.round}`, `Echoes ${run.ghostCount} / ${goalFor(this.round)}`);
@@ -732,6 +741,7 @@ export class PlayScene extends Phaser.Scene {
       shields: progress.shields,
       spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
+      music: { running: this.music.running, layers: this.music.layerNames },
       // Where each ghost is this tick (frame of its path, and whether it can kill), for tests.
       echoes: Array.from({ length: run.ghostCount }, (_, i) => ({
         ...run.ghostPosition(i, run.tick),

@@ -19,6 +19,16 @@ export class Sfx {
     }
   }
 
+  /** The audio context once a gesture has started it (null before, or without WebAudio). */
+  get audio(): AudioContext | null {
+    return this.context;
+  }
+
+  /** White noise for the music's hats, made with the context. */
+  get noiseBuffer(): AudioBuffer | null {
+    return this.noise;
+  }
+
   /** Star caught in loop `loop` (from 1): a two-note chime that climbs with each catch. */
   star(loop: number): void {
     const f = sparkPitch(loop);

@@ -13,6 +13,8 @@ interface PlayState {
   /** Ghosts to survive with to clear the round. */
   goal: number;
   phase: 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused';
+  /** Background music: making notes now, and which layers. */
+  music: { running: boolean; layers: string };
   /** Next tick to simulate in this loop. */
   tick: number;
   ghosts: number;
@@ -39,6 +41,7 @@ interface MenuState {
   stars: number;
   /** Panel on show over the menu. */
   panel: 'none' | 'rounds' | 'shop' | 'settings';
+  music: { running: boolean; layers: string };
 }
 
 type GameState = PlayState | MenuState;

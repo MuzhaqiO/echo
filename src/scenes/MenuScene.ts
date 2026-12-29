@@ -10,7 +10,9 @@ import type { Progress } from '../logic/progress';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
 import { FONT, STROKE } from '../objects/Hud';
+import { Music } from '../objects/Music';
 import { PlayerLook } from '../objects/PlayerLook';
+import { Sfx } from '../objects/Sfx';
 import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
 import { resetProgress } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
@@ -49,6 +51,8 @@ export class MenuScene extends Phaser.Scene {
   private shop!: Button;
   private daily!: Button;
   private settingsButton!: Button;
+  private sfx!: Sfx;
+  private music!: Music;
   /** Scene time until which a second tap on Reset progress resets. */
   private resetArmedUntil = 0;
   private panel: Panel = 'none';
@@ -89,7 +93,15 @@ export class MenuScene extends Phaser.Scene {
 
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
+    // The calm layer of the music; the Sfx only provides the audio context here.
+    this.sfx = new Sfx();
+    this.music = new Music(this.sfx);
+    this.music.setEnabled(this.store.save.settings.music);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
+      this.music.destroy();
+      this.sfx.destroy();
+    });
 
     this.refresh();
     this.layout(this.scale.width, this.scale.height);
@@ -131,6 +143,7 @@ export class MenuScene extends Phaser.Scene {
 
   private toggle(setting: Toggle): void {
     this.store.update((save) => ({ ...save, settings: { ...save.settings, [setting]: !save.settings[setting] } }));
+    this.music.setEnabled(this.store.save.settings.music);
     this.open('settings');
   }
 
@@ -187,6 +200,7 @@ export class MenuScene extends Phaser.Scene {
       shields: progress.shields,
       stars: totalStars(progress),
       panel: this.panel,
+      music: { running: this.music.running, layers: this.music.layerNames },
     };
   }
 

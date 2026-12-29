@@ -97,6 +97,7 @@ All live in `src/logic/config.ts`.
 - Each round has a field backdrop, cycling through 8 themes: Spring Meadow, Poppy Field, Lavender Rows, Sunflower Farm, Autumn Orchard, Beach Dunes, Snowy Field, Night Meadow. The arena is a calmer clearing with a border ring; the next backdrop crossfades in when a round is cleared.
 - Rendering interpolates between the last two ticks; ghosts use pooled objects.
 - Sound generated with WebAudio (no files): star chime, round-clear arpeggio, round-start click, warning beeps, caught noise burst with a thud, missed-star falling tone. Vibration through `navigator.vibrate` where available.
+- Music, also generated: an A minor, F, C, G loop. A soft pad always plays; an arpeggio joins from 2 echoes, a bass pulse from 5 (with the hunter), off-beat hats from 10; the tempo goes 92, 100, 108 BPM. It ducks when you die, stops while paused or hidden, and has its own toggle in Settings.
 
 ## Cut list (later)
 - Online leaderboards: needs a server that re-simulates seed + input logs; v1 rules are already deterministic for it.
