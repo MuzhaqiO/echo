@@ -16,7 +16,19 @@ import {
 } from './config';
 import { chaseStep, chaserSpeed, pickChaser } from './chaser';
 import { pingPongFrame } from './ghostTime';
-import { activePower, ghostsStill, ghostTime, pickPower, POWERS, type Power, type PowerWindow } from './powers';
+import {
+  activePower,
+  ghostsStill,
+  ghostTime,
+  NO_LEVELS,
+  pickPower,
+  powerTicks,
+  POWERS,
+  type ActivePower,
+  type Power,
+  type PowerLevels,
+  type PowerWindow,
+} from './powers';
 import { FIELD_ORDER, fieldStart, moveInField, type FieldShape } from './fields';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
@@ -53,6 +65,10 @@ export interface RunOptions {
   readonly field?: FieldShape;
   /** Test switch: no ghost ever chases. */
   readonly noChaser?: boolean;
+  /** Shop upgrade level of each power: they last longer. */
+  readonly powerLevels?: PowerLevels;
+  /** A power held from the start (a power charge). */
+  readonly startPower?: Power | null;
 }
 
 export interface StepResult {
@@ -131,6 +147,9 @@ export class Run {
   readonly #windows: PowerWindow[] = [];
   /** Input indexes (the inputLog length) at which a power was used, for replays. */
   readonly #powerUses: number[] = [];
+  readonly #powerLevels: PowerLevels;
+  /** The held power came with the run (a power charge), not from a streak. */
+  #heldFromStart = false;
 
   constructor(
     readonly seed: number,
@@ -142,6 +161,9 @@ export class Run {
     this.#sparkFor = options.sparkFor ?? createSparkSequence(seed, this.#field);
     this.#spark = this.#sparkFor(1);
     this.#goal = options.goal ?? null;
+    this.#powerLevels = options.powerLevels ?? NO_LEVELS;
+    this.#held = options.startPower ?? null;
+    this.#heldFromStart = this.#held !== null;
   }
 
   get field(): FieldShape {
@@ -231,8 +253,13 @@ export class Run {
     return this.#streak;
   }
 
+  /** The held power came with the run (a power charge). */
+  get heldFromStart(): boolean {
+    return this.#heldFromStart;
+  }
+
   /** The power in use at the next tick, and its ticks left. */
-  get activePower(): { power: Power; left: number } | null {
+  get activePower(): ActivePower | null {
     return activePower(this.#windows, this.#loopStart + this.#tick);
   }
 
@@ -247,9 +274,10 @@ export class Run {
   usePower(): boolean {
     const held = this.#held;
     if (this.over || held === null || this.activePower !== null) return false;
-    this.#windows.push({ power: held, start: this.#loopStart + this.#tick });
+    this.#windows.push({ power: held, start: this.#loopStart + this.#tick, ticks: powerTicks(held, this.#powerLevels[held]) });
     this.#powerUses.push(this.#inputLog.length);
     this.#held = null;
+    this.#heldFromStart = false;
     return true;
   }
 
@@ -447,13 +475,14 @@ export class Run {
     }
     add(this.#loopStart);
     // Likewise runs that never earned a power.
-    if (this.#earned > 0) {
+    if (this.#earned > 0 || this.#windows.length > 0 || this.#heldFromStart) {
       add(this.#earned);
       add(this.#streak);
       add(this.#held === null ? -1 : POWERS.indexOf(this.#held));
       for (const w of this.#windows) {
         add(POWERS.indexOf(w.power));
         add(w.start);
+        add(w.ticks);
       }
     }
     for (const path of this.#ghosts) {

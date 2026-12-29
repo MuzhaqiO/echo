@@ -1,17 +1,25 @@
 // Superpowers: earned by quick catches in a row, held one at a time, used when the player chooses.
-import { POWER_TICKS } from './config';
+import { POWER_LEVEL_TICKS, POWER_MAX_LEVEL, POWER_TICKS } from './config';
 
 export type Power = 'freeze' | 'phase' | 'slow' | 'magnet';
 export const POWERS: readonly Power[] = ['freeze', 'phase', 'slow', 'magnet'];
 
-/** A power in use: from run time `start` for its POWER_TICKS ticks. */
+/** A power in use: from run time `start` for `ticks` ticks. */
 export interface PowerWindow {
   readonly power: Power;
   readonly start: number;
+  readonly ticks: number;
 }
 
-export function powerTicks(power: Power): number {
-  return POWER_TICKS[POWERS.indexOf(power)] ?? 0;
+/** Shop upgrade level of each power, 0 to POWER_MAX_LEVEL. */
+export type PowerLevels = Readonly<Record<Power, number>>;
+export const NO_LEVELS: PowerLevels = { freeze: 0, phase: 0, slow: 0, magnet: 0 };
+
+/** How long a power lasts at an upgrade level. */
+export function powerTicks(power: Power, level = 0): number {
+  const i = POWERS.indexOf(power);
+  const steps = Math.min(POWER_MAX_LEVEL, Math.max(0, Math.trunc(level)));
+  return (POWER_TICKS[i] ?? 0) + steps * (POWER_LEVEL_TICKS[i] ?? 0);
 }
 
 /** The `n`-th power (0 first) a run with this seed earns: a hash, so it is the same in every replay. */
@@ -25,7 +33,7 @@ export function pickPower(seed: number, n: number): Power {
 /** Ghosts stand still at run time `t` of this window: every tick of a freeze, every other one of a slow. */
 function lostAt(window: PowerWindow, t: number): boolean {
   const k = t - window.start;
-  if (k < 0 || k >= powerTicks(window.power)) return false;
+  if (k < 0 || k >= window.ticks) return false;
   if (window.power === 'freeze') return true;
   return window.power === 'slow' && k % 2 === 1;
 }
@@ -42,7 +50,7 @@ export function ghostsStill(windows: readonly PowerWindow[], t: number): boolean
 export function ghostTime(windows: readonly PowerWindow[], t: number): number {
   let lost = 0;
   for (const w of windows) {
-    const end = Math.min(t, w.start + powerTicks(w.power));
+    const end = Math.min(t, w.start + w.ticks);
     const ticks = end - w.start;
     if (ticks <= 0) continue;
     if (w.power === 'freeze') lost += ticks;
@@ -51,10 +59,18 @@ export function ghostTime(windows: readonly PowerWindow[], t: number): number {
   return t - lost;
 }
 
-/** The power in use at run time `t`, if any, and its ticks left (counting `t`). */
-export function activePower(windows: readonly PowerWindow[], t: number): { power: Power; left: number } | null {
+export interface ActivePower {
+  readonly power: Power;
+  /** Ticks left, counting the asked one. */
+  readonly left: number;
+  /** Its whole length. */
+  readonly ticks: number;
+}
+
+/** The power in use at run time `t`, if any. */
+export function activePower(windows: readonly PowerWindow[], t: number): ActivePower | null {
   const last = windows[windows.length - 1];
   if (!last) return null;
-  const left = last.start + powerTicks(last.power) - t;
-  return t >= last.start && left > 0 ? { power: last.power, left } : null;
+  const left = last.start + last.ticks - t;
+  return t >= last.start && left > 0 ? { power: last.power, left, ticks: last.ticks } : null;
 }

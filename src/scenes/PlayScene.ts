@@ -28,7 +28,8 @@ import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
-import type { Power } from '../logic/powers';
+import { POWERS, type Power } from '../logic/powers';
+import { spendCharge } from '../logic/shop';
 import { newBadges } from '../logic/achievements';
 import { shareText, type DailyEnd, type DailyResult } from '../logic/share';
 import { applyStats, type BestKey, type CountKey } from '../logic/stats';
@@ -539,7 +540,10 @@ export class PlayScene extends Phaser.Scene {
   private startRound(): void {
     const goal = goalFor(this.round);
     const field = fieldFor(this.round);
-    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field });
+    // Shop upgrades last longer; a power charge starts the attempt holding a power.
+    const { powerLevels, charges } = this.store.save.progress;
+    const startPower = charges > 0 ? Phaser.Math.RND.pick([...POWERS]) : null;
+    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower });
     this.arena.setField(field);
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
@@ -807,7 +811,9 @@ export class PlayScene extends Phaser.Scene {
   private usePower(): void {
     if (this.phase !== 'playing' || this.waitForMove) return;
     const power = this.run.heldPower;
+    const charged = this.run.heldFromStart;
     if (power === null || !this.run.usePower()) return;
+    if (charged) this.store.update((save) => ({ ...save, progress: spendCharge(save.progress) }));
     this.sfx.shield();
     this.effects.vibrate(VIBRATE_CATCH_MS, this.store.save.settings.vibration);
     this.popAtPlayer(`${POWER_NAMES[power]}!`, hexColor(POWER_COLORS[power]));

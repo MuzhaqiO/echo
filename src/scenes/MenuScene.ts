@@ -1,11 +1,12 @@
 // Menu: continue the rounds, pick a round, open the shop, change settings. Panels open over the field.
 import Phaser from 'phaser';
-import { MAX_SHIELDS, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
+import { CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
+import { POWERS, powerTicks, type Power } from '../logic/powers';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
 import { dayKey } from '../logic/seed';
 import { isUnlocked, nextUnplayedRound, starsOf, totalStars } from '../logic/progress';
 import { buyCosmetic, COSMETICS, equip, isOwned, takeOffHat, type Cosmetic, type CosmeticKind } from '../logic/cosmetics';
-import { buyShield } from '../logic/shop';
+import { buyCharge, buyShield, buyUpgrade, upgradePrice } from '../logic/shop';
 import type { Progress } from '../logic/progress';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
@@ -16,7 +17,7 @@ import { Sfx } from '../objects/Sfx';
 import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
 import { badgeProgress, BADGES } from '../logic/achievements';
 import { favouritePower, formatPlayTime } from '../logic/stats';
-import { POWER_NAMES } from '../objects/PowerButton';
+import { POWER_COLORS, POWER_NAMES } from '../objects/PowerButton';
 import { findMission, missionsOn, progressText, type MissionState } from '../logic/missions';
 import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
@@ -26,7 +27,7 @@ type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'b
 type Toggle = 'sound' | 'music' | 'vibration';
 /** A first tap on Reset arms it for this long. */
 const RESET_ARMED_MS = 3_000;
-type ShopTab = 'shields' | CosmeticKind;
+type ShopTab = 'shields' | 'powers' | CosmeticKind;
 
 const TEXT = { fontFamily: FONT, fontStyle: 'bold', color: '#ffffff', stroke: STROKE } as const;
 const PANEL_COLOR = 0x2b2140;
@@ -546,29 +547,97 @@ export class MenuScene extends Phaser.Scene {
 
   private buildShop(): void {
     const { width } = this.scale;
-    const panelHeight = 450;
+    const panelHeight = this.shopTab === 'powers' ? 560 : 450;
     const { top } = this.frame('Shop', panelHeight);
     const tabs: [ShopTab, string][] = [
       ['shields', 'Shields'],
+      ['powers', 'Powers'],
       ['colour', 'Colours'],
       ['hat', 'Hats'],
     ];
-    const tabW = Math.min(118, (Math.min(width - 24, 440) - 40) / 3);
+    const tabW = Math.min(100, (Math.min(width - 24, 440) - 40 - 3 * 8) / 4);
     tabs.forEach(([tab, label], i) => {
-      const button = new Button(this, label, { width: tabW, height: 42, color: tab === this.shopTab ? 0xffb020 : 0x4a3d78, fontPx: 18 }, () => {
+      const button = new Button(this, label, { width: tabW, height: 42, color: tab === this.shopTab ? 0xffb020 : 0x4a3d78, fontPx: tabW < 90 ? 15 : 17 }, () => {
         this.shopTab = tab;
         this.shopMessage = '';
         this.open('shop');
       });
-      button.setPosition(width / 2 + (i - 1) * (tabW + 8), top + 78);
+      button.setPosition(width / 2 + (i - (tabs.length - 1) / 2) * (tabW + 8), top + 78);
       this.panelObjects.push(button);
     });
     if (this.shopTab === 'shields') this.buildShieldRow(top + 150);
+    else if (this.shopTab === 'powers') this.buildPowers(top + 138);
     else this.buildLooks(this.shopTab, top + 120);
     const message = this.add
-      .text(width / 2, top + panelHeight - 82, this.shopMessage, { ...TEXT, fontSize: '16px', strokeThickness: 3, color: '#ffe36b' })
+      .text(width / 2, top + panelHeight - 82, this.shopMessage, {
+        ...TEXT,
+        fontSize: '16px',
+        strokeThickness: 3,
+        color: '#ffe36b',
+        align: 'center',
+        wordWrap: { width: Math.min(width - 24, 440) - 32 },
+      })
       .setOrigin(0.5);
     this.panelObjects.push(message);
+  }
+
+  /** One row per superpower (its length now and next, and the upgrade), then the power charge. */
+  private buildPowers(rowTop: number): void {
+    const { progress } = this.store.save;
+    const { width } = this.scale;
+    const panelWidth = Math.min(width - 24, 440);
+    const left = width / 2 - panelWidth / 2 + 16;
+    const right = width / 2 + panelWidth / 2 - 16;
+    const seconds = (ticks: number): string => (ticks / TICKS_PER_SECOND).toFixed(1);
+    const small = { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3 };
+    POWERS.forEach((power, i) => {
+      const y = rowTop + i * 62;
+      const level = progress.powerLevels[power];
+      const price = upgradePrice(progress, power);
+      const now = powerTicks(power, level);
+      const g = this.add.graphics();
+      g.fillStyle(POWER_COLORS[power], 1).fillCircle(left + 18, y, 15);
+      g.lineStyle(2, 0xffffff, 1).strokeCircle(left + 18, y, 15);
+      for (let k = 0; k < POWER_MAX_LEVEL; k++) g.fillStyle(k < level ? 0xffe36b : 0xffffff, k < level ? 1 : 0.25).fillCircle(left + 46 + k * 12, y + 13, 4);
+      const name = this.add.text(left + 42, y - 9, POWER_NAMES[power], { ...TEXT, fontSize: '17px', strokeThickness: 3 }).setOrigin(0, 0.5);
+      const detail = price === null ? `${seconds(now)} s  ·  top level` : `${seconds(now)} s  →  ${seconds(powerTicks(power, level + 1))} s`;
+      const length = this.add.text(left + 86, y + 13, detail, small).setOrigin(0, 0.5);
+      const buy = new Button(this, price === null ? 'Max' : `${price}`, { width: 96, height: 42, color: 0xffb020, fontPx: 18 }, () => this.buyUpgrade(power));
+      buy.setPosition(right - 48, y).setEnabled(price !== null);
+      if (price !== null) buy.add(this.add.image(30, -1, COIN_TEXTURE).setDisplaySize(18, 18));
+      this.panelObjects.push(g, name, length, buy);
+    });
+    const y = rowTop + POWERS.length * 62 + 12;
+    const name = this.add
+      .text(left, y - 10, `Power charge  (${progress.charges} / ${MAX_CHARGES})`, { ...TEXT, fontSize: '17px', strokeThickness: 3 })
+      .setOrigin(0, 0.5);
+    const about = this.add.text(left, y + 12, 'Start a round holding a power', small).setOrigin(0, 0.5);
+    const buy = new Button(this, `${CHARGE_PRICE}`, { width: 96, height: 42, color: 0xffb020, fontPx: 18 }, () => this.buyCharge());
+    buy.setPosition(right - 48, y).setEnabled(progress.charges < MAX_CHARGES);
+    buy.add(this.add.image(30, -1, COIN_TEXTURE).setDisplaySize(18, 18));
+    this.panelObjects.push(name, about, buy);
+  }
+
+  private buyUpgrade(power: Power): void {
+    const result = buyUpgrade(this.store.save.progress, power);
+    if (result.ok) {
+      this.store.update((save) => ({ ...save, progress: result.progress }));
+      this.shopMessage = `${POWER_NAMES[power]} upgraded!`;
+    } else {
+      this.shopMessage = result.reason === 'full' ? 'Already at the top level' : 'Not enough coins: clear rounds to earn more';
+    }
+    this.open('shop');
+  }
+
+  private buyCharge(): void {
+    const result = buyCharge(this.store.save.progress);
+    if (result.ok) {
+      this.store.update((save) => ({ ...save, progress: result.progress }));
+      this.shopMessage = 'Charge bought: a round starts with a power';
+    } else {
+      this.shopMessage = result.reason === 'full' ? `You can hold ${MAX_CHARGES} charges` : 'Not enough coins: clear rounds to earn more';
+    }
+    this.open('shop');
   }
 
   private buildShieldRow(rowY: number): void {

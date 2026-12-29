@@ -128,5 +128,13 @@ export const POWER_STREAK = 3;
 export const POWER_CATCH_TICKS = 240;
 /** How long each power lasts, in ticks, in the order of POWERS: freeze, ghost walk, slow-mo, magnet. */
 export const POWER_TICKS: readonly number[] = [180, 180, 300, 300];
+/** Each upgrade level adds this many ticks, per power in POWERS order (0.6 s, 0.6 s, 1 s, 1 s). */
+export const POWER_LEVEL_TICKS: readonly number[] = [36, 36, 60, 60];
+export const POWER_MAX_LEVEL = 3;
+/** The price of upgrade level 1, 2 and 3. */
+export const POWER_UPGRADE_PRICES: readonly number[] = [60, 120, 200];
+/** A power charge: a round attempt starts holding a power; spent when that power is used. */
+export const CHARGE_PRICE = 50;
+export const MAX_CHARGES = 3;
 /** The magnet multiplies the star's pickup distance by this. */
 export const MAGNET_REACH = 3;

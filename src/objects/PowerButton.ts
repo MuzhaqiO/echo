@@ -1,7 +1,7 @@
 // The superpower button: streak pips while earning, the held power ready to tap, and the time left while it runs.
 import Phaser from 'phaser';
 import { POWER_STREAK, STICK_RADIUS_PX } from '../logic/config';
-import { powerTicks, type Power } from '../logic/powers';
+import type { Power } from '../logic/powers';
 import { FONT, STROKE } from './Hud';
 
 const DEPTH = 30;
@@ -16,7 +16,7 @@ export const POWER_COLORS: Record<Power, number> = { freeze: 0x5fd4ff, phase: 0x
 export interface PowerState {
   readonly held: Power | null;
   readonly streak: number;
-  readonly active: { readonly power: Power; readonly left: number } | null;
+  readonly active: { readonly power: Power; readonly left: number; readonly ticks: number } | null;
 }
 
 export class PowerButton {
@@ -69,7 +69,7 @@ export class PowerButton {
     const { x, y } = this;
     const { active, held } = state;
     if (active) {
-      const share = active.left / powerTicks(active.power);
+      const share = active.left / active.ticks;
       const color = POWER_COLORS[active.power];
       g.fillStyle(0x1b1530, 0.55).fillCircle(x, y, RADIUS);
       g.lineStyle(6, color, 1).beginPath();

@@ -153,6 +153,17 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T42: Power upgrades in the Shop
+Status: done
+Files: src/logic/powers.ts, src/logic/sim.ts, src/logic/shop.ts, src/logic/progress.ts, src/logic/save.ts, src/logic/config.ts, src/objects/PowerButton.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/powers.test.ts, tests/unit/sim.test.ts, tests/unit/shop.test.ts, tests/unit/storage.test.ts
+Depends: T41
+Acceptance:
+- `powerTicks(power, level)` grows per level up to 3; each power use records its own length, so replays and the button's ring use it.
+- `buyUpgrade` charges 60, 120, 200 and stops at the top; `buyCharge` sells up to 3 at 50; parseSave repairs levels and charges.
+- RunOptions `powerLevels` and `startPower` replay exactly; a run holding its start power earns nothing from the streak until it is used.
+- Rounds use the upgrade levels; with a charge, an attempt starts holding a random power and using it spends the charge. The Shop has a Powers tab with the lengths now and next.
+Notes: From the improvement plan (2026-12-29).
+
 ## T41: Share daily result
 Status: done
 Files: src/logic/share.ts, src/scenes/PlayScene.ts, tests/unit/share.test.ts

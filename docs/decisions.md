@@ -24,3 +24,4 @@ One line per decision: date, decision, reason.
 - 2026-12-29: Touch steers a floating joystick (anywhere, both thumbs), the mouse keeps the relative drag: a cursor hides nothing, and the drag stays precise on PC.
 - 2026-12-29: Powers live in the sim. Freeze and slow-mo are windows of lost ghost time, so a ghost's frame stays a pure function of time (hints, the killer path and the revive look-ahead keep working). The streak threshold is 4 s, not the 1.5 s Quick! pop.
 - 2026-12-29: Phones must play sideways via a cover plus pause, not fullscreen and an orientation lock: browsers allow the lock only in fullscreen (never on iOS), and a surprise fullscreen is jarring. The installed app asks for landscape in its manifest.
+- 2026-12-29: Power upgrades and charges apply to rounds only, so the shared daily stays the same for everyone. A charge is spent only when its power is used, so retries don't waste it.

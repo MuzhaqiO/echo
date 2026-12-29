@@ -1,6 +1,7 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
-import { DEFAULT_MUSIC_VOLUME, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP } from './config';
+import { DEFAULT_MUSIC_VOLUME, MAX_CHARGES, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP, POWER_MAX_LEVEL } from './config';
+import type { Power, PowerLevels } from './powers';
 import { findMission, NO_MISSIONS, type MissionState } from './missions';
 import { BADGE_IDS } from './achievements';
 import { NO_STATS, parseStats, type Stats } from './stats';
@@ -89,7 +90,16 @@ function parseProgress(value: unknown): Progress {
     shields: count(value.shields, 0, 0, MAX_SHIELDS),
     owned,
     equipped,
+    powerLevels: parseLevels(value.powerLevels),
+    charges: count(value.charges, 0, 0, MAX_CHARGES),
   };
+}
+
+/** Saved power upgrade levels, each a whole number from 0 to POWER_MAX_LEVEL. */
+function parseLevels(value: unknown): PowerLevels {
+  const raw = isObject(value) ? value : {};
+  const level = (power: Power): number => count(raw[power], 0, 0, POWER_MAX_LEVEL);
+  return { freeze: level('freeze'), phase: level('phase'), slow: level('slow'), magnet: level('magnet') };
 }
 
 /** The known ids in a saved list, once each. */

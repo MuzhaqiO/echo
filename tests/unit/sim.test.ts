@@ -375,7 +375,7 @@ describe('superpowers', () => {
     expect(run.usePower()).toBe(true);
     expect(run.usePower()).toBe(false);
     expect(run.heldPower).toBeNull();
-    expect(run.activePower).toEqual({ power: 'magnet', left: powerTicks('magnet') });
+    expect(run.activePower).toEqual({ power: 'magnet', left: powerTicks('magnet'), ticks: powerTicks('magnet') });
     play(run, repeat(STILL, 10));
     expect(run.activePower?.left).toBe(powerTicks('magnet') - 10);
     expect(createRun(1, THREE).usePower()).toBe(false);
@@ -424,6 +424,28 @@ describe('superpowers', () => {
     const withIt = earned('magnet', near);
     withIt.usePower();
     expect(step(withIt, STILL)?.pickedSpark).toBe(true);
+  });
+
+  it('lasts longer with upgrade levels', () => {
+    const run = earned('freeze', { ...THREE, powerLevels: { freeze: 2, phase: 0, slow: 0, magnet: 0 } });
+    run.usePower();
+    expect(run.activePower?.ticks).toBe(powerTicks('freeze', 2));
+    expect(powerTicks('freeze', 2)).toBeGreaterThan(powerTicks('freeze'));
+  });
+
+  it('can start holding a power (a power charge), and replays it', () => {
+    const run = createRun(1, { ...THREE, startPower: 'slow' });
+    expect([run.heldPower, run.heldFromStart]).toEqual(['slow', true]);
+    play(run, repeat(RIGHT, 3));
+    expect(run.usePower()).toBe(true);
+    expect([run.heldPower, run.heldFromStart, run.activePower?.power]).toEqual([null, false, 'slow']);
+    play(run, repeat(RIGHT, 20));
+    const options = { ...THREE, startPower: 'slow' as const };
+    expect(simulate(1, run.inputLog, options, [], run.powerUses)).toMatchObject({ valid: true, checksum: run.checksum() });
+    // The streak earns nothing while the start power is still held.
+    const holding = createRun(1, { ...THREE, startPower: 'magnet' });
+    play(holding, [...TO_FIRST, ...TO_SECOND, ...TO_THIRD]);
+    expect([holding.heldPower, holding.streak]).toEqual(['magnet', 0]);
   });
 
   it('replays the power uses of a recorded run', () => {

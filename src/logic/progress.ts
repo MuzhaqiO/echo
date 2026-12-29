@@ -8,6 +8,7 @@ import {
   PAR_TICKS_PER_CATCH,
   REPLAY_CLEAR_COINS,
 } from './config';
+import { NO_LEVELS, type PowerLevels } from './powers';
 
 export interface Look {
   readonly colour: string;
@@ -22,12 +23,16 @@ export interface Progress {
   /** Cosmetic ids bought or unlocked. */
   readonly owned: readonly string[];
   readonly equipped: Look;
+  /** Shop upgrade level of each superpower. */
+  readonly powerLevels: PowerLevels;
+  /** Power charges: a round attempt starts holding a power. */
+  readonly charges: number;
 }
 
 export const DEFAULT_COLOUR = 'coral';
 
 export function freshProgress(): Progress {
-  return { stars: [], coins: 0, shields: 0, owned: [DEFAULT_COLOUR], equipped: { colour: DEFAULT_COLOUR, hat: null } };
+  return { stars: [], coins: 0, shields: 0, owned: [DEFAULT_COLOUR], equipped: { colour: DEFAULT_COLOUR, hat: null }, powerLevels: NO_LEVELS, charges: 0 };
 }
 
 /** How a round was cleared. */

@@ -119,3 +119,13 @@ describe('saved badges', () => {
     expect(save.badges).toEqual(['first-star', 'hour']);
   });
 });
+
+describe('saved power upgrades', () => {
+  it('keeps levels from 0 to 3 and charges from 0 to 3; others are broken, so 0', () => {
+    const progress = parseSave(
+      JSON.stringify({ version: SAVE_VERSION, progress: { powerLevels: { freeze: 2, phase: 9, slow: -1, magnet: 'x' }, charges: 7 } }),
+    ).progress;
+    expect(progress.powerLevels).toEqual({ freeze: 2, phase: 0, slow: 0, magnet: 0 });
+    expect(progress.charges).toBe(0);
+  });
+});
