@@ -44,6 +44,9 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - The save keeps lifetime counters (stars caught, Quick! catches, Close! calls, clears, deaths by echo, by the hunter and by time, shields and each power used, play time, dailies played) and bests (most echoes at once, most stars in one run, longest daily streak). Play batches them and saves at a clear, a death, a pause and on leaving. The Menu's Stats button (under Settings) lists them, in two columns on short wide screens. Reset progress clears them.
 - Menu panels taller than the screen (a phone held sideways) are shrunk around the middle to fit.
 
+## Sharing the daily
+- After a scored daily ends, the choice adds a Share button. It shares (the phone's share sheet, else the clipboard with a "Copied!" pop) a short text: "Echo daily · 29 Dec 2026", the catches, the streak and powers used, one square per catch (green under the Quick! time, yellow under 4 s, orange slower) ending in 💀 (echo), 👹 (hunter) or ⏰ (time), and the game's link. Same seed for everyone, so friends can try the same day.
+
 ## Badges
 - 20 badges (src/logic/achievements.ts), each earned once when its number reaches its target, paying 5 to 60 coins with a "Badge: name! +N" pop: stars caught (1, 100, 1,000), 25 Quick!, 50 Close!, rounds 5, 10 and 20 cleared, 3 stars on 10 rounds, 10 and 20 echoes at once, 25 stars in one run, a daily played, a 7-day daily streak, 20 stars in a daily, 1 and 25 powers used, every power used, a shield used, an hour played.
 - Checked whenever stats are saved and when a daily ends. The Menu's Badges button (beside Missions) shows k / 20 and opens a paged list with progress bars.

@@ -30,6 +30,7 @@ import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
 import type { Power } from '../logic/powers';
 import { newBadges } from '../logic/achievements';
+import { shareText, type DailyEnd, type DailyResult } from '../logic/share';
 import { applyStats, type BestKey, type CountKey } from '../logic/stats';
 import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
@@ -70,6 +71,8 @@ const CLOSE_COLOR = '#9ff0ff';
 const HUNTER_COLOR = '#ff8a8a';
 const MISSION_COLOR = '#ffe36b';
 const BADGE_COLOR = '#7dff9a';
+/** Mission and badge pops: top middle, clear of the banners. */
+const REWARD_POP_Y = 92;
 const MOVE_TO_START = 'Move to start';
 const POWER_STAT: Record<Power, CountKey> = { freeze: 'freezeUsed', phase: 'phaseUsed', slow: 'slowUsed', magnet: 'magnetUsed' };
 /** The body class that shows the "Rotate your phone" cover. */
@@ -124,6 +127,11 @@ export class PlayScene extends Phaser.Scene {
   private homeButton!: Button;
   /** The death choice includes "Use shield". */
   private shieldOffered = false;
+  private shareButton!: Button;
+  /** The loop tick of each catch this attempt (for the daily's share squares). */
+  private readonly catchTicks: number[] = [];
+  /** The scored daily just ended, to share; null otherwise. */
+  private dailyResult: DailyResult | null = null;
   private menuButton!: Button;
   /** Round asked for by the Menu, or null to continue the saved progress. */
   private askedRound: number | null = null;
@@ -189,6 +197,7 @@ export class PlayScene extends Phaser.Scene {
     this.shieldButton = new Button(this, '', { ...buttonStyle, color: 0x3d8bff }, () => this.useShield()).setDepth(12);
     this.retryButton = new Button(this, 'Retry', { ...buttonStyle, color: 0xff7a59 }, () => this.retry()).setDepth(12);
     this.homeButton = new Button(this, 'Menu', { ...buttonStyle, color: 0x6b5ca5 }, () => this.choiceReady() && this.toMenu()).setDepth(12);
+    this.shareButton = new Button(this, 'Share', { ...buttonStyle, color: 0x2e9e8f }, () => this.choiceReady() && this.share()).setDepth(12);
     this.resumeButton = new Button(this, 'Resume', { ...buttonStyle, color: 0x3fae5a }, () => this.choiceReady() && this.resume()).setDepth(12);
     this.menuButton = new Button(this, 'II', { width: 52, height: 42, color: 0x6b5ca5, fontPx: 20 }, () => this.pause()).setDepth(12);
     this.showChoice(false);
@@ -367,9 +376,10 @@ export class PlayScene extends Phaser.Scene {
         const coins = this.payBonus();
         this.deathBanner = [title, `Round ${this.round}${coins > 0 ? `  ·  ${coinText(coins)}` : ''}`];
       } else {
-        this.deathBanner = [title, this.endDaily()];
+        this.deathBanner = [title, this.endDaily(byHunter ? 'hunter' : caught ? 'echo' : 'time')];
       }
     } else if (result.pickedSpark) {
+      this.catchTicks.push(result.tick);
       this.sfx.star(result.loop);
     } else if (warnBeep(result.tick)) {
       this.sfx.warn();
@@ -431,6 +441,27 @@ export class PlayScene extends Phaser.Scene {
     this.publishState();
   }
 
+  /** Shares today's daily result: the share sheet where there is one (phones), else the clipboard. */
+  private share(): void {
+    const result = this.dailyResult;
+    if (!result) return;
+    const text = shareText(result);
+    const say = (message: string): void => this.effects.pop(message, this.scale.width / 2, REWARD_POP_Y, MISSION_COLOR);
+    if (typeof navigator.share === 'function') {
+      // Closing the sheet without sharing rejects: nothing to say then.
+      navigator.share({ text }).catch(() => undefined);
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => say('Copied! Paste it to a friend'),
+        () => say("Couldn't copy"),
+      );
+      return;
+    }
+    say("Couldn't share here");
+  }
+
   /** Saves the pop coins of this attempt; returns them. */
   private payBonus(): number {
     const coins = this.bonusCoins;
@@ -467,6 +498,8 @@ export class PlayScene extends Phaser.Scene {
     this.bonusCoins = 0;
     this.shieldsUsed = 0;
     this.deathBanner = null;
+    this.catchTicks.length = 0;
+    this.dailyResult = null;
     this.showChoice(false);
     this.backdrop.show(field, 0, shape);
     this.arena.setGhostTint(themeFor(field).ghostTint);
@@ -479,8 +512,8 @@ export class PlayScene extends Phaser.Scene {
     this.publishState();
   }
 
-  /** Ends a daily or practice run: saves the scored result and coins; returns the banner line. */
-  private endDaily(): string {
+  /** Ends a daily or practice run: saves the scored result and coins; returns the banner line. `end`: how it ended, to share. */
+  private endDaily(end: DailyEnd | null): string {
     const catches = this.run.loopsSurvived;
     const plural = catches === 1 ? 'catch' : 'catches';
     if (this.mode === 'practice') {
@@ -494,6 +527,10 @@ export class PlayScene extends Phaser.Scene {
     const newBest = catches > this.store.save.daily.best;
     this.store.update((save) => ({ ...save, daily: finishScored(save.daily, catches), progress: addCoins(save.progress, coins) }));
     this.awardBadges();
+    if (end !== null) {
+      const url = `${window.location.origin}${window.location.pathname}`;
+      this.dailyResult = { day: today, catches, streak, catchTicks: [...this.catchTicks], end, powers: this.run.powerUses.length, url };
+    }
     const { best } = this.store.save.daily;
     return `${catches} ${plural}  ·  best ${best}  ·  streak ${streak}\n${newBest ? 'New best!  ' : ''}${coinText(coins)}`;
   }
@@ -512,6 +549,8 @@ export class PlayScene extends Phaser.Scene {
     this.bonusCoins = 0;
     this.shieldsUsed = 0;
     this.deathBanner = null;
+    this.catchTicks.length = 0;
+    this.dailyResult = null;
     this.showChoice(false);
     // Already showing after a clear, which crossfades it in; at once on the first round.
     this.backdrop.show(this.round, 0, field);
@@ -577,7 +616,7 @@ export class PlayScene extends Phaser.Scene {
   private toMenu(): void {
     this.flushHunter();
     // Leaving the scored daily try ends it with the catches so far.
-    if (this.mode === 'daily' && this.run.alive) this.endDaily();
+    if (this.mode === 'daily' && this.run.alive) this.endDaily(null);
     else if (this.mode === 'rounds') this.payBonus();
     this.scene.start('Menu');
   }
@@ -662,12 +701,13 @@ export class PlayScene extends Phaser.Scene {
       // A retry would throw away the scored daily try.
       return this.mode === 'daily' ? [this.resumeButton, this.homeButton] : [this.resumeButton, this.retryButton, this.homeButton];
     }
-    return this.shieldOffered ? [this.shieldButton, this.retryButton, this.homeButton] : [this.retryButton, this.homeButton];
+    if (this.shieldOffered) return [this.shieldButton, this.retryButton, this.homeButton];
+    return this.dailyResult ? [this.shareButton, this.retryButton, this.homeButton] : [this.retryButton, this.homeButton];
   }
 
   private showChoice(visible: boolean): void {
     const shown = visible ? this.choiceButtons() : [];
-    for (const button of [this.shieldButton, this.resumeButton, this.retryButton, this.homeButton]) button.setVisible(shown.includes(button));
+    for (const button of [this.shieldButton, this.shareButton, this.resumeButton, this.retryButton, this.homeButton]) button.setVisible(shown.includes(button));
     this.retryButton.setLabel(this.mode === 'daily' && this.phase === 'choice' ? 'Practice' : 'Retry');
     this.menuButton.setVisible(!visible);
   }
@@ -785,7 +825,7 @@ export class PlayScene extends Phaser.Scene {
     completed.forEach((m, i) => {
       this.time.delayedCall(i * 700, () => {
         this.sfx.shield();
-        this.effects.pop(`Mission done! +${m.coins}`, this.scale.width / 2, this.hud.rowY - 70, MISSION_COLOR);
+        this.effects.pop(`Mission done! +${m.coins}`, this.scale.width / 2, REWARD_POP_Y, MISSION_COLOR);
       });
     });
   }
@@ -817,7 +857,7 @@ export class PlayScene extends Phaser.Scene {
     earned.forEach((badge, i) => {
       this.time.delayedCall(400 + i * 900, () => {
         this.sfx.shield();
-        this.effects.pop(`Badge: ${badge.name}! +${badge.coins}`, this.scale.width / 2, this.hud.rowY - 110, BADGE_COLOR);
+        this.effects.pop(`Badge: ${badge.name}! +${badge.coins}`, this.scale.width / 2, REWARD_POP_Y + 36, BADGE_COLOR);
       });
     });
   }

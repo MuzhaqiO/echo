@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T41: Share daily result
+Status: done
+Files: src/logic/share.ts, src/scenes/PlayScene.ts, tests/unit/share.test.ts
+Depends: T40
+Acceptance:
+- `shareText` gives the day, catches, streak, powers (when any), one square per catch ten to a line ending in the death mark, and the link.
+- After a scored daily (not practice, not leaving mid-run) the choice shows Share, Practice, Menu; Share uses navigator.share where there is one, else copies to the clipboard and says so.
+- Mission, badge and share pops sit at the top middle, clear of the banners.
+Notes: From the improvement plan (2026-12-29).
+
 ## T40: Achievements
 Status: done
 Files: src/logic/achievements.ts, src/logic/save.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/achievements.test.ts, tests/unit/storage.test.ts
