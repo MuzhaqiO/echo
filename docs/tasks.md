@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T34: Start on the first move
+Status: done
+Files: src/scenes/PlayScene.ts
+Depends: T33
+Acceptance:
+- After the intro of every fresh run (rounds, daily, practice) the tick stays at 0 until the first non-zero input; "Move to start" and an arrow to the star show meanwhile (the first-time move hint instead on a new save's round 1).
+- Revives and resuming from a pause do not wait.
+Notes: From playtest feedback (2026-12-29).
+
 ## T33: Installable app (PWA)
 Status: done
 Files: public/manifest.webmanifest, public/sw.js, public/icons/*, scripts/make-icons.py, index.html, src/main.ts

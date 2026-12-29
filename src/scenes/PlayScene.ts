@@ -64,6 +64,7 @@ const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
 const HUNTER_COLOR = '#ff8a8a';
 const MISSION_COLOR = '#ffe36b';
+const MOVE_TO_START = 'Move to start';
 
 export class PlayScene extends Phaser.Scene {
   private round = 1;
@@ -87,8 +88,10 @@ export class PlayScene extends Phaser.Scene {
   private music!: Music;
   /** What the hint points at: the player, or a ghost index. */
   private hintOn: 'player' | number = 'player';
-  /** The first round waits for the first move before its clock starts. */
+  /** A fresh run waits for the first move before its clock starts. */
   private waitForMove = false;
+  /** The wait shows the first-time move hint (seen once moved), not just "Move to start". */
+  private teachingMove = false;
   /** Real ms of this frame, 0 while paused: counts hints down. */
   private frameMs = 0;
   /** The run whose chaser was announced with a "Hunter!" pop. */
@@ -201,11 +204,11 @@ export class PlayScene extends Phaser.Scene {
     const ticks = this.ticker.advance(delta);
     const inputs = this.controls.take(ticks, this.arena.radiusPx);
     if (this.waitForMove) {
-      // The first round's clock starts with the player's first move.
+      // Nothing ticks, not even the timer, until the player moves.
       if (inputs.every((v) => v.x === 0 && v.y === 0)) return;
       this.waitForMove = false;
       this.hint.hide();
-      this.markHint('move');
+      if (this.teachingMove) this.markHint('move');
     }
     for (const input of inputs) {
       this.previousDot = this.run.dot;
@@ -358,9 +361,13 @@ export class PlayScene extends Phaser.Scene {
       this.ticker = new Ticker();
       this.hud.hideBanner();
       this.enter('playing', 0);
-      const hint = this.mode === 'rounds' && this.round === 1 && this.run.ghostCount === 0 ? nextHint(this.store.save.seen, 'first-round-start') : null;
-      if (hint) {
-        this.showHint(hint, 'player');
+      // A fresh run's clock starts with the player's first move; the very first one explains how.
+      if (this.run.ghostCount === 0 && this.run.tick === 0) {
+        const hint = this.mode === 'rounds' && this.round === 1 ? nextHint(this.store.save.seen, 'first-round-start') : null;
+        this.teachingMove = hint !== null;
+        if (hint) this.showHint(hint, 'player');
+        else this.hint.show(MOVE_TO_START, 0);
+        this.hintOn = 'player';
         this.waitForMove = true;
       }
     } else if (this.phase === 'cleared') {
