@@ -8,6 +8,7 @@ import {
   HINT_EVERY,
   HINT_TICKS,
   HIT_STOP_MS,
+  HUNTER_TICKS_FLUSH,
   POP_COINS,
   ROUND_CLEAR_MS,
   ROUND_INTRO_MS,
@@ -26,6 +27,7 @@ import { fieldFor } from '../logic/fields';
 import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
+import { recordMission, type MissionEvent } from '../logic/missions';
 import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
 import { HintBubble } from '../objects/HintBubble';
@@ -61,6 +63,7 @@ type Mode = 'rounds' | 'daily' | 'practice';
 const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
 const HUNTER_COLOR = '#ff8a8a';
+const MISSION_COLOR = '#ffe36b';
 
 export class PlayScene extends Phaser.Scene {
   private round = 1;
@@ -79,6 +82,8 @@ export class PlayScene extends Phaser.Scene {
   private introBanner: readonly [string, string] = ['', ''];
   private resumeButton!: Button;
   private hint!: HintBubble;
+  /** Ticks alive with a solid hunter out, not saved yet (for the hunter mission). */
+  private hunterTicks = 0;
   private music!: Music;
   /** What the hint points at: the player, or a ghost index. */
   private hintOn: 'player' | number = 'player';
@@ -223,6 +228,12 @@ export class PlayScene extends Phaser.Scene {
       this.bonusCoins += pop;
       this.sfx.pop();
       this.popAtPlayer(`Close!${popText}`, CLOSE_COLOR);
+      this.mission('close');
+    }
+    const { chaser: hunter } = this.run;
+    if (hunter !== null && !result.death && this.run.ghostSolid(hunter, result.tick)) {
+      this.hunterTicks += 1;
+      if (this.hunterTicks >= HUNTER_TICKS_FLUSH) this.flushHunter();
     }
     const { chaser } = this.run;
     if (chaser !== null && result.tick === GHOST_PHASE_IN_TICKS && this.huntAnnounced !== this.run) {
@@ -247,7 +258,9 @@ export class PlayScene extends Phaser.Scene {
       if (isQuickCatch(result.tick)) {
         this.bonusCoins += pop;
         this.popAtPlayer(`Quick!${popText}`, QUICK_COLOR);
+        this.mission('quick');
       }
+      this.mission('catch');
     }
 
     if (result.cleared) {
@@ -272,9 +285,14 @@ export class PlayScene extends Phaser.Scene {
             : time;
       this.hud.banner(`Round ${this.round} cleared!`, `${why}\n${coinText(reward.coins)}${shield}`);
       this.hud.showStars(reward.stars);
+      this.flushHunter();
+      this.mission('clear');
+      if (reward.stars === 3) this.mission('clear-3-stars');
+      if (this.round >= 5 && this.shieldsUsed === 0) this.mission('clear-5-no-shield');
     } else if (result.death) {
       const caught = result.death.cause === 'ghost';
       this.music.duck();
+      this.flushHunter();
       if (caught) this.sfx.caught();
       else this.sfx.missed();
       this.effects.vibrate(VIBRATE_DEATH_MS, settings.vibration);
@@ -368,7 +386,10 @@ export class PlayScene extends Phaser.Scene {
     const now = new Date();
     const today = dayKey(now);
     if (this.mode === 'daily' && !canPlayScored(this.store.save.daily, today)) this.mode = 'practice';
-    if (this.mode === 'daily') this.store.update((save) => ({ ...save, daily: startScored(save.daily, today) }));
+    if (this.mode === 'daily') {
+      this.store.update((save) => ({ ...save, daily: startScored(save.daily, today) }));
+      this.mission('daily');
+    }
     const seed = dailySeed(now);
     // A field of its own for the day.
     const field = (seed % 8) + 1;
@@ -488,6 +509,7 @@ export class PlayScene extends Phaser.Scene {
 
   /** Leaves the attempt: coins from pops so far are kept. */
   private toMenu(): void {
+    this.flushHunter();
     // Leaving the scored daily try ends it with the catches so far.
     if (this.mode === 'daily' && this.run.alive) this.endDaily();
     else if (this.mode === 'rounds') this.payBonus();
@@ -661,6 +683,29 @@ export class PlayScene extends Phaser.Scene {
     const { progress } = this.store.save;
     // Pop coins count at once, though they are saved when the attempt ends.
     this.hud.wallet(progress.coins + this.bonusCoins, progress.shields);
+  }
+
+  /** Counts a mission event; a mission it completes pays its coins at once, with a pop. */
+  private mission(event: MissionEvent, n = 1): void {
+    const before = this.store.save.missions;
+    const { state, completed } = recordMission(before, dayKey(new Date()), event, n);
+    if (state === before) return;
+    const coins = completed.reduce((sum, m) => sum + m.coins, 0);
+    this.store.update((save) => ({ ...save, missions: state, progress: coins > 0 ? addCoins(save.progress, coins) : save.progress }));
+    completed.forEach((m, i) => {
+      this.time.delayedCall(i * 700, () => {
+        this.sfx.shield();
+        this.effects.pop(`Mission done! +${m.coins}`, this.scale.width / 2, this.hud.rowY - 70, MISSION_COLOR);
+      });
+    });
+  }
+
+  /** Saves the hunter time counted so far. */
+  private flushHunter(): void {
+    if (this.hunterTicks === 0) return;
+    const ticks = this.hunterTicks;
+    this.hunterTicks = 0;
+    this.mission('hunter-tick', ticks);
   }
 
   /** Shows a first-time hint by the player or a ghost; timed hints count as seen at once. */

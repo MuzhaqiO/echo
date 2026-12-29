@@ -33,6 +33,10 @@ export const SPARK_MIN_DISTANCE = 5_000;
 export const SPARK_PLACEMENT_ATTEMPTS = 64;
 export const DAILY_ATTEMPTS = 3;
 export const DAILY_SEED_PREFIX = 'echo-v2-';
+/** Daily missions per UTC day. */
+export const MISSIONS_PER_DAY = 3;
+/** Hunter ticks are saved in batches of this many, not every tick. */
+export const HUNTER_TICKS_FLUSH = 60;
 /** Seed of the round campaign: every player sees the same sparks in round N (via roundSeed). */
 export const CAMPAIGN_SEED = 0x4543_484f;
 

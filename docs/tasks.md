@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T32: Daily missions
+Status: done
+Files: src/logic/missions.ts, src/logic/save.ts, src/logic/config.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/missions.test.ts, tests/unit/storage.test.ts
+Depends: T31
+Acceptance:
+- `missionsFor(day)` picks 3 different missions per UTC day, the same every time; a new day starts them fresh; each completes and pays once.
+- Play counts catches, Close! and Quick! pops, clears (3-star, round 5+ without a shield), the scored daily start, and hunter time (saved every 60 ticks and at the end of an attempt).
+- The Menu shows "Missions k / 3" and a panel with progress bars; the save's missions are repaired in parseSave.
+Notes: From the improvement plan (2026-12-29).
+
 ## T31: Music
 Status: done
 Files: src/logic/music.ts, src/logic/config.ts, src/objects/Music.ts, src/objects/Sfx.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/music.test.ts

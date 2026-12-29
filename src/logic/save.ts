@@ -1,6 +1,7 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
-import { MAX_SHIELDS } from './config';
+import { MAX_SHIELDS, MISSIONS_PER_DAY } from './config';
+import { findMission, NO_MISSIONS, type MissionState } from './missions';
 import { HINT_IDS } from './tutorial';
 
 export const SAVE_VERSION = 1;
@@ -29,6 +30,7 @@ export interface Save {
   readonly settings: Settings;
   /** First-time hints already shown (ids from src/logic/tutorial.ts). */
   readonly seen: readonly string[];
+  readonly missions: MissionState;
 }
 
 export function freshSave(): Save {
@@ -38,6 +40,7 @@ export function freshSave(): Save {
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
     settings: { sound: true, music: true, vibration: true },
     seen: [],
+    missions: NO_MISSIONS,
   };
 }
 
@@ -80,6 +83,22 @@ function parseProgress(value: unknown): Progress {
   };
 }
 
+/** A day's missions as saved; anything off gives no missions (the day picks them again). */
+function parseMissions(value: unknown): MissionState {
+  if (!isObject(value)) return NO_MISSIONS;
+  const day = dayKeyOrNull(value.day);
+  const { ids, progress, done } = value;
+  if (day === null || !Array.isArray(ids) || !Array.isArray(progress) || !Array.isArray(done)) return NO_MISSIONS;
+  const known = ids.filter((id): id is string => typeof id === 'string' && findMission(id) !== undefined);
+  if (known.length !== MISSIONS_PER_DAY || new Set(known).size !== known.length) return NO_MISSIONS;
+  return {
+    day,
+    ids: known,
+    progress: known.map((id, i) => count(progress[i], 0, 0, findMission(id)?.target ?? 0)),
+    done: known.map((_, i) => flag(done[i], false)),
+  };
+}
+
 /** A fresh start that keeps the settings and the hints already seen (the Menu's "Reset progress"). */
 export function resetProgress(save: Save): Save {
   return { ...freshSave(), settings: save.settings, seen: save.seen };
@@ -112,6 +131,7 @@ export function parseSave(text: string | null): Save {
       music: flag(settings.music, fresh.settings.music),
       vibration: flag(settings.vibration, fresh.settings.vibration),
     },
+    missions: parseMissions(raw.missions),
     seen: Array.isArray(raw.seen) ? [...new Set(raw.seen.filter((id): id is string => typeof id === 'string' && (HINT_IDS as readonly string[]).includes(id)))] : [],
   };
 }

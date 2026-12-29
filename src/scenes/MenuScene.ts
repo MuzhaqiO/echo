@@ -14,11 +14,12 @@ import { Music } from '../objects/Music';
 import { PlayerLook } from '../objects/PlayerLook';
 import { Sfx } from '../objects/Sfx';
 import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
+import { findMission, missionsOn, progressText, type MissionState } from '../logic/missions';
 import { resetProgress } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
-type Panel = 'none' | 'rounds' | 'shop' | 'settings';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions';
 type Toggle = 'sound' | 'music' | 'vibration';
 /** A first tap on Reset arms it for this long. */
 const RESET_ARMED_MS = 3_000;
@@ -51,6 +52,7 @@ export class MenuScene extends Phaser.Scene {
   private shop!: Button;
   private daily!: Button;
   private settingsButton!: Button;
+  private missions!: Button;
   private sfx!: Sfx;
   private music!: Music;
   /** Scene time until which a second tap on Reset progress resets. */
@@ -89,6 +91,7 @@ export class MenuScene extends Phaser.Scene {
     this.daily = new Button(this, '', { width: 270, height: 58, color: 0x9c5bd6, fontPx: 20 }, () =>
       this.scene.start('Play', { mode: 'daily' } satisfies PlayData),
     );
+    this.missions = new Button(this, '', { width: 270, height: 50, color: 0xe08a1e, fontPx: 20 }, () => this.open('missions'));
     this.settingsButton = new Button(this, 'Settings', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.open('settings'));
 
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
@@ -158,6 +161,48 @@ export class MenuScene extends Phaser.Scene {
     this.scene.restart();
   }
 
+  /** Today's missions; a new day picks new ones (saved, so the pick is shown the same everywhere). */
+  private todaysMissions(): MissionState {
+    const day = dayKey(new Date());
+    const today = missionsOn(this.store.save.missions, day);
+    if (today !== this.store.save.missions) this.store.update((save) => ({ ...save, missions: today }));
+    return today;
+  }
+
+  private buildMissions(): void {
+    const { width } = this.scale;
+    const panelHeight = 380;
+    const { top } = this.frame('Daily missions', panelHeight);
+    const panelWidth = Math.min(width - 24, 440);
+    const left = width / 2 - panelWidth / 2 + 20;
+    const barWidth = panelWidth - 40;
+    const today = this.todaysMissions();
+    today.ids.forEach((id, i) => {
+      const mission = findMission(id);
+      if (!mission) return;
+      const y = top + 70 + i * 78;
+      const progress = today.progress[i] ?? 0;
+      const done = today.done[i] === true;
+      const name = this.add.text(left, y, mission.text, { ...TEXT, fontSize: '17px', strokeThickness: 3, wordWrap: { width: barWidth - 70 } }).setOrigin(0, 0);
+      const coins = this.add
+        .text(left + barWidth, y, done ? '✓' : `+${mission.coins}`, { ...TEXT, fontSize: '18px', strokeThickness: 3, color: done ? '#7dff9a' : '#ffe36b' })
+        .setOrigin(1, 0);
+      const g = this.add.graphics();
+      const barY = y + 44;
+      g.fillStyle(0x000000, 0.35).fillRoundedRect(left, barY, barWidth, 14, 7);
+      const share = Math.min(1, progress / mission.target);
+      if (share > 0) g.fillStyle(done ? 0x4caf50 : 0xe08a1e, 1).fillRoundedRect(left, barY, Math.max(14, barWidth * share), 14, 7);
+      const count = this.add
+        .text(left + barWidth, barY - 2, progressText(mission, progress), { ...TEXT, fontSize: '13px', strokeThickness: 3 })
+        .setOrigin(1, 1);
+      this.panelObjects.push(name, coins, g, count);
+    });
+    const wait = this.add
+      .text(width / 2, top + panelHeight - 78, `New missions in ${formatWait(msUntilUtcMidnight(new Date()))}`, { ...TEXT, fontSize: '15px', strokeThickness: 3 })
+      .setOrigin(0.5);
+    this.panelObjects.push(wait);
+  }
+
   private buildSettings(): void {
     const { width } = this.scale;
     const panelHeight = 380;
@@ -193,6 +238,9 @@ export class MenuScene extends Phaser.Scene {
     this.shields.setText(String(progress.shields));
     this.stars.setText(String(totalStars(progress)));
     this.daily.setLabel(this.dailyLabel());
+    const today = this.todaysMissions();
+    const done = today.done.filter(Boolean).length;
+    this.missions.setLabel(done === today.ids.length ? 'Missions  ·  all done ✓' : `Missions  ·  ${done} / ${today.ids.length}`);
     window.__GAME_STATE__ = {
       scene: 'Menu',
       nextRound: next,
@@ -200,6 +248,7 @@ export class MenuScene extends Phaser.Scene {
       shields: progress.shields,
       stars: totalStars(progress),
       panel: this.panel,
+      missions: { ids: [...today.ids], progress: [...today.progress], done },
       music: { running: this.music.running, layers: this.music.layerNames },
     };
   }
@@ -232,10 +281,11 @@ export class MenuScene extends Phaser.Scene {
     this.stars.setPosition(iconX + ICON_PX / 2 + 6, 92);
     this.settingsButton.setPosition(width - 16 - 60, 30);
 
-    this.play.setPosition(cx, cy - 80);
-    this.rounds.setPosition(cx - 72, cy);
-    this.shop.setPosition(cx + 72, cy);
-    this.daily.setPosition(cx, cy + 74);
+    this.play.setPosition(cx, cy - 110);
+    this.rounds.setPosition(cx - 72, cy - 30);
+    this.shop.setPosition(cx + 72, cy - 30);
+    this.daily.setPosition(cx, cy + 44);
+    this.missions.setPosition(cx, cy + 110);
     // Panels are built for one screen size.
     if (this.panel !== 'none') this.open(this.panel);
   }
@@ -254,11 +304,12 @@ export class MenuScene extends Phaser.Scene {
       this.shopTab = 'shields';
     }
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.shop, this.daily, this.settingsButton];
+    const menu = [this.play, this.rounds, this.shop, this.daily, this.missions, this.settingsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
     else if (panel === 'settings') this.buildSettings();
+    else if (panel === 'missions') this.buildMissions();
     this.refresh();
   }
 

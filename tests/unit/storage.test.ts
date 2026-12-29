@@ -30,6 +30,7 @@ describe('save', () => {
       progress: { ...save.progress, stars: [3, 2], coins: 40, shields: 2, owned: ['coral', 'mint'], equipped: { colour: 'mint', hat: null } },
       daily: { lastDay: '2026-12-28', streak: 3, lastCatches: 9, best: 14 },
       seen: ['move', 'echo'],
+      missions: { day: '2026-12-29', ids: ['catch-15', 'close-5', 'daily'], progress: [4, 5, 0], done: [false, true, false] },
     };
     expect(parseSave(JSON.stringify(good))).toEqual(good);
     const broken = parseSave(
@@ -42,6 +43,15 @@ describe('save', () => {
       }),
     );
     expect(broken.seen).toEqual(['move']);
+    expect(broken.missions).toEqual(save.missions);
+    const odd = (missions: unknown): unknown => parseSave(JSON.stringify({ version: SAVE_VERSION, missions })).missions;
+    expect(odd({ day: '2026-12-29', ids: ['catch-15', 'nope', 'daily'], progress: [1, 1, 1], done: [] })).toEqual(save.missions);
+    expect(odd({ day: '2026-12-29', ids: ['catch-15', 'close-5', 'daily'], progress: [99, -1, 'x'], done: [true] })).toEqual({
+      day: '2026-12-29',
+      ids: ['catch-15', 'close-5', 'daily'],
+      progress: [0, 0, 0],
+      done: [true, false, false],
+    });
     expect(broken.progress).toEqual({ ...save.progress, stars: [3, 0, 0, 0], coins: 0, shields: 0 });
     expect(broken.daily).toEqual(save.daily);
     expect(broken.settings).toEqual({ sound: true, music: true, vibration: false });

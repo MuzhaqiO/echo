@@ -23,3 +23,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-29 T29 First-time tutorial
 2026-12-29 T30 Settings panel
 2026-12-29 T31 Music
+2026-12-29 T32 Daily missions
