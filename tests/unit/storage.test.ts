@@ -112,3 +112,10 @@ describe('stepMusicVolume', () => {
     expect([stepMusicVolume(70, 1), stepMusicVolume(70, -1), stepMusicVolume(100, 1), stepMusicVolume(0, -1)]).toEqual([80, 60, 100, 0]);
   });
 });
+
+describe('saved badges', () => {
+  it('keeps known badge ids once each', () => {
+    const save = parseSave(JSON.stringify({ version: SAVE_VERSION, badges: ['first-star', 'nope', 'first-star', 7, 'hour'] }));
+    expect(save.badges).toEqual(['first-star', 'hour']);
+  });
+});

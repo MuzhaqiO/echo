@@ -14,6 +14,7 @@ import { Music } from '../objects/Music';
 import { PlayerLook } from '../objects/PlayerLook';
 import { Sfx } from '../objects/Sfx';
 import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
+import { badgeProgress, BADGES } from '../logic/achievements';
 import { favouritePower, formatPlayTime } from '../logic/stats';
 import { POWER_NAMES } from '../objects/PowerButton';
 import { findMission, missionsOn, progressText, type MissionState } from '../logic/missions';
@@ -21,7 +22,7 @@ import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
-type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges';
 type Toggle = 'sound' | 'music' | 'vibration';
 /** A first tap on Reset arms it for this long. */
 const RESET_ARMED_MS = 3_000;
@@ -55,6 +56,8 @@ export class MenuScene extends Phaser.Scene {
   private daily!: Button;
   private settingsButton!: Button;
   private statsButton!: Button;
+  private badgesButton!: Button;
+  private badgePage = 0;
   /** The last panel frame's height, to fit it on short screens. */
   private panelHeight = 0;
   private missions!: Button;
@@ -96,7 +99,8 @@ export class MenuScene extends Phaser.Scene {
     this.daily = new Button(this, '', { width: 270, height: 58, color: 0x9c5bd6, fontPx: 20 }, () =>
       this.scene.start('Play', { mode: 'daily' } satisfies PlayData),
     );
-    this.missions = new Button(this, '', { width: 270, height: 50, color: 0xe08a1e, fontPx: 20 }, () => this.open('missions'));
+    this.missions = new Button(this, '', { width: 130, height: 50, color: 0xe08a1e, fontPx: 18 }, () => this.open('missions'));
+    this.badgesButton = new Button(this, '', { width: 130, height: 50, color: 0x2e9e8f, fontPx: 18 }, () => this.open('badges'));
     this.statsButton = new Button(this, 'Stats', { width: 120, height: 40, color: 0x3d8bff, fontPx: 18 }, () => this.open('stats'));
     this.settingsButton = new Button(this, 'Settings', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.open('settings'));
 
@@ -263,7 +267,8 @@ export class MenuScene extends Phaser.Scene {
     this.daily.setLabel(this.dailyLabel());
     const today = this.todaysMissions();
     const done = today.done.filter(Boolean).length;
-    this.missions.setLabel(done === today.ids.length ? 'Missions  ·  all done ✓' : `Missions  ·  ${done} / ${today.ids.length}`);
+    this.missions.setLabel(done === today.ids.length ? 'Missions ✓' : `Missions ${done}/${today.ids.length}`);
+    this.badgesButton.setLabel(`Badges ${this.store.save.badges.length}/${BADGES.length}`);
     window.__GAME_STATE__ = {
       scene: 'Menu',
       nextRound: next,
@@ -309,7 +314,8 @@ export class MenuScene extends Phaser.Scene {
     this.rounds.setPosition(cx - 72, cy - 30);
     this.shop.setPosition(cx + 72, cy - 30);
     this.daily.setPosition(cx, cy + 44);
-    this.missions.setPosition(cx, cy + 110);
+    this.missions.setPosition(cx - 72, cy + 110);
+    this.badgesButton.setPosition(cx + 72, cy + 110);
     // Panels are built for one screen size.
     if (this.panel !== 'none') this.open(this.panel);
   }
@@ -328,13 +334,14 @@ export class MenuScene extends Phaser.Scene {
       this.shopTab = 'shields';
     }
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.shop, this.daily, this.missions, this.settingsButton, this.statsButton];
+    const menu = [this.play, this.rounds, this.shop, this.daily, this.missions, this.badgesButton, this.settingsButton, this.statsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
     else if (panel === 'settings') this.buildSettings();
     else if (panel === 'missions') this.buildMissions();
     else if (panel === 'stats') this.buildStats();
+    else if (panel === 'badges') this.buildBadges();
     if (panel !== 'none') this.fitPanel();
     this.refresh();
   }
@@ -371,6 +378,61 @@ export class MenuScene extends Phaser.Scene {
       box.add(placed);
     }
     this.panelObjects = [dim, box];
+  }
+
+  private badgesPerPage(): { columns: number; rows: number } {
+    return this.scale.width >= 640 ? { columns: 2, rows: 4 } : { columns: 1, rows: 5 };
+  }
+
+  private buildBadges(): void {
+    const { width } = this.scale;
+    const { columns, rows } = this.badgesPerPage();
+    const perPage = columns * rows;
+    const pages = Math.ceil(BADGES.length / perPage);
+    this.badgePage = Math.min(this.badgePage, pages - 1);
+    const rowPx = 66;
+    const panelHeight = 70 + rows * rowPx + 104;
+    const panelWidth = columns === 2 ? Math.min(width - 24, 760) : Math.min(width - 24, 440);
+    const { top, bottom } = this.frame('Badges', panelHeight, panelWidth);
+    const gap = 26;
+    const cellWidth = (panelWidth - 40 - (columns - 1) * gap) / columns;
+    const save = this.store.save;
+    BADGES.slice(this.badgePage * perPage, (this.badgePage + 1) * perPage).forEach((badge, i) => {
+      const left = width / 2 - panelWidth / 2 + 20 + Math.floor(i / rows) * (cellWidth + gap);
+      const y = top + 66 + (i % rows) * rowPx;
+      const earned = save.badges.includes(badge.id);
+      const progress = badgeProgress(badge, save);
+      const name = this.add
+        .text(left, y, badge.name, { ...TEXT, fontSize: '17px', strokeThickness: 3, color: earned ? '#7dff9a' : '#ffffff' })
+        .setOrigin(0, 0);
+      const reward = this.add
+        .text(left + cellWidth, y, earned ? '✓' : `+${badge.coins}`, { ...TEXT, fontSize: '17px', strokeThickness: 3, color: earned ? '#7dff9a' : '#ffe36b' })
+        .setOrigin(1, 0);
+      const text = this.add.text(left, y + 21, badge.text, { ...TEXT, fontSize: '13px', strokeThickness: 3, color: '#d9d2f2' }).setOrigin(0, 0);
+      const g = this.add.graphics();
+      const barY = y + 42;
+      const barWidth = cellWidth - 84;
+      g.fillStyle(0x000000, 0.35).fillRoundedRect(left, barY, barWidth, 10, 5);
+      const share = progress / badge.target;
+      if (share > 0) g.fillStyle(earned ? 0x4caf50 : 0x2e9e8f, 1).fillRoundedRect(left, barY, Math.max(10, barWidth * share), 10, 5);
+      const shown = badge.id === 'hour' ? `${Math.floor(progress / 3600)} / 60 min` : `${progress} / ${badge.target}`;
+      const count = this.add.text(left + cellWidth, barY + 5, shown, { ...TEXT, fontSize: '12px', strokeThickness: 3 }).setOrigin(1, 0.5);
+      this.panelObjects.push(name, reward, text, g, count);
+    });
+    const arrowY = bottom - 92;
+    const prev = new Button(this, '<', { width: 52, height: 44, color: 0x2e9e8f }, () => this.turnBadges(-1)).setEnabled(this.badgePage > 0);
+    const next = new Button(this, '>', { width: 52, height: 44, color: 0x2e9e8f }, () => this.turnBadges(1)).setEnabled(this.badgePage < pages - 1);
+    prev.setPosition(width / 2 - 90, arrowY);
+    next.setPosition(width / 2 + 90, arrowY);
+    const label = this.add
+      .text(width / 2, arrowY, `${this.badgePage + 1} / ${pages}`, { ...TEXT, fontSize: '18px', strokeThickness: 4 })
+      .setOrigin(0.5);
+    this.panelObjects.push(prev, next, label);
+  }
+
+  private turnBadges(step: number): void {
+    this.badgePage = Math.max(0, this.badgePage + step);
+    this.open('badges');
   }
 
   private buildStats(): void {

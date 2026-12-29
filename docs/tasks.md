@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T40: Achievements
+Status: done
+Files: src/logic/achievements.ts, src/logic/save.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/achievements.test.ts, tests/unit/storage.test.ts
+Depends: T39
+Acceptance:
+- 20 badges with unique ids; `newBadges` returns those reached and not yet earned; a fresh save earns none.
+- Earned badges are saved by id (repaired in parseSave) and pay their coins once, with a pop, whenever stats are saved or a daily ends.
+- The Menu's "Badges k/20" button opens a paged list (2 columns of 4 on wide screens, 1 of 5 on narrow) with progress bars.
+Notes: From the improvement plan (2026-12-29).
+
 ## T39: Stats page
 Status: done
 Files: src/logic/stats.ts, src/logic/save.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/stats.test.ts

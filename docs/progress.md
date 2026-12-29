@@ -31,3 +31,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-29 T37 Superpowers
 2026-12-29 T38 Phones play sideways
 2026-12-29 T39 Stats page
+2026-12-29 T40 Achievements

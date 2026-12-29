@@ -1,0 +1,83 @@
+// Badges: each earned once when its number reaches its target, paying coins. Checked against the save.
+import type { Progress } from './progress';
+import type { DailyState } from './save';
+import type { Stats } from './stats';
+
+export interface BadgeFacts {
+  readonly stats: Stats;
+  readonly progress: Progress;
+  readonly daily: DailyState;
+}
+
+export interface Badge {
+  readonly id: string;
+  readonly name: string;
+  readonly text: string;
+  readonly target: number;
+  readonly coins: number;
+  /** How far along the save is (earned at `target`). */
+  readonly value: (facts: BadgeFacts) => number;
+}
+
+const roundsCleared = (f: BadgeFacts): number => f.progress.stars.length;
+const powersUsed = (f: BadgeFacts): number => f.stats.freezeUsed + f.stats.phaseUsed + f.stats.slowUsed + f.stats.magnetUsed;
+
+export const BADGES: readonly Badge[] = [
+  { id: 'first-star', name: 'First light', text: 'Catch your first star', target: 1, coins: 5, value: (f) => f.stats.catches },
+  { id: 'stars-100', name: 'Stargazer', text: 'Catch 100 stars', target: 100, coins: 20, value: (f) => f.stats.catches },
+  { id: 'stars-1000', name: 'Constellation', text: 'Catch 1,000 stars', target: 1_000, coins: 60, value: (f) => f.stats.catches },
+  { id: 'quick-25', name: 'Quick hands', text: 'Make 25 Quick! catches', target: 25, coins: 20, value: (f) => f.stats.quickCatches },
+  { id: 'close-50', name: 'Close shave', text: 'Get 50 Close! calls', target: 50, coins: 25, value: (f) => f.stats.nearMisses },
+  { id: 'round-5', name: 'Warming up', text: 'Clear round 5', target: 5, coins: 15, value: roundsCleared },
+  { id: 'round-10', name: 'Crowd control', text: 'Clear round 10', target: 10, coins: 30, value: roundsCleared },
+  { id: 'round-20', name: 'Echo chamber', text: 'Clear round 20', target: 20, coins: 50, value: roundsCleared },
+  {
+    id: 'three-star-10',
+    name: 'Perfectionist',
+    text: 'Get 3 stars on 10 rounds',
+    target: 10,
+    coins: 30,
+    value: (f) => f.progress.stars.filter((n) => n === 3).length,
+  },
+  { id: 'echoes-10', name: 'Haunted', text: 'Play on with 10 echoes at once', target: 10, coins: 25, value: (f) => f.stats.mostEchoes },
+  { id: 'echoes-20', name: 'Full house', text: 'Play on with 20 echoes at once', target: 20, coins: 50, value: (f) => f.stats.mostEchoes },
+  { id: 'run-25', name: 'Marathon', text: 'Catch 25 stars in one run', target: 25, coins: 40, value: (f) => f.stats.bestCatchStreak },
+  { id: 'daily-1', name: 'Daily habit', text: 'Play a daily challenge', target: 1, coins: 10, value: (f) => f.stats.dailiesPlayed },
+  {
+    id: 'daily-streak-7',
+    name: 'Week streak',
+    text: 'Play the daily 7 days in a row',
+    target: 7,
+    coins: 50,
+    value: (f) => Math.max(f.stats.bestDailyStreak, f.daily.streak),
+  },
+  { id: 'daily-20', name: 'Daily star', text: 'Catch 20 stars in a daily', target: 20, coins: 40, value: (f) => f.daily.best },
+  { id: 'power-1', name: 'Superpowered', text: 'Use a superpower', target: 1, coins: 10, value: powersUsed },
+  { id: 'power-25', name: 'Power user', text: 'Use 25 superpowers', target: 25, coins: 30, value: powersUsed },
+  {
+    id: 'all-powers',
+    name: 'Full kit',
+    text: 'Use every superpower once',
+    target: 4,
+    coins: 25,
+    value: (f) => [f.stats.freezeUsed, f.stats.phaseUsed, f.stats.slowUsed, f.stats.magnetUsed].filter((n) => n > 0).length,
+  },
+  { id: 'shield-1', name: 'Second chance', text: 'Save a run with a shield', target: 1, coins: 10, value: (f) => f.stats.shieldsUsed },
+  { id: 'hour', name: 'Devoted', text: 'Play for an hour', target: 60 * 60 * 60, coins: 40, value: (f) => f.stats.playTicks },
+];
+
+export const BADGE_IDS: readonly string[] = BADGES.map((b) => b.id);
+
+export function findBadge(id: string): Badge | undefined {
+  return BADGES.find((b) => b.id === id);
+}
+
+/** Progress toward a badge, capped at its target. */
+export function badgeProgress(badge: Badge, facts: BadgeFacts): number {
+  return Math.min(badge.target, Math.max(0, badge.value(facts)));
+}
+
+/** Badges the facts now reach that `earned` does not hold yet, in list order. */
+export function newBadges(earned: readonly string[], facts: BadgeFacts): Badge[] {
+  return BADGES.filter((b) => !earned.includes(b.id) && b.value(facts) >= b.target);
+}

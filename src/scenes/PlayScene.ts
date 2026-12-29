@@ -29,6 +29,7 @@ import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
 import type { Power } from '../logic/powers';
+import { newBadges } from '../logic/achievements';
 import { applyStats, type BestKey, type CountKey } from '../logic/stats';
 import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
@@ -68,6 +69,7 @@ const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
 const HUNTER_COLOR = '#ff8a8a';
 const MISSION_COLOR = '#ffe36b';
+const BADGE_COLOR = '#7dff9a';
 const MOVE_TO_START = 'Move to start';
 const POWER_STAT: Record<Power, CountKey> = { freeze: 'freezeUsed', phase: 'phaseUsed', slow: 'slowUsed', magnet: 'magnetUsed' };
 /** The body class that shows the "Rotate your phone" cover. */
@@ -491,6 +493,7 @@ export class PlayScene extends Phaser.Scene {
     this.bonusCoins = 0;
     const newBest = catches > this.store.save.daily.best;
     this.store.update((save) => ({ ...save, daily: finishScored(save.daily, catches), progress: addCoins(save.progress, coins) }));
+    this.awardBadges();
     const { best } = this.store.save.daily;
     return `${catches} ${plural}  ·  best ${best}  ·  streak ${streak}\n${newBest ? 'New best!  ' : ''}${coinText(coins)}`;
   }
@@ -802,6 +805,21 @@ export class PlayScene extends Phaser.Scene {
     this.pendingBest = {};
     const stats = applyStats(this.store.save.stats, changes);
     if (stats !== this.store.save.stats) this.store.update((save) => ({ ...save, stats }));
+    this.awardBadges();
+  }
+
+  /** Badges the save now reaches: saved and paid at once, each with a pop. */
+  private awardBadges(): void {
+    const earned = newBadges(this.store.save.badges, this.store.save);
+    if (earned.length === 0) return;
+    const coins = earned.reduce((sum, b) => sum + b.coins, 0);
+    this.store.update((save) => ({ ...save, badges: [...save.badges, ...earned.map((b) => b.id)], progress: addCoins(save.progress, coins) }));
+    earned.forEach((badge, i) => {
+      this.time.delayedCall(400 + i * 900, () => {
+        this.sfx.shield();
+        this.effects.pop(`Badge: ${badge.name}! +${badge.coins}`, this.scale.width / 2, this.hud.rowY - 110, BADGE_COLOR);
+      });
+    });
   }
 
   /** Saves the hunter time (and the stats) counted so far. */

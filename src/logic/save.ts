@@ -2,6 +2,7 @@
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
 import { DEFAULT_MUSIC_VOLUME, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP } from './config';
 import { findMission, NO_MISSIONS, type MissionState } from './missions';
+import { BADGE_IDS } from './achievements';
 import { NO_STATS, parseStats, type Stats } from './stats';
 import { HINT_IDS } from './tutorial';
 
@@ -35,6 +36,8 @@ export interface Save {
   readonly seen: readonly string[];
   readonly missions: MissionState;
   readonly stats: Stats;
+  /** Badges earned (ids from src/logic/achievements.ts): each pays once. */
+  readonly badges: readonly string[];
 }
 
 export function freshSave(): Save {
@@ -46,6 +49,7 @@ export function freshSave(): Save {
     seen: [],
     missions: NO_MISSIONS,
     stats: NO_STATS,
+    badges: [],
   };
 }
 
@@ -86,6 +90,11 @@ function parseProgress(value: unknown): Progress {
     owned,
     equipped,
   };
+}
+
+/** The known ids in a saved list, once each. */
+function knownIds(raw: unknown, known: readonly string[]): string[] {
+  return Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === 'string' && known.includes(id)))] : [];
 }
 
 /** A saved music volume, snapped to the steps; the default when broken. */
@@ -150,6 +159,7 @@ export function parseSave(text: string | null): Save {
     },
     missions: parseMissions(raw.missions),
     stats: parseStats(raw.stats),
+    badges: knownIds(raw.badges, BADGE_IDS),
     seen: Array.isArray(raw.seen) ? [...new Set(raw.seen.filter((id): id is string => typeof id === 'string' && (HINT_IDS as readonly string[]).includes(id)))] : [],
   };
 }
