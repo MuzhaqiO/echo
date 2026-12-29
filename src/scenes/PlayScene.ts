@@ -5,6 +5,8 @@ import {
   CAMPAIGN_SEED,
   CHASER_MIN_GHOSTS,
   GHOST_PHASE_IN_TICKS,
+  HINT_EVERY,
+  HINT_TICKS,
   HIT_STOP_MS,
   POP_COINS,
   ROUND_CLEAR_MS,
@@ -24,7 +26,7 @@ import { fieldFor } from '../logic/fields';
 import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
-import { Arena, type GhostView } from '../objects/Arena';
+import { Arena, type GhostView, type HintDot } from '../objects/Arena';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
 import { Controls } from '../objects/Controls';
@@ -106,7 +108,14 @@ export class PlayScene extends Phaser.Scene {
     warning: false,
     blink: false,
     spawns: [] as Vec[],
+    hints: [] as HintDot[],
+    hintCount: 0,
+    killer: null as number | null,
+    killerPath: null as Vec[] | null,
+    killedMs: 0,
   };
+  /** Scene time of the last death by a ghost, in ms. */
+  private killedAt = 0;
   private readonly ghostFrom: MutableVec = { x: 0, y: 0 };
   /** The run and ghost count view.spawns was taken for: they only change when a ghost is added. */
   private spawnsOf: { run: Run | null; ghosts: number } = { run: null, ghosts: -1 };
@@ -235,7 +244,14 @@ export class PlayScene extends Phaser.Scene {
       if (caught) this.sfx.caught();
       else this.sfx.missed();
       this.effects.vibrate(VIBRATE_DEATH_MS, settings.vibration);
-      const title = caught ? 'Caught by your echo' : "Time's up!";
+      const killer = result.death.ghost;
+      const byHunter = killer !== null && killer === this.run.chaser;
+      const title = byHunter ? 'Caught by the hunter' : caught ? 'Caught by your echo' : "Time's up!";
+      if (killer !== null) {
+        this.view.killer = killer;
+        this.view.killerPath = this.run.ghostPath(killer);
+        this.killedAt = this.time.now;
+      }
       // Frozen for the hit-stop first; then the shake, the banner and the choice buttons.
       this.enter('dead', HIT_STOP_MS);
       if (this.mode === 'rounds') {
@@ -322,6 +338,7 @@ export class PlayScene extends Phaser.Scene {
     this.arena.setField(shape);
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
+    this.clearKiller();
     this.bonusCoins = 0;
     this.shieldsUsed = 0;
     this.deathBanner = null;
@@ -363,6 +380,7 @@ export class PlayScene extends Phaser.Scene {
     this.arena.setField(field);
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
+    this.clearKiller();
     this.bonusCoins = 0;
     this.shieldsUsed = 0;
     this.deathBanner = null;
@@ -474,6 +492,7 @@ export class PlayScene extends Phaser.Scene {
     this.store.update((save) => ({ ...save, progress }));
     this.shieldsUsed += 1;
     this.run.revive();
+    this.clearKiller();
     this.sfx.shield();
     this.showChoice(false);
     this.hud.hideBanner();
@@ -570,6 +589,8 @@ export class PlayScene extends Phaser.Scene {
     view.timeLeft = run.cleared ? null : timeLeft(run.over ? run.tick + 1 : run.tick);
     view.warning = !run.cleared && inWarning(run.tick);
     view.blink = run.graceLeft > 0;
+    view.killedMs = this.time.now - this.killedAt;
+    this.fillHints(last);
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });
     // The next echo's spot moves only when a loop starts or a revive restarts it.
     if (run !== this.spawnsOf.run || run.ghostCount !== this.spawnsOf.ghosts || run.tick <= 1) {
@@ -593,6 +614,34 @@ export class PlayScene extends Phaser.Scene {
     const { progress } = this.store.save;
     // Pop coins count at once, though they are saved when the attempt ends.
     this.hud.wallet(progress.coins + this.bonusCoins, progress.shields);
+  }
+
+  private clearKiller(): void {
+    this.view.killer = null;
+    this.view.killerPath = null;
+  }
+
+  /** Dots where each replaying ghost will be over the next HINT_TICKS, while the run is live. */
+  private fillHints(last: number): void {
+    const { run, view } = this;
+    let n = 0;
+    const live = run.alive && !run.cleared && (this.phase === 'playing' || this.phase === 'intro' || this.phase === 'paused');
+    if (live) {
+      for (let i = 0; i < run.ghostCount; i++) {
+        if (i === run.chaser) continue;
+        for (let k = HINT_EVERY; k <= HINT_TICKS; k += HINT_EVERY) {
+          let dot = view.hints[n];
+          if (!dot) {
+            dot = { x: 0, y: 0, fade: 1 };
+            view.hints.push(dot);
+          }
+          run.ghostPosition(i, last + k, dot);
+          dot.fade = 1 - (0.75 * k) / HINT_TICKS;
+          n += 1;
+        }
+      }
+    }
+    view.hintCount = n;
   }
 
   /** Writes the point `alpha` of the way from `from` to `to` into `out`, which may be `to`. */

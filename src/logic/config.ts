@@ -55,6 +55,12 @@ export const ROUND_CLEAR_MS = 1_800;
 /** Ghost opacity once solid, and while phasing in (harmless). */
 export const GHOST_SOLID_ALPHA = 0.85;
 export const GHOST_PHASE_IN_ALPHA = 0.35;
+/** Path hints: dots where each replaying ghost will be, every HINT_EVERY ticks up to HINT_TICKS ahead. */
+export const HINT_TICKS = 60;
+export const HINT_EVERY = 6;
+export const HINT_ALPHA = 0.4;
+/** After a death the killer's path shows this long, fading out. */
+export const KILLER_PATH_MS = 1_600;
 /** Ghosts bob up and down by this share of their radius (drawing only). */
 export const GHOST_BOB_FRACTION = 0.08;
 /** Star pickup pitch: this many Hz on the first catch of a round, one semitone higher per catch. */

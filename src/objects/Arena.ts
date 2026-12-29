@@ -10,7 +10,9 @@ import {
   GHOST_PHASE_IN_ALPHA,
   GHOST_RADIUS,
   GHOST_SOLID_ALPHA,
+  HINT_ALPHA,
   HUD_BAND_PX,
+  KILLER_PATH_MS,
   SPARK_RADIUS,
 } from '../logic/config';
 import type { FieldShape } from '../logic/fields';
@@ -43,6 +45,8 @@ const TIMER_TRACK_COLOR = 0x1b1530;
 /** The chasing ghost is drawn dark, over a pulsing red ring: no player colour looks like it. */
 const CHASER_TINT = 0x4b3b78;
 const CHASER_RING_COLOR = 0xff3b5c;
+const KILLER_COLOR = 0xff2d55;
+const KILLER_EDGE_COLOR = 0xffffff;
 const SPAWN_MARK_COLOR = 0x1b1530;
 const SPAWN_MARK_ALPHA = 0.4;
 const SPAWN_MARK_DASHES = 8;
@@ -52,6 +56,11 @@ export interface GhostView extends MutableVec {
   solid: boolean;
   /** Hunts the player instead of replaying its path. */
   chasing: boolean;
+}
+
+/** One dot of a ghost's path hint; `fade` is 1 for the nearest, less further ahead. */
+export interface HintDot extends MutableVec {
+  fade: number;
 }
 
 export interface ArenaView {
@@ -65,8 +74,15 @@ export interface ArenaView {
   readonly warning: boolean;
   /** Shield grace after a revive: the player blinks. */
   readonly blink: boolean;
-  /** Where the replaying ghosts start their paths: a dashed ring each. */
+  /** Where the next echo will appear: a dashed ring. */
   readonly spawns: readonly Vec[];
+  /** Path hints: the first `hintCount` dots are drawn. */
+  readonly hints: readonly HintDot[];
+  readonly hintCount: number;
+  /** After a death by a ghost: its index, its whole path, and ms since the death. */
+  readonly killer: number | null;
+  readonly killerPath: readonly Vec[] | null;
+  readonly killedMs: number;
 }
 
 export class Arena {
@@ -84,6 +100,9 @@ export class Arena {
   /** The timer's line on screen: the middle of the outer border. */
   private timerLine: Phaser.Math.Vector2[] = [];
   private readonly timerPart: Phaser.Math.Vector2[] = [];
+  /** The killer path last converted to screen points, and those points. */
+  private killerPathOf: readonly Vec[] | null = null;
+  private killerLine: Phaser.Math.Vector2[] = [];
   private playerPx = 0;
   /** Scene time of the last catch pop, in ms. */
   private poppedAt = -Infinity;
@@ -122,6 +141,7 @@ export class Arena {
     const ghostPx = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
     for (const ghost of this.ghosts) ghost.setDisplaySize(ghostPx, ghostPx);
     this.layoutTimer();
+    this.killerPathOf = null;
   }
 
   /** The field's shape, for the timer line along its edge. */
@@ -186,6 +206,8 @@ export class Arena {
       this.ghosts.push(this.scene.add.image(0, 0, GHOST_TEXTURE).setDisplaySize(size, size).setTint(this.ghostTint));
     }
     this.drawSpawns(view.spawns);
+    this.drawHints(view.hints, view.hintCount);
+    this.drawKillerPath(view.killerPath, view.killedMs);
     const bobPx = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
     for (let i = 0; i < this.ghosts.length; i++) {
       const image = this.ghosts[i]!; // i is below the length
@@ -200,6 +222,7 @@ export class Arena {
         .setAlpha(position.solid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA)
         .setTint(position.chasing ? CHASER_TINT : this.ghostTint);
       if (position.chasing) this.drawHunterRing(x, this.placeY(position), position.solid, timeMs);
+      if (i === view.killer) this.drawKillerRing(x, this.placeY(position), timeMs);
     }
   }
 
@@ -213,6 +236,40 @@ export class Arena {
     if (timeLeft <= 0) return;
     const part = partOfOutline(this.timerLine, timeLeft, this.timerPart);
     g.lineStyle(width, warning ? TIMER_WARN_COLOR : TIMER_COLOR, 0.95).strokePoints(part, false, false);
+  }
+
+  /** Small dots ahead of each replaying ghost: where it will be in the next second. */
+  private drawHints(dots: readonly HintDot[], count: number): void {
+    const radius = Math.max(2, this.toPx(GHOST_RADIUS) * 0.28);
+    for (let i = 0; i < count; i++) {
+      const dot = dots[i];
+      if (!dot) break;
+      this.marks.fillStyle(SPAWN_MARK_COLOR, HINT_ALPHA * dot.fade).fillCircle(this.placeX(dot), this.placeY(dot), radius);
+    }
+  }
+
+  /** The killer's whole path, fading out over KILLER_PATH_MS. */
+  private drawKillerPath(path: readonly Vec[] | null, killedMs: number): void {
+    if (!path || path.length < 2 || killedMs >= KILLER_PATH_MS) return;
+    if (path !== this.killerPathOf) {
+      this.killerPathOf = path;
+      this.killerLine = path.map((p) => new Phaser.Math.Vector2(this.placeX(p), this.placeY(p)));
+    }
+    const fade = 1 - killedMs / KILLER_PATH_MS;
+    this.marks.lineJoin('round');
+    const width = Math.max(3, this.toPx(GHOST_RADIUS) * 0.45);
+    this.marks.lineStyle(width * 1.8, KILLER_EDGE_COLOR, 0.5 * fade).strokePoints(this.killerLine, false, false);
+    this.marks.lineStyle(width, KILLER_COLOR, 0.9 * fade).strokePoints(this.killerLine, false, false);
+    this.marks.lineJoin();
+  }
+
+  /** A bright ring around the ghost that caught the player. */
+  private drawKillerRing(x: number, y: number, timeMs: number): void {
+    const radius = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * 1.3;
+    const beat = 0.5 + 0.5 * Math.abs(Math.sin(timeMs * 0.01));
+    const width = Math.max(3, radius * 0.22);
+    this.marks.lineStyle(width * 1.8, KILLER_EDGE_COLOR, 0.8).strokeCircle(x, y, radius * (1 + 0.2 * beat));
+    this.marks.lineStyle(width, KILLER_COLOR, 1).strokeCircle(x, y, radius * (1 + 0.2 * beat));
   }
 
   /** A red ring under the chaser, pulsing while it can kill. */

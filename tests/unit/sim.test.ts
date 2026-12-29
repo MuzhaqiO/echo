@@ -327,3 +327,15 @@ describe('simulate', () => {
     expect(simulate(1, repeat(STILL, 481), dead)).toMatchObject({ valid: false, index: 480 });
   });
 });
+
+describe('ghost paths', () => {
+  it('gives a ghost its whole path, frame by frame', () => {
+    const run = createRun(1, THREE);
+    play(run, TO_FIRST);
+    const path = run.ghostPath(0);
+    expect(path).toHaveLength(34);
+    expect(path[0]).toEqual({ x: 110, y: 0 });
+    expect(path[33]).toEqual({ x: 3_740, y: 0 });
+    expect(() => run.ghostPath(1)).toThrow(RangeError);
+  });
+});

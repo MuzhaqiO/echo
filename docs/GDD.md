@@ -35,7 +35,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on the racetrack, round the infield by lane waypoints when it cannot see the dot).
 - When picked it stops where it is, waits there for the 20 phase-in ticks (harmless), then hunts. It keeps its position through catches.
 - Speed: 60 % of the player's speed with 5-9 ghosts, 70 % with 10-14, 80 % from 15.
-- A dashed ring marks where the next echo will appear (the start of this loop's path); there is none when that echo will be the hunter, or in the goal loop. The killer of a death is reported (`death.ghost`). The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
+- A dashed ring marks where the next echo will appear (the start of this loop's path); there is none when that echo will be the hunter, or in the goal loop. The killer of a death is reported (`death.ghost`): it gets a red ring and its whole path flashes for 1.6 s; the title says "Caught by the hunter" when it was the hunter. While playing, faint dots show where each replaying ghost will be over the next second (every 6 ticks); the hunter has none. The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
 
 ## Progress and economy (numbers in config.ts)
 - **Stars:** 1 for a clear, 2 for a clear without a shield, 3 for that plus spark ticks <= 240 x (N + 1) in round N (4 s per catch). A round keeps its best. The intro shows the 3-star time, the clear banner your time against it.

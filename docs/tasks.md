@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T28: Who killed you and path hints
+Status: done
+Files: src/logic/sim.ts, src/logic/config.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/sim.test.ts
+Depends: T27
+Acceptance:
+- On a death by a ghost, that ghost gets a red ring and its path shows as a red line fading over KILLER_PATH_MS; a hunter kill reads "Caught by the hunter".
+- While the run is live (intro, play, pause) each replaying ghost shows HINT_TICKS / HINT_EVERY fading dots ahead of it; the hunter shows none; drawing allocates nothing per frame after the pool fills.
+Notes: From the improvement plan (2026-12-29).
+
 ## T27: Pause
 Status: done
 Files: src/scenes/PlayScene.ts, src/global.d.ts

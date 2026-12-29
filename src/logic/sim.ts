@@ -213,6 +213,20 @@ export class Run {
     return index === this.#chaser ? ROUND_TICKS : path.length / 2;
   }
 
+  /**
+   * Ghost `index`'s whole path, frame by frame; for the chaser, where it went this loop up to the
+   * current tick. For showing a killer: it allocates.
+   */
+  ghostPath(index: number): Vec[] {
+    if (index === this.#chaser) {
+      const upTo = Math.min(this.#tick, ROUND_TICKS - 1);
+      return Array.from({ length: upTo + 1 }, (_, t) => ({ x: this.#trail[t * 2] ?? 0, y: this.#trail[t * 2 + 1] ?? 0 }));
+    }
+    const path = this.#ghosts[index];
+    if (!path) throw new RangeError(`no ghost ${index}`);
+    return Array.from({ length: path.length / 2 }, (_, f) => ({ x: path[f * 2] ?? 0, y: path[f * 2 + 1] ?? 0 }));
+  }
+
   /** Ticks since ghost `index` appeared, at `tick` of the current loop (later ticks too). */
   ghostAge(index: number, tick: number): number {
     return this.#loopStart + tick - (this.#born[index] ?? 0);
