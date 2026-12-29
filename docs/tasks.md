@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T38: Phones play sideways
+Status: done
+Files: index.html, public/manifest.webmanifest, src/scenes/PlayScene.ts, src/objects/PowerButton.ts, src/global.d.ts
+Depends: T37
+Acceptance:
+- A touch screen with a coarse pointer, taller than wide, in Play: the run pauses and the "Rotate your phone" cover shows; sideways it hides, and Resume plays on. Resume is refused while upright.
+- Desktop windows, even narrow ones, are never covered; the manifest asks for landscape.
+- In a short landscape screen the power button sits above the right resting stick.
+Notes: From playtest feedback (2026-12-29).
+
 ## T37: Superpowers
 Status: done
 Files: src/logic/powers.ts, src/logic/sim.ts, src/logic/config.ts, src/logic/tutorial.ts, src/objects/PowerButton.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/powers.test.ts, tests/unit/sim.test.ts, tests/unit/tutorial.test.ts

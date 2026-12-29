@@ -68,6 +68,8 @@ const CLOSE_COLOR = '#9ff0ff';
 const HUNTER_COLOR = '#ff8a8a';
 const MISSION_COLOR = '#ffe36b';
 const MOVE_TO_START = 'Move to start';
+/** The body class that shows the "Rotate your phone" cover. */
+const ROTATE_CLASS = 'rotate-phone';
 
 /** A 0xRRGGBB colour as the '#rrggbb' text styles take. */
 function hexColor(color: number): string {
@@ -197,12 +199,26 @@ export class PlayScene extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.BLUR, this.pause, this);
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.pause, this);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
+      document.body.classList.remove(ROTATE_CLASS);
       this.music.destroy();
       this.sfx.destroy();
     });
 
+    this.checkRotation();
     this.draw();
     window.__GAME_READY__ = true;
+  }
+
+  /** A phone held upright: play needs it turned sideways. */
+  private upright(): boolean {
+    return this.sys.game.device.input.touch && window.matchMedia('(pointer: coarse)').matches && this.scale.height > this.scale.width;
+  }
+
+  /** Upright, the run pauses and the page's "Rotate your phone" cover shows (index.html). */
+  private checkRotation(): void {
+    const upright = this.upright();
+    document.body.classList.toggle(ROTATE_CLASS, upright);
+    if (upright) this.pause();
   }
 
   override update(): void {
@@ -567,7 +583,7 @@ export class PlayScene extends Phaser.Scene {
 
   /** Back to where the pause stopped: the intro starts again, play goes on from the same tick. */
   private resume(): void {
-    if (this.phase !== 'paused') return;
+    if (this.phase !== 'paused' || this.upright()) return;
     this.music.setPlaying(true);
     this.showChoice(false);
     this.controls.discard();
@@ -647,7 +663,9 @@ export class PlayScene extends Phaser.Scene {
 
   private onResize(size: Phaser.Structs.Size): void {
     this.layout(size.width, size.height);
+    this.checkRotation();
     this.draw();
+    this.publishState();
   }
 
   private layout(width: number, height: number): void {
@@ -837,6 +855,7 @@ export class PlayScene extends Phaser.Scene {
       spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
       music: { running: this.music.running, layers: this.music.layerNames },
+      rotate: document.body.classList.contains(ROTATE_CLASS),
       power: { held: run.heldPower, streak: run.streak, active: run.activePower?.power ?? null },
       // Where each ghost is this tick (frame of its path, and whether it can kill), for tests.
       echoes: Array.from({ length: run.ghostCount }, (_, i) => ({

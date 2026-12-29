@@ -1,12 +1,14 @@
 // The superpower button: streak pips while earning, the held power ready to tap, and the time left while it runs.
 import Phaser from 'phaser';
-import { POWER_STREAK } from '../logic/config';
+import { POWER_STREAK, STICK_RADIUS_PX } from '../logic/config';
 import { powerTicks, type Power } from '../logic/powers';
 import { FONT, STROKE } from './Hud';
 
 const DEPTH = 30;
 const RADIUS = 34;
 const PIP_GAP = 16;
+/** The resting joystick's top above the bottom edge: its diameter plus its gap (Joystick.ts). */
+const CORNER_CLEARANCE = STICK_RADIUS_PX * 2 + 26 + 8;
 
 export const POWER_NAMES: Record<Power, string> = { freeze: 'Freeze', phase: 'Ghost walk', slow: 'Slow-mo', magnet: 'Magnet' };
 export const POWER_COLORS: Record<Power, number> = { freeze: 0x5fd4ff, phase: 0xb98cff, slow: 0x7c8cff, magnet: 0xffc93c };
@@ -47,7 +49,8 @@ export class PowerButton {
     const landscape = width > height;
     const side = (width - arenaRadiusPx * 2) / 2;
     this.x = landscape ? width - Math.max(RADIUS + 18, side / 2) : width / 2;
-    this.y = landscape ? height / 2 + 40 : height - RADIUS - 46;
+    // In landscape, above the resting stick in the corner (its top is CORNER_CLEARANCE up), label included.
+    this.y = landscape ? Math.min(height / 2 + 40, height - CORNER_CLEARANCE - RADIUS - 30) : height - RADIUS - 46;
     this.hit.setPosition(this.x, this.y);
     this.label.setPosition(this.x, this.y + RADIUS + 6);
   }

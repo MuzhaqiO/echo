@@ -31,6 +31,9 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 4. **Daily challenge:** one scored endless run a day on the UTC daily seed, no shields, a day streak; unscored practice on the same seed.
 5. **Cosmetics:** player colours and hats bought with coins or unlocked by total stars.
 
+## Phones play sideways
+- On a touch phone held upright, Play pauses and a "Rotate your phone" cover shows; turned sideways the cover goes and Resume carries on (Resume is refused while upright). The Menu works either way; a desktop window of any shape is never covered. The installed app (manifest) opens in landscape.
+
 ## Superpowers
 - 3 catches in a row each within 4 s of its loop (POWER_CATCH_TICKS 240) earn a power, picked by the run's seed (the same in every replay); a slower catch ends the streak, and so does a revive. One is held at a time; the streak only builds while none is held.
 - It waits on a button (bottom middle in portrait, right side in landscape; Space on a keyboard) until the player uses it; only one runs at a time.
