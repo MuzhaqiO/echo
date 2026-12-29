@@ -153,6 +153,17 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T26: Ghosts keep moving
+Status: done
+Files: src/logic/ghostTime.ts, src/logic/sim.ts, src/logic/fields.ts, src/logic/config.ts, src/scenes/PlayScene.ts, tests/unit/ghostTime.test.ts, tests/unit/sim.test.ts, tests/unit/chaser.test.ts, tests/unit/seed.test.ts
+Depends: T25
+Acceptance:
+- Ghosts keep going through a catch and walk their path back and forth: no ghost moves more than one step a tick, ever.
+- A new echo is harmless for 20 ticks after it appears; the hunter waits 20 ticks where it is picked and keeps its position through catches.
+- One ring marks where the next echo will appear (none when it will be the hunter or in the goal loop); a death names the ghost that touched you.
+- The racetrack moves to round 3 (then every 6th), so round 5 brings the hunter alone; the daily seed prefix is echo-v2.
+Notes: From playtest feedback (2026-12-29).
+
 ## T25: Field shapes, the hunter and spawn rings
 Status: done
 Files: src/logic/fields.ts, src/logic/chaser.ts, src/logic/sim.ts, src/logic/sparks.ts, src/logic/safeSpot.ts, src/objects/fieldOutlines.ts, src/objects/Backdrop.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/fields.test.ts, tests/unit/chaser.test.ts

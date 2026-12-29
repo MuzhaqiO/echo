@@ -32,7 +32,7 @@ export const REVIVE_GRID_STEP = 1_100;
 export const SPARK_MIN_DISTANCE = 5_000;
 export const SPARK_PLACEMENT_ATTEMPTS = 64;
 export const DAILY_ATTEMPTS = 3;
-export const DAILY_SEED_PREFIX = 'echo-v1-';
+export const DAILY_SEED_PREFIX = 'echo-v2-';
 /** Seed of the round campaign: every player sees the same sparks in round N (via roundSeed). */
 export const CAMPAIGN_SEED = 0x4543_484f;
 

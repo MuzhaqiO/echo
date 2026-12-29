@@ -48,14 +48,34 @@ describe('loops and ghosts', () => {
     expect(run.ghostPosition(0, 33)).toEqual({ x: 3_740, y: 0 });
   });
 
-  it('replays a shorter ghost from the start, harmless for 20 ticks after each start', () => {
+  it('walks a shorter ghost back along its path, harmless only for 20 ticks after it appears', () => {
     const run = createRun(1, THREE);
     play(run, TO_FIRST);
-    expect(run.ghostPosition(0, 34)).toEqual({ x: 110, y: 0 });
-    expect(run.ghostPosition(0, 70)).toEqual(run.ghostPosition(0, 2));
-    expect([0, 19, 20, 33, 34, 53, 54].map((t) => run.ghostFrame(0, t))).toEqual([0, 19, 20, 33, 0, 19, 20]);
-    expect([0, 19, 20, 33, 34, 53, 54].map((t) => run.ghostSolid(0, t))).toEqual([false, false, true, true, false, false, true]);
+    expect(run.ghostPosition(0, 34)).toEqual({ x: 3_630, y: 0 });
+    expect(run.ghostPosition(0, 66 + 2)).toEqual(run.ghostPosition(0, 2));
+    expect([0, 19, 20, 33, 34, 35, 66, 67].map((t) => run.ghostFrame(0, t))).toEqual([0, 19, 20, 33, 32, 31, 0, 1]);
+    expect([0, 19, 20, 33, 34, 66, 67].map((t) => run.ghostSolid(0, t))).toEqual([false, false, true, true, true, true, true]);
     expect(() => run.ghostLength(1)).toThrow(RangeError);
+  });
+
+  it('keeps every ghost moving through a catch, never jumping', () => {
+    const run = createRun(1, THREE);
+    const seen: Vec[][] = [];
+    for (const input of [...TO_FIRST, ...TO_SECOND, ...TO_THIRD, ...repeat(STILL, 200)]) {
+      step(run, input);
+      if (!run.alive) break;
+      // Positions at the next tick to simulate: one tick later each step, across catches too.
+      seen.push(Array.from({ length: run.ghostCount }, (_, i) => run.ghostPosition(i, run.tick)));
+    }
+    for (let t = 1; t < seen.length; t++) {
+      const now = seen[t] ?? [];
+      const before = seen[t - 1] ?? [];
+      now.forEach((p, i) => {
+        const q = before[i];
+        if (q) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeLessThanOrEqual(110 * Math.SQRT2);
+      });
+    }
+    expect(seen.at(-1)).toHaveLength(3);
   });
 
   it('writes the ghost position into the given object', () => {
@@ -92,7 +112,7 @@ describe('death and pickup', () => {
     play(run, [...repeat(LEFT, 7), ...repeat(STILL, 13)]); // ticks 0 to 19, on the ghost from tick 6
     expect([run.alive, run.tick]).toEqual([true, 20]);
     const result = step(run, STILL);
-    expect(result?.death).toEqual({ cause: 'ghost', loop: 2, tick: 20 });
+    expect(result?.death).toEqual({ cause: 'ghost', loop: 2, tick: 20, ghost: 0 });
     expect(run.alive).toBe(false);
     expect(step(run, STILL)).toBeNull();
     expect(run.inputLog).toHaveLength(47 + 21);
@@ -107,8 +127,9 @@ describe('death and pickup', () => {
       });
     // 770 from the ghost: within 1 100 from tick 20 on, when it turns solid; once only.
     expect(near(repeat(STILL, 21))).toEqual([20]);
-    // Away while it walks right, back before it restarts at tick 47 and turns solid at tick 67.
-    expect(near([...repeat(RIGHT, 12), ...repeat(STILL, 14), ...repeat(LEFT, 10), ...repeat(STILL, 11)])).toEqual([67]);
+    // Away while it walks right to its path end (tick 46: a new pass), then back with it as it
+    // walks home: 1 320 apart until it stands at the origin, within 1 100 at tick 56.
+    expect(near([...repeat(RIGHT, 12), ...repeat(STILL, 14), ...repeat(LEFT, 10), ...repeat(STILL, 11)])).toEqual([56]);
     expect(run.alive).toBe(true);
     // Walking into it is a hit, not a near miss.
     const hit = withGhostAtOrigin();
@@ -120,7 +141,7 @@ describe('death and pickup', () => {
   it('revives after a ghost death at the next tick, keeping the ghosts, far from them', () => {
     const run = withGhostAtOrigin();
     play(run, [...repeat(LEFT, 7), ...repeat(STILL, 14)]);
-    expect(run.death).toEqual({ cause: 'ghost', loop: 2, tick: 20 });
+    expect(run.death).toEqual({ cause: 'ghost', loop: 2, tick: 20, ghost: 0 });
     run.revive();
     expect([run.alive, run.loop, run.tick, run.ghostCount, run.graceLeft]).toEqual([true, 2, 21, 1, REVIVE_GRACE_TICKS]);
     expect(run.revives).toEqual([{ loop: 2, tick: 20, input: 68 }]);
@@ -151,7 +172,7 @@ describe('death and pickup', () => {
   it('revives after a missed spark with the loop clock at tick 0', () => {
     const run = createRun(1, sparks({ x: 4_400, y: 0 }, { x: 8_000, y: 0 }));
     play(run, [...TO_FIRST, ...repeat(DOWN, 10), ...repeat(STILL, 470)]); // off the ghost's line
-    expect(run.death).toEqual({ cause: 'missed-spark', loop: 2, tick: 479 });
+    expect(run.death).toEqual({ cause: 'missed-spark', loop: 2, tick: 479, ghost: null });
     run.revive();
     expect([run.alive, run.loop, run.tick, run.ghostCount]).toEqual([true, 2, 0, 1]);
     play(run, repeat(STILL, 479));
@@ -160,7 +181,7 @@ describe('death and pickup', () => {
     expect(run.death?.cause).toBe('missed-spark');
   });
 
-  it('makes a ghost harmless for 20 ticks after it replays a revive teleport', () => {
+  it('makes a ghost harmless for 20 ticks on both sides of a revive teleport it replays', () => {
     const run = withGhostAtOrigin(sparks({ x: 1_500, y: 0 }, { x: -8_000, y: 0 }, { x: 8_000, y: 8_000 }));
     play(run, [...repeat(LEFT, 7), ...repeat(STILL, 14)]);
     run.revive();
@@ -172,8 +193,12 @@ describe('death and pickup', () => {
       step(run, { x: Math.max(-110, Math.min(110, dx)), y: Math.max(-110, Math.min(110, dy)) });
     }
     expect([run.loop, run.ghostCount]).toEqual([3, 2]);
-    expect([jump - 1, jump, jump + 19, jump + 20].map((t) => run.ghostSolid(1, t))).toEqual([true, false, false, true]);
-    expect([19, 20].map((t) => run.ghostSolid(1, t))).toEqual([false, true]);
+    // Loop 3 started when ghost 1 appeared, so its frame is the tick on the way out
+    // (frame 0 is still its phase-in).
+    expect([jump - 21, jump - 20, jump, jump + 19, jump + 20].map((t) => run.ghostSolid(1, t))).toEqual([false, false, false, false, true]);
+    // And on the way back: frame f again at tick 2 (L - 1) - f.
+    const back = (frame: number): number => 2 * (run.ghostLength(1) - 1) - frame;
+    expect([jump + 20, jump + 19, jump - 20, jump - 21].map((f) => run.ghostSolid(1, back(f)))).toEqual([true, false, false, true]);
   });
 
   it('refuses to revive a live or cleared run, and replays revives', () => {
@@ -207,7 +232,7 @@ describe('death and pickup', () => {
     // The loop 2 spark sits on the ghost: in reach (749 to 639) only on tick 20, when the ghost turns solid.
     const run = withGhostAtOrigin(sparks({ x: 1_500, y: 0 }, ORIGIN));
     play(run, [{ x: -21, y: 0 }, ...repeat(STILL, 19), LEFT]);
-    expect(run.death).toEqual({ cause: 'ghost', loop: 2, tick: 20 });
+    expect(run.death).toEqual({ cause: 'ghost', loop: 2, tick: 20, ghost: 0 });
     expect(run.ghostCount).toBe(1);
   });
 
@@ -216,7 +241,7 @@ describe('death and pickup', () => {
     play(run, repeat(STILL, 479));
     expect(run.alive).toBe(true);
     step(run, STILL);
-    expect(run.death).toEqual({ cause: 'missed-spark', loop: 1, tick: 479 });
+    expect(run.death).toEqual({ cause: 'missed-spark', loop: 1, tick: 479, ghost: null });
     expect([run.loopsSurvived, run.ghostCount]).toEqual([0, 0]);
   });
 
@@ -278,8 +303,8 @@ describe('simulate', () => {
     const first = simulate(12345, log, THREE);
     expect(simulate(12345, log, THREE)).toEqual(first);
     expect(first).toMatchObject({ valid: true, loop: 4, tick: 100, loopsSurvived: 3, cleared: false, death: null });
-    // Recorded 2026-12-28 when a loop started ending at the pickup.
-    expect(first.valid && first.checksum).toBe(2_166_426_999);
+    // Recorded 2026-12-29 when ghosts started walking their paths back and forth in run time.
+    expect(first.valid && first.checksum).toBe(2_561_011_256);
   });
 
   it('matches live stepping, and the state checksum sees one changed input', () => {

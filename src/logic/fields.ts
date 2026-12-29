@@ -5,8 +5,8 @@ import { clampToArena, type Vec } from './vec';
 
 export type FieldShape = 'circle' | 'square' | 'hexagon' | 'diamond' | 'track' | 'cross';
 
-/** Round 1 is the circle; a racetrack comes every 6th round. */
-export const FIELD_ORDER: readonly FieldShape[] = ['circle', 'square', 'hexagon', 'diamond', 'track', 'cross'];
+/** Round 1 is the circle; the racetrack comes at round 3 (before any hunter), then every 6th round. */
+export const FIELD_ORDER: readonly FieldShape[] = ['circle', 'square', 'track', 'hexagon', 'diamond', 'cross'];
 
 export function fieldFor(round: number): FieldShape {
   const index = (((round - 1) % FIELD_ORDER.length) + FIELD_ORDER.length) % FIELD_ORDER.length;

@@ -500,8 +500,10 @@ export class PlayScene extends Phaser.Scene {
     view.warning = !run.cleared && inWarning(run.tick);
     view.blink = run.graceLeft > 0;
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });
-    if (run !== this.spawnsOf.run || run.ghostCount !== this.spawnsOf.ghosts) {
-      view.spawns = run.spawnPoints();
+    // The next echo's spot moves only when a loop starts or a revive restarts it.
+    if (run !== this.spawnsOf.run || run.ghostCount !== this.spawnsOf.ghosts || run.tick <= 1) {
+      const spot = run.nextEchoSpot();
+      view.spawns = spot ? [spot] : [];
       this.spawnsOf = { run, ghosts: run.ghostCount };
     }
     for (let i = 0; i < view.ghosts.length; i++) {
@@ -509,8 +511,6 @@ export class PlayScene extends Phaser.Scene {
       run.ghostPosition(i, last, ghost);
       ghost.solid = run.ghostSolid(i, last);
       ghost.chasing = i === run.chaser;
-      // A ghost that just started its path again jumps there: no blending across the jump.
-      if (run.ghostFrame(i, last) === 0) continue;
       run.ghostPosition(i, before, this.ghostFrom);
       // Nor across a revive teleport the ghost is replaying.
       if (distanceSq(this.ghostFrom, ghost) > JUMP_SQ) continue;

@@ -18,8 +18,8 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - Integer positions; the arena fits the square of +-10 000 units around (0, 0). Its shape changes by round: circle, square, hexagon, diamond, racetrack, cross, then again (`fieldFor` in src/logic/fields.ts). A round's run starts with the dot at (0, 0) (on the racetrack: the middle of the top straight); between loops the dot keeps its position.
   - Each tick: (1) apply the capped input vector, (2) keep the dot's center a dot radius inside the field (on the circle: clamp to radius 9 680; on other shapes a blocked move slides along the edge), (3) record the position, (4) check ghosts, (5) check the spark: a pickup ends the loop (or clears the round, if the loop has the round's goal of N ghosts), (6) a tick 479 without the spark is a death.
   - The spark of loop N exists only during loop N. Pickup when distance² ≤ (dot radius + spark radius)². The next loop's spark is not shown.
-  - When loop N ends, its recorded positions (ticks 0 to the pickup tick, length L) become ghost N. In every later loop, at tick t ghost k is at its position for tick t mod L_k: a ghost whose path is shorter than the loop so far starts it again from the beginning.
-  - A ghost is harmless (drawn faded) during the first 20 ticks of its path, every time it starts it (so at every loop start and after every restart), and solid otherwise. Death when distance² < (dot radius + ghost radius)² with any solid ghost. Ghost collision is checked before the spark.
+  - When loop N ends, its recorded positions (ticks 0 to the pickup tick, length L) become ghost N, which appears at its path's start on the next tick. Ghosts live in run time (ticks since the run began; it never resets): a ghost of age a shows frame m of its path, m = a mod 2(L - 1), taken back from the end once past it (forward, then back, and again). A catch never sends a ghost back, and no ghost ever jumps.
+  - A ghost is harmless (drawn faded) during the first 20 ticks after it appears, and for 20 frames on both sides of a revive teleport in its path; solid otherwise. Death when distance² < (dot radius + ghost radius)² with any solid ghost. Ghost collision is checked before the spark.
   - Sparks come from the round seed alone (`roundSeed(seed, round)`, so a retry sees the same sparks): center within 8 800 of (0, 0), at least 5 000 from the previous spark (loop 1: from (0, 0)).
   - **Revive:** only while dead. The dot moves to the safest point of a fixed candidate grid inside radius 8 800 (the one whose nearest ghost over the next 60 ticks is farthest; ties to the lowest index), then 90 grace ticks follow in which ghosts cannot kill. After a ghost death the loop goes on at the next tick; after a missed spark (or a death on tick 479) the loop clock restarts at tick 0 and the current path is cleared. Each revive's tick is recorded for replays.
   - A run is seed + input log (one capped vector per tick). Replays and a future server re-simulate the same log. Rules use only integer `+ - * /`, `Math.floor`/`Math.trunc`, `Math.sqrt` and 32-bit integer ops; never `Math.random`, `Math.sin` or `Math.cos`.
@@ -33,9 +33,9 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## The hunter
 - From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on the racetrack, round the infield by lane waypoints when it cannot see the dot).
-- Each loop it starts at its own path's start, harmless for the phase-in like any ghost, and waits there through it.
+- When picked it stops where it is, waits there for the 20 phase-in ticks (harmless), then hunts. It keeps its position through catches.
 - Speed: 60 % of the player's speed with 5-9 ghosts, 70 % with 10-14, 80 % from 15.
-- Every replaying ghost's start has a dashed ring on the floor; the hunter's start has none. The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
+- A dashed ring marks where the next echo will appear (the start of this loop's path); there is none when that echo will be the hunter, or in the goal loop. The killer of a death is reported (`death.ghost`). The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
 
 ## Progress and economy (numbers in config.ts)
 - **Stars:** 1 for a clear, 2 for a clear without a shield, 3 for that plus spark ticks <= 240 x (N + 1) in round N (4 s per catch). A round keeps its best. The intro shows the 3-star time, the clear banner your time against it.
@@ -63,7 +63,7 @@ All live in `src/logic/config.ts`.
 | Ghost radius | 320 | Same as the dot: a ghost is you |
 | Spark radius | 420 | A little more forgiving than ghosts |
 | Speed cap | 110 units per tick | About 3 s to cross the arena |
-| Ghost phase-in | 20 ticks | Time to react after ghosts jump to their start points |
+| Ghost phase-in | 20 ticks | Time to react to a new echo, the new hunter, or a replayed revive jump |
 | Spark edge margin | 1 200 | Spark center within 8 800 of the middle |
 | Min distance between sparks | 5 000 | Forces travel every round |
 | Spark placement attempts | 64, then fallback | Rejection sampling always ends |

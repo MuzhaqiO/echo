@@ -5,9 +5,9 @@ const utc = (iso: string): Date => new Date(iso);
 
 describe('dailySeed', () => {
   it('is the same for the whole UTC day and changes at midnight', () => {
-    expect(dailySeed(utc('2026-12-28T00:00:00Z'))).toBe(3_140_276_350);
-    expect(dailySeed(utc('2026-12-28T23:59:59Z'))).toBe(3_140_276_350);
-    expect(dailySeed(utc('2026-12-29T00:00:00Z'))).toBe(3_157_053_969);
+    expect(dailySeed(utc('2026-12-28T00:00:00Z'))).toBe(664_716_337);
+    expect(dailySeed(utc('2026-12-28T23:59:59Z'))).toBe(664_716_337);
+    expect(dailySeed(utc('2026-12-29T00:00:00Z'))).toBe(647_938_718);
   });
 });
 

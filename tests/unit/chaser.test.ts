@@ -39,72 +39,93 @@ describe('chaser rules', () => {
   });
 });
 
-/** Steps with `move` until a spark is picked up (at most 400 ticks). */
-function toSpark(run: Run, move: Vec): void {
-  for (let i = 0; i < 400; i++) if (step(run, move)?.pickedSpark) return;
+/** Steps straight toward the spark until it is picked up (at most 400 ticks). */
+function toSpark(run: Run): void {
+  for (let i = 0; i < 400; i++) {
+    const dx = run.spark.x - run.dot.x;
+    const dy = run.spark.y - run.dot.y;
+    const len = Math.hypot(dx, dy);
+    const move = len === 0 ? { x: 0, y: 0 } : { x: Math.trunc((dx * 77) / len), y: Math.trunc((dy * 77) / len) };
+    if (step(run, move)?.pickedSpark) return;
+    if (!run.alive) throw new Error(`died on the way: ${JSON.stringify(run.death)}`);
+  }
   throw new Error('no pickup');
 }
 
-/** Sparks alternate between x = 1 900 and the middle: each loop's path is under the phase-in, so replaying ghosts never kill. */
-const SHUTTLE: RunOptions = { sparkFor: (loop) => (loop % 2 === 1 ? { x: 1_900, y: 0 } : { x: 0, y: 0 }) };
-const RIGHT = { x: SPEED_CAP, y: 0 };
-const LEFT = { x: -SPEED_CAP, y: 0 };
+/**
+ * Sparks in a zigzag down the left of the field, 1 000 apart in y: every echo walks its own row,
+ * and none comes near the dot's next row.
+ */
+const ZIGZAG: RunOptions = { sparkFor: (loop) => ({ x: loop % 2 === 1 ? 1_900 : 0, y: (loop - 1) * 1_000 }) };
 
-function withGhosts(count: number, options: RunOptions = SHUTTLE): Run {
-  const run = createRun(77, options);
-  for (let loop = 1; loop <= count; loop++) toSpark(run, loop % 2 === 1 ? RIGHT : LEFT);
+function withGhosts(count: number, seed = 77, options: RunOptions = ZIGZAG): Run {
+  const run = createRun(seed, options);
+  for (let loop = 1; loop <= count; loop++) toSpark(run);
   return run;
 }
+
+/** `count` copies of `move`. */
+const times = (move: Vec, count: number): Vec[] => Array<Vec>(count).fill(move);
+const RIGHT = { x: SPEED_CAP, y: 0 };
 
 describe('a run with a chaser', () => {
   it('has no chaser before 5 ghosts, then the seed picks one and keeps it', () => {
     expect(withGhosts(4).chaser).toBeNull();
     const run = withGhosts(5);
     expect(run.chaser).toBe(pickChaser(77, 5));
-    toSpark(run, LEFT);
+    toSpark(run);
     expect(run.ghostCount).toBe(6);
     expect(run.chaser).toBe(pickChaser(77, 5));
   });
 
-  it('hides only the chaser spawn mark', () => {
-    expect(withGhosts(4).spawnPoints()).toHaveLength(4);
-    expect(withGhosts(5).spawnPoints()).toHaveLength(4);
+  it('marks where the next echo will appear, unless it will be the chaser', () => {
+    const seeds = Array.from({ length: 60 }, (_, seed) => seed);
+    const hunter = seeds.find((seed) => pickChaser(seed, 5) === 4) ?? -1;
+    const other = seeds.find((seed) => pickChaser(seed, 5) !== 4) ?? -1;
+    const run = withGhosts(4, other);
+    step(run, { x: 0, y: 0 });
+    expect(run.nextEchoSpot()).toEqual(run.dot);
+    expect(withGhosts(4, hunter).nextEchoSpot()).toBeNull();
+    expect(withGhosts(2, other, { ...ZIGZAG, goal: 2 }).nextEchoSpot()).toBeNull();
   });
 
-  it('waits at its spawn through the phase-in, then hunts a still player down', () => {
+  it('waits where it stands through the phase-in, then hunts a still player down', () => {
     const run = withGhosts(5);
     const chaser = run.chaser ?? -1;
+    // Far right of every replaying ghost's row, then stand still.
     let death = null;
-    for (let i = 0; i < 480 && !death; i++) death = step(run, { x: 0, y: 0 })?.death ?? null;
-    const spawn = run.ghostPosition(chaser, 0);
+    for (const move of [...times(RIGHT, 50), ...times({ x: 0, y: 0 }, 400)]) death ??= step(run, move)?.death ?? null;
     expect(death?.cause).toBe('ghost');
-    expect(death?.tick ?? 0).toBeGreaterThanOrEqual(GHOST_PHASE_IN_TICKS);
-    expect(run.ghostPosition(chaser, GHOST_PHASE_IN_TICKS - 1)).toEqual(spawn);
+    expect(death?.ghost).toBe(chaser);
+    const start = run.ghostPosition(chaser, 0);
+    expect(run.ghostPosition(chaser, GHOST_PHASE_IN_TICKS - 1)).toEqual(start);
     for (let t = GHOST_PHASE_IN_TICKS; t <= (death?.tick ?? 0); t++) {
-      const step = distanceSq(run.ghostPosition(chaser, t - 1), run.ghostPosition(chaser, t));
-      expect(step).toBeLessThanOrEqual(chaserSpeed(5) ** 2);
+      const moved = distanceSq(run.ghostPosition(chaser, t - 1), run.ghostPosition(chaser, t));
+      expect(moved).toBeLessThanOrEqual(chaserSpeed(5) ** 2);
     }
+  });
+
+  it('carries on from where it is through a catch', () => {
+    const run = withGhosts(5);
+    const chaser = run.chaser ?? -1;
+    toSpark(run);
+    const atCatch = run.ghostPosition(chaser, 0);
+    step(run, { x: 0, y: 0 });
+    expect(distanceSq(atCatch, run.ghostPosition(chaser, 0))).toBeLessThanOrEqual(chaserSpeed(6) ** 2);
   });
 
   it('cannot catch a player who keeps running', () => {
     const run = withGhosts(5);
-    // Away from the shuttle line, then round a big square; the spark (at the middle) is never reached.
     let death = null;
-    const moves = [
-      ...Array<Vec>(40).fill({ x: 0, y: -SPEED_CAP }),
-      ...Array<Vec>(60).fill(RIGHT),
-      ...Array<Vec>(110).fill({ x: 0, y: SPEED_CAP }),
-      ...Array<Vec>(110).fill(LEFT),
-      ...Array<Vec>(110).fill({ x: 0, y: -SPEED_CAP }),
-    ];
+    const moves = [...times(RIGHT, 50), ...times({ x: 0, y: -SPEED_CAP }, 80), ...times({ x: -SPEED_CAP, y: 0 }, 100), ...times({ x: 0, y: SPEED_CAP }, 80)];
     for (const move of moves) death ??= step(run, move)?.death ?? null;
-    expect(death === null || death.cause === 'missed-spark').toBe(true);
+    expect(death).toBeNull();
   });
 
   it('replays the same with the same inputs, and the switch turns it off', () => {
     const a = withGhosts(6);
     const b = withGhosts(6);
     expect(a.checksum()).toBe(b.checksum());
-    expect(withGhosts(6, { ...SHUTTLE, noChaser: true }).chaser).toBeNull();
+    expect(withGhosts(6, 77, { ...ZIGZAG, noChaser: true }).chaser).toBeNull();
   });
 });

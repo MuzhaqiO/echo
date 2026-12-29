@@ -17,3 +17,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-28 T23 Hats and colours
 2026-12-28 T24 Death choice, visible 3-star time, ghost wording
 2026-12-28 T25 Field shapes, the hunter and spawn rings
+2026-12-29 T26 Ghosts keep moving

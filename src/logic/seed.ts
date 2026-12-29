@@ -18,7 +18,7 @@ export function weekKey(date: Date): string {
   return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
-/** 32-bit FNV-1a of "echo-v1-YYYY-MM-DD". */
+/** 32-bit FNV-1a of DAILY_SEED_PREFIX + "YYYY-MM-DD". */
 export function dailySeed(date: Date): number {
   let hash = 0x811c9dc5;
   for (const char of DAILY_SEED_PREFIX + dayKey(date)) {

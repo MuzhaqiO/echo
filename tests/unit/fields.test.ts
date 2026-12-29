@@ -7,11 +7,11 @@ import { createSparkSequence } from '../../src/logic/sparks';
 import { clampToArena } from '../../src/logic/vec';
 
 describe('field shapes', () => {
-  it('starts on the circle and cycles through every shape, the track every 6th round', () => {
+  it('starts on the circle and cycles through every shape, the track at round 3 and every 6th after', () => {
     expect(fieldFor(1)).toBe('circle');
     expect(FIELD_ORDER.map((_, i) => fieldFor(i + 1))).toEqual(FIELD_ORDER);
     expect(fieldFor(7)).toBe('circle');
-    expect([5, 11, 17].map(fieldFor)).toEqual(['track', 'track', 'track']);
+    expect([3, 9, 15].map(fieldFor)).toEqual(['track', 'track', 'track']);
   });
 
   it('fits every shape inside the arena square, with its start inside', () => {

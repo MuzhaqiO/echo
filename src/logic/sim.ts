@@ -12,6 +12,7 @@ import {
   SPEED_CAP,
 } from './config';
 import { chaseStep, chaserSpeed, pickChaser } from './chaser';
+import { pingPongFrame } from './ghostTime';
 import { FIELD_ORDER, fieldStart, moveInField, type FieldShape } from './fields';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
@@ -23,6 +24,8 @@ export interface Death {
   readonly cause: DeathCause;
   readonly loop: number;
   readonly tick: number;
+  /** The ghost that touched the dot; null for a missed spark. */
+  readonly ghost: number | null;
 }
 
 /** A shield revive: where in the run it happened. */
@@ -105,6 +108,14 @@ export class Run {
   #chaser: number | null = null;
   /** The chaser's position at each tick of the current loop (x, y per tick). */
   #trail = new Int32Array(PATH_LENGTH);
+  /** Where the chaser is now. */
+  #chaserPos: Vec = { x: 0, y: 0 };
+  /** Run time the chaser was picked: it waits GHOST_PHASE_IN_TICKS from then. */
+  #chaserSince = 0;
+  /** Run time (ticks since the run started, never reset) of tick 0 of the current loop. */
+  #loopStart = 0;
+  /** Run time each ghost appeared: the first tick of the loop after its catch. */
+  readonly #born: number[] = [];
 
   constructor(
     readonly seed: number,
@@ -125,13 +136,18 @@ export class Run {
   get chaser(): number | null {
     return this.#chaser;
   }
-  /** Where each replaying ghost starts its path (the chaser's start is not given away). */
-  spawnPoints(): Vec[] {
-    const points: Vec[] = [];
-    this.#ghosts.forEach((path, i) => {
-      if (i !== this.#chaser) points.push({ x: path[0] ?? 0, y: path[1] ?? 0 });
-    });
-    return points;
+  /**
+   * Where the next echo will appear when the spark is caught: the start of this loop's path.
+   * Null when no echo will follow (the run is over, or this is the goal loop) and when that echo
+   * will be the chaser, which is not given away.
+   */
+  nextEchoSpot(): Vec | null {
+    const count = this.#ghosts.length;
+    if (this.over || count === this.#goal) return null;
+    const becomesChaser =
+      this.#chaser === null && this.#chaserAllowed && count === CHASER_MIN_GHOSTS - 1 && pickChaser(this.seed, CHASER_MIN_GHOSTS) === count;
+    if (becomesChaser) return null;
+    return this.#tick > 0 ? { x: this.#path[0] ?? 0, y: this.#path[1] ?? 0 } : this.#dot;
   }
 
   get dot(): Vec {
@@ -197,27 +213,48 @@ export class Run {
     return index === this.#chaser ? ROUND_TICKS : path.length / 2;
   }
 
+  /** Ticks since ghost `index` appeared, at `tick` of the current loop (later ticks too). */
+  ghostAge(index: number, tick: number): number {
+    return this.#loopStart + tick - (this.#born[index] ?? 0);
+  }
+
   /**
-   * Which tick of its path ghost `index` replays at `tick` of a later loop. A ghost whose
-   * path is shorter than the loop so far starts it again from the beginning.
+   * Which tick of its path ghost `index` shows at `tick` of the current loop (later ticks too).
+   * It walks its path forward from when it appeared, then back, and again: it never jumps, and
+   * a catch does not send it back. The chaser's frame is just the tick.
    */
   ghostFrame(index: number, tick: number): number {
-    return tick % this.ghostLength(index);
+    if (index === this.#chaser) return tick;
+    return pingPongFrame(this.ghostAge(index, tick), this.ghostLength(index));
   }
 
-  /** Ghost `index` can kill at `tick`: not during the first ticks after it (re)starts its path. */
+  /**
+   * Ghost `index` can kill at `tick`: not in its first ticks after it appears (or, for the
+   * chaser, after it is picked), nor next to a revive teleport it replays.
+   */
   ghostSolid(index: number, tick: number): boolean {
-    if (index === this.#chaser) return tick >= GHOST_PHASE_IN_TICKS;
-    const frame = this.ghostFrame(index, tick);
-    return frame >= GHOST_PHASE_IN_TICKS && this.#ghostCalm[index]?.[frame] !== 1;
+    if (index === this.#chaser) return this.#loopStart + tick - this.#chaserSince >= GHOST_PHASE_IN_TICKS;
+    return this.ghostAge(index, tick) >= GHOST_PHASE_IN_TICKS && this.#ghostCalm[index]?.[this.ghostFrame(index, tick)] !== 1;
   }
 
-  /** Position of ghost `index` at `tick` of a later loop. Writes into `out` and returns it when given. */
+  /**
+   * Position of ghost `index` at `tick` of the current loop. Replaying ghosts may be asked about
+   * later ticks; the chaser, from the next tick on, answers where it is now. Writes into `out`
+   * and returns it when given.
+   */
   ghostPosition(index: number, tick: number, out?: MutableVec): Vec {
-    const path = index === this.#chaser ? this.#trail : this.#ghosts[index];
-    const frame = path ? tick % this.ghostLength(index) : 0;
-    const x = path?.[frame * 2];
-    const y = path?.[frame * 2 + 1];
+    let x: number | undefined;
+    let y: number | undefined;
+    if (index === this.#chaser) {
+      const now = !this.over && tick >= this.#tick;
+      x = now ? this.#chaserPos.x : this.#trail[tick * 2];
+      y = now ? this.#chaserPos.y : this.#trail[tick * 2 + 1];
+    } else {
+      const path = this.#ghosts[index];
+      const frame = path ? this.ghostFrame(index, tick) : 0;
+      x = path?.[frame * 2];
+      y = path?.[frame * 2 + 1];
+    }
     if (x === undefined || y === undefined) throw new RangeError(`no ghost ${index} at tick ${tick}`);
     if (!out) return { x, y };
     out.x = x;
@@ -243,8 +280,8 @@ export class Run {
     if (graced) this.#graceLeft -= 1;
     const contact = graced ? NONE : this.#touchGhosts(tick);
     const nearMiss = contact === NEAR;
-    if (contact === HIT) {
-      this.#death = { cause: 'ghost', loop, tick };
+    if (contact >= 0) {
+      this.#death = { cause: 'ghost', loop, tick, ghost: contact };
     } else if (distanceSq(this.#dot, this.#spark) <= SPARK_PICKUP_SQ) {
       pickedSpark = true;
       this.#sparkTicks += tick;
@@ -253,7 +290,7 @@ export class Run {
     } else if (tick < ROUND_TICKS - 1) {
       this.#tick = tick + 1;
     } else {
-      this.#death = { cause: 'missed-spark', loop, tick };
+      this.#death = { cause: 'missed-spark', loop, tick, ghost: null };
     }
     return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss };
   }
@@ -271,6 +308,8 @@ export class Run {
     this.#revives.push({ loop: death.loop, tick: death.tick, input: this.#inputLog.length });
     this.#death = null;
     if (restart) {
+      // The loop clock starts again; the ghosts carry on in run time.
+      this.#loopStart += death.tick + 1;
       this.#path = new Int32Array(PATH_LENGTH);
       this.#pathJumps = [];
     } else {
@@ -279,15 +318,18 @@ export class Run {
     // Grace skips the ghost checks, so passes that start during it would miss their reset.
     this.#nearMissed.fill(0);
     this.#tick = from;
-    // The chaser counts as standing where it is now; it follows the dot from there.
-    const chaser = this.#chaser;
-    const threats =
-      chaser === null
-        ? this.#ghosts
-        : this.#ghosts.map((path, i) =>
-            i !== chaser ? path : restart ? path.slice(0, 2) : this.#trail.slice(death.tick * 2, death.tick * 2 + 2),
-          );
-    this.#dot = safeSpot(threats, from, REVIVE_LOOK_AHEAD_TICKS, this.#dot, this.#field);
+    // Each ghost's next positions (the chaser: where it stands now) decide the safe spot.
+    const threats = this.#ghosts.map((_, i) => {
+      const ahead = new Int32Array(REVIVE_LOOK_AHEAD_TICKS * 2);
+      const at: MutableVec = { x: 0, y: 0 };
+      for (let k = 0; k < REVIVE_LOOK_AHEAD_TICKS; k++) {
+        this.ghostPosition(i, from + k, at);
+        ahead[k * 2] = at.x;
+        ahead[k * 2 + 1] = at.y;
+      }
+      return ahead;
+    });
+    this.#dot = safeSpot(threats, 0, REVIVE_LOOK_AHEAD_TICKS, this.#dot, this.#field);
     this.#graceLeft = REVIVE_GRACE_TICKS;
   }
 
@@ -317,8 +359,10 @@ export class Run {
     if (this.#field !== 'circle') add(FIELD_ORDER.indexOf(this.#field));
     if (this.#chaser !== null) {
       add(this.#chaser);
-      this.#trail.forEach(add);
+      add(this.#chaserPos.x);
+      add(this.#chaserPos.y);
     }
+    add(this.#loopStart);
     for (const path of this.#ghosts) {
       add(path.length);
       path.forEach(add);
@@ -328,25 +372,36 @@ export class Run {
   }
 
   /**
-   * HIT when a solid ghost touches the dot, else NEAR when a solid ghost comes close for the
-   * first time in its pass, else NONE. Reads the stored paths directly: nothing is allocated.
+   * The index of a solid ghost that touches the dot, else NEAR when a solid ghost comes close for
+   * the first time in its pass, else NONE. Reads the stored paths directly: nothing is allocated.
    */
   #touchGhosts(tick: number): Contact {
     const { x, y } = this.#dot;
     let near = false;
     for (let i = 0; i < this.#ghosts.length; i++) {
-      const chasing = i === this.#chaser;
-      const path = chasing ? this.#trail : this.#ghosts[i]!; // i is below the length
-      const frame = chasing ? tick : tick % (path.length / 2);
-      if (frame < GHOST_PHASE_IN_TICKS || this.#ghostCalm[i]?.[frame] === 1) {
-        // A new pass of its path: it may give a near miss again.
-        this.#nearMissed[i] = 0;
-        continue;
+      let gx: number;
+      let gy: number;
+      if (i === this.#chaser) {
+        if (!this.ghostSolid(i, tick)) continue;
+        gx = this.#chaserPos.x;
+        gy = this.#chaserPos.y;
+      } else {
+        const path = this.#ghosts[i]!; // i is below the length
+        const length = path.length / 2;
+        const frame = this.ghostFrame(i, tick);
+        const atEnd = length > 1 && (frame === 0 || frame === length - 1);
+        if (atEnd || !this.ghostSolid(i, tick)) {
+          // At either end of its path a new pass begins: it may give a near miss again.
+          this.#nearMissed[i] = 0;
+          if (!this.ghostSolid(i, tick)) continue;
+        }
+        gx = path[frame * 2] ?? 0;
+        gy = path[frame * 2 + 1] ?? 0;
       }
-      const dx = x - (path[frame * 2] ?? 0);
-      const dy = y - (path[frame * 2 + 1] ?? 0);
+      const dx = x - gx;
+      const dy = y - gy;
       const distSq = dx * dx + dy * dy;
-      if (distSq < GHOST_HIT_SQ) return HIT;
+      if (distSq < GHOST_HIT_SQ) return i;
       if (distSq < NEAR_MISS_SQ && this.#nearMissed[i] === 0) {
         this.#nearMissed[i] = 1;
         near = true;
@@ -359,46 +414,42 @@ export class Run {
   #endLoop(tick: number): void {
     this.#ghosts.push(this.#path.slice(0, (tick + 1) * 2));
     const calm = new Uint8Array(tick + 1);
-    for (const jump of this.#pathJumps) calm.fill(1, jump, jump + GHOST_PHASE_IN_TICKS);
+    // Both sides of a jump: the ghost walks across it forward and, later, back.
+    for (const jump of this.#pathJumps) calm.fill(1, Math.max(0, jump - GHOST_PHASE_IN_TICKS), jump + GHOST_PHASE_IN_TICKS);
     this.#ghostCalm.push(calm);
     this.#nearMissed = new Uint8Array(this.#ghosts.length);
     this.#path = new Int32Array(PATH_LENGTH);
     this.#pathJumps = [];
+    this.#loopStart += tick + 1;
+    this.#born.push(this.#loopStart);
     this.#loop += 1;
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
     if (this.#chaser === null && this.#chaserAllowed && this.#ghosts.length >= CHASER_MIN_GHOSTS) {
-      this.#chaser = pickChaser(this.seed, CHASER_MIN_GHOSTS);
+      const chaser = pickChaser(this.seed, CHASER_MIN_GHOSTS);
+      // It stops where its replay has it now and waits there through the phase-in.
+      this.#chaserPos = this.ghostPosition(chaser, 0);
+      this.#chaser = chaser;
+      this.#chaserSince = this.#loopStart;
     }
   }
 
-  /**
-   * The chaser's position at `tick`: its path's start at tick 0 and through the phase-in, then a
-   * step toward the dot each tick.
-   */
+  /** The chaser's position at `tick`: still while it waits, then a step toward the dot each tick. */
   #moveChaser(tick: number): void {
     const chaser = this.#chaser;
     if (chaser === null) return;
-    const trail = this.#trail;
-    let x: number;
-    let y: number;
-    if (tick < GHOST_PHASE_IN_TICKS) {
-      const path = this.#ghosts[chaser];
-      x = path?.[0] ?? 0;
-      y = path?.[1] ?? 0;
-    } else {
-      const from = { x: trail[(tick - 1) * 2] ?? 0, y: trail[(tick - 1) * 2 + 1] ?? 0 };
-      ({ x, y } = chaseStep(this.#field, from, this.#dot, chaserSpeed(this.#ghosts.length)));
+    if (this.ghostSolid(chaser, tick)) {
+      this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#dot, chaserSpeed(this.#ghosts.length));
     }
-    trail[tick * 2] = x;
-    trail[tick * 2 + 1] = y;
+    this.#trail[tick * 2] = this.#chaserPos.x;
+    this.#trail[tick * 2 + 1] = this.#chaserPos.y;
   }
 }
 
-const NONE = 0;
-const NEAR = 1;
-const HIT = 2;
-type Contact = typeof NONE | typeof NEAR | typeof HIT;
+const NONE = -2;
+const NEAR = -1;
+/** A ghost index when one touched the dot. */
+type Contact = number;
 
 /** Live input may be fractional or broken; the rules only take integers. */
 function toUnits(value: number): number {
