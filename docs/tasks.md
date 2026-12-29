@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T27: Pause
+Status: done
+Files: src/scenes/PlayScene.ts, src/global.d.ts
+Depends: T26
+Acceptance:
+- The II button, Esc or P pause during the intro or play; nothing ticks while paused; Resume (button, Esc, P, Enter or Space) goes on from the same tick, the intro starts again.
+- The pause offers Resume, Retry (R) and Menu; the scored daily offers Resume and Menu only.
+- Losing focus or hiding the tab pauses; the listeners are removed when the scene shuts down.
+Notes: From the improvement plan (2026-12-29).
+
 ## T26: Ghosts keep moving
 Status: done
 Files: src/logic/ghostTime.ts, src/logic/sim.ts, src/logic/fields.ts, src/logic/config.ts, src/scenes/PlayScene.ts, tests/unit/ghostTime.test.ts, tests/unit/sim.test.ts, tests/unit/chaser.test.ts, tests/unit/seed.test.ts

@@ -38,7 +38,7 @@ import { storage, type SaveStore } from '../storage';
  * intro: round banner; playing: ticks run; cleared and dead: result banner, then the next round;
  * choice: dead with a shield held, waiting for "Use shield" or "Retry".
  */
-type Phase = 'intro' | 'playing' | 'cleared' | 'dead' | 'choice';
+type Phase = 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused';
 
 /** A ghost step longer than this is the jump of a revive teleport: drawn without blending. */
 const JUMP_SQ = (SPEED_CAP * 2) ** 2;
@@ -68,6 +68,11 @@ export class PlayScene extends Phaser.Scene {
   private skipAsked = false;
   /** Death banner waiting for the hit-stop to end. */
   private deathBanner: readonly [string, string] | null = null;
+  /** The phase a pause interrupted (intro or playing). */
+  private pausedFrom: Phase = 'playing';
+  /** The intro banner of this attempt, shown again when a pause during the intro ends. */
+  private introBanner: readonly [string, string] = ['', ''];
+  private resumeButton!: Button;
   /** The run whose chaser was announced with a "Hunter!" pop. */
   private huntAnnounced: Run | null = null;
   /** Coins from "Quick!" and "Close!" pops in this attempt, paid when it ends. */
@@ -130,8 +135,9 @@ export class PlayScene extends Phaser.Scene {
     this.shieldButton = new Button(this, '', { ...buttonStyle, color: 0x3d8bff }, () => this.useShield()).setDepth(12);
     this.retryButton = new Button(this, 'Retry', { ...buttonStyle, color: 0xff7a59 }, () => this.retry()).setDepth(12);
     this.homeButton = new Button(this, 'Menu', { ...buttonStyle, color: 0x6b5ca5 }, () => this.choiceReady() && this.toMenu()).setDepth(12);
+    this.resumeButton = new Button(this, 'Resume', { ...buttonStyle, color: 0x3fae5a }, () => this.choiceReady() && this.resume()).setDepth(12);
+    this.menuButton = new Button(this, 'II', { width: 52, height: 42, color: 0x6b5ca5, fontPx: 20 }, () => this.pause()).setDepth(12);
     this.showChoice(false);
-    this.menuButton = new Button(this, 'Menu', { width: 84, height: 38, color: 0x6b5ca5, fontPx: 18 }, () => this.toMenu()).setDepth(12);
     this.layout(this.scale.width, this.scale.height);
     if (this.mode === 'rounds') this.startRound();
     else this.startDaily();
@@ -139,7 +145,12 @@ export class PlayScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.askSkip, this);
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
+    // Switching apps or tabs pauses the run instead of losing it.
+    this.game.events.on(Phaser.Core.Events.BLUR, this.pause, this);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, this.pause, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.BLUR, this.pause, this);
+      this.game.events.off(Phaser.Core.Events.HIDDEN, this.pause, this);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
       this.sfx.destroy();
     });
@@ -260,15 +271,14 @@ export class PlayScene extends Phaser.Scene {
       } else {
         this.hud.banner(title, line);
       }
-      this.retryButton.setLabel(this.mode === 'daily' ? 'Practice' : 'Retry');
+      this.enter('choice', 0);
       this.placeButtons();
       this.showChoice(true);
-      this.enter('choice', 0);
       this.publishState();
       return;
     }
-    // A death waits for a button.
-    if (this.phase === 'choice') {
+    // A death or a pause waits for a button.
+    if (this.phase === 'choice' || this.phase === 'paused') {
       this.skipAsked = false;
       return;
     }
@@ -319,8 +329,11 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop.show(field, 0, shape);
     this.arena.setGhostTint(themeFor(field).ghostTint);
     this.enter('intro', ROUND_INTRO_MS * 2);
-    if (this.mode === 'daily') this.hud.banner('Daily challenge', 'One try today: catch as many stars as you can');
-    else this.hud.banner('Daily practice', "Not scored: today's try is done");
+    this.introBanner =
+      this.mode === 'daily'
+        ? ['Daily challenge', 'One try today: catch as many stars as you can']
+        : ['Daily practice', "Not scored: today's try is done"];
+    this.hud.banner(...this.introBanner);
     this.publishState();
   }
 
@@ -358,12 +371,13 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop.show(this.round, 0, field);
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
     this.enter('intro', ROUND_INTRO_MS);
-    this.hud.banner(
+    this.introBanner = [
       `Round ${this.round}`,
       `Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n${
         goal >= CHASER_MIN_GHOSTS ? `From ${CHASER_MIN_GHOSTS} echoes, the one with no ring hunts you\n` : ''
       }3 stars: finish in under ${seconds(parTicks(this.round))}`,
-    );
+    ];
+    this.hud.banner(...this.introBanner);
     this.publishState();
   }
 
@@ -382,11 +396,23 @@ export class PlayScene extends Phaser.Scene {
 
   private onKey(event: KeyboardEvent): void {
     if (event.repeat) return;
-    if (event.code === 'Escape') {
-      if (this.phase !== 'choice' || this.choiceReady()) this.toMenu();
+    if (event.code === 'Escape' || event.code === 'KeyP') {
+      if (this.phase === 'paused') {
+        if (this.choiceReady()) this.resume();
+      } else if (this.canPause()) {
+        this.pause();
+      } else if (event.code === 'Escape' && this.choiceReady()) {
+        this.toMenu();
+      }
       return;
     }
-    if (this.phase === 'choice') {
+    if (this.phase === 'paused') {
+      if (event.code === 'Enter' || event.code === 'Space') {
+        if (this.choiceReady()) this.resume();
+      } else if (event.code === 'KeyR' && this.mode !== 'daily') {
+        this.retry();
+      }
+    } else if (this.phase === 'choice') {
       // Not S or the arrows: they move the player, and may still be held from play.
       if (event.code === 'Enter') {
         if (this.shieldOffered) this.useShield();
@@ -405,6 +431,39 @@ export class PlayScene extends Phaser.Scene {
     if (this.mode === 'daily' && this.run.alive) this.endDaily();
     else if (this.mode === 'rounds') this.payBonus();
     this.scene.start('Menu');
+  }
+
+  /** The intro and play can be paused; banners after them wait anyway. */
+  private canPause(): boolean {
+    return this.phase === 'intro' || this.phase === 'playing';
+  }
+
+  /** Freezes the attempt with Resume, Retry and Menu. Does nothing outside the intro and play. */
+  private pause(): void {
+    if (!this.canPause()) return;
+    this.pausedFrom = this.phase;
+    this.controls.discard();
+    this.enter('paused', 0);
+    this.hud.banner('Paused', this.mode === 'daily' ? "Menu ends today's try" : '');
+    this.placeButtons();
+    this.showChoice(true);
+    this.publishState();
+  }
+
+  /** Back to where the pause stopped: the intro starts again, play goes on from the same tick. */
+  private resume(): void {
+    if (this.phase !== 'paused') return;
+    this.showChoice(false);
+    this.controls.discard();
+    this.ticker = new Ticker();
+    if (this.pausedFrom === 'intro') {
+      this.hud.banner(...this.introBanner);
+      this.enter('intro', ROUND_INTRO_MS);
+    } else {
+      this.hud.hideBanner();
+      this.enter('playing', 0);
+    }
+    this.publishState();
   }
 
   /** Spends a shield and goes on from the moment of death, with every echo still there. */
@@ -427,6 +486,8 @@ export class PlayScene extends Phaser.Scene {
   /** The round again from 0 echoes; after the daily, unscored practice on the same run. */
   private retry(): void {
     if (!this.choiceReady()) return;
+    // From a pause the attempt is cut short: its pop coins are kept, as when leaving.
+    if (this.phase === 'paused' && this.mode === 'rounds') this.payBonus();
     this.showChoice(false);
     if (this.mode === 'rounds') {
       this.startRound();
@@ -436,15 +497,25 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  /** The choice is showing and has been up long enough that a press was meant for it. */
+  /** The death choice or the pause is showing, long enough that a press was meant for it. */
   private choiceReady(): boolean {
-    return this.phase === 'choice' && this.phaseSpentMs >= BANNER_SKIP_AFTER_MS;
+    return (this.phase === 'choice' || this.phase === 'paused') && this.phaseSpentMs >= BANNER_SKIP_AFTER_MS;
+  }
+
+  /** The buttons of the death choice or the pause, in order. */
+  private choiceButtons(): Button[] {
+    if (this.phase === 'paused') {
+      // A retry would throw away the scored daily try.
+      return this.mode === 'daily' ? [this.resumeButton, this.homeButton] : [this.resumeButton, this.retryButton, this.homeButton];
+    }
+    return this.shieldOffered ? [this.shieldButton, this.retryButton, this.homeButton] : [this.retryButton, this.homeButton];
   }
 
   private showChoice(visible: boolean): void {
-    this.shieldButton.setVisible(visible && this.shieldOffered);
-    this.retryButton.setVisible(visible);
-    this.homeButton.setVisible(visible);
+    const shown = visible ? this.choiceButtons() : [];
+    for (const button of [this.shieldButton, this.resumeButton, this.retryButton, this.homeButton]) button.setVisible(shown.includes(button));
+    this.retryButton.setLabel(this.mode === 'daily' && this.phase === 'choice' ? 'Practice' : 'Retry');
+    this.menuButton.setVisible(!visible);
   }
 
   private popAtPlayer(text: string, color: string): void {
@@ -468,7 +539,7 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop.layout({ width, height, cx: arena.centerXPx, cy: arena.centerYPx, r: arena.radiusPx });
     this.hud.layout(width, height);
     // Top-right corner below the band, across from the coins.
-    this.menuButton.setPosition(width - 16 - 42, 56 + 6 + 19);
+    this.menuButton.setPosition(width - 16 - 26, 56 + 6 + 21);
     this.placeButtons();
   }
 
@@ -476,7 +547,7 @@ export class PlayScene extends Phaser.Scene {
   private placeButtons(): void {
     const { width } = this.scale;
     const y = this.hud.rowY;
-    const shown = this.shieldOffered ? [this.shieldButton, this.retryButton, this.homeButton] : [this.retryButton, this.homeButton];
+    const shown = this.choiceButtons();
     const step = 200 + 16;
     const stacked = width < shown.length * step + 16;
     shown.forEach((button, i) => {
