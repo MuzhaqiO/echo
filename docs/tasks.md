@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T45: Replay of your run
+Status: done
+Files: src/scenes/PlayScene.ts, src/logic/config.ts, src/global.d.ts
+Depends: T44
+Acceptance:
+- A "Watch replay" button shows on the death choice (not with a shield offer) and under the stars of a clear.
+- It re-simulates the attempt from its seed, options, inputs, revives and power uses at REPLAY_SPEED, ending on the same death or catch; a tap or key ends it early.
+- Afterwards a death goes back to its choice with the banner and killer ring; a clear goes on to the next round. Nothing is paid or counted during a replay.
+Notes: From the improvement plan (2026-12-29).
+
 ## T44: Boss rounds
 Status: done
 Files: src/logic/boss.ts, src/logic/sim.ts, src/logic/config.ts, src/logic/stats.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, tests/unit/boss.test.ts, tests/unit/sim.test.ts

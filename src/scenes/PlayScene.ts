@@ -10,6 +10,9 @@ import {
   HIT_STOP_MS,
   BOSS_COIN_MULTIPLIER,
   HAZARDS_FROM,
+  KILLER_PATH_MS,
+  REPLAY_END_MS,
+  REPLAY_SPEED,
   HUNTER_TICKS_FLUSH,
   POP_COINS,
   ROUND_CLEAR_MS,
@@ -26,7 +29,7 @@ import { addCoins, applyClear, nextUnplayedRound, parTicks, spendShield } from '
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { fieldFor } from '../logic/fields';
-import { createRun, step, type Run, type StepResult } from '../logic/sim';
+import { createRun, step, type Run, type RunOptions, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
@@ -47,7 +50,7 @@ import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
 import { Controls } from '../objects/Controls';
 import { Effects } from '../objects/Effects';
-import { Hud } from '../objects/Hud';
+import { FONT, Hud, STROKE } from '../objects/Hud';
 import { Sfx } from '../objects/Sfx';
 import { SPARK_STAR_RADIUS_PX } from '../objects/textures';
 import { storage, type SaveStore } from '../storage';
@@ -56,7 +59,8 @@ import { storage, type SaveStore } from '../storage';
  * intro: round banner; playing: ticks run; cleared and dead: result banner, then the next round;
  * choice: dead with a shield held, waiting for "Use shield" or "Retry".
  */
-type Phase = 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused';
+/** 'replay': the attempt just played, shown again at REPLAY_SPEED. */
+type Phase = 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused' | 'replay';
 
 /** A ghost step longer than this is the jump of a revive teleport: drawn without blending. */
 const JUMP_SQ = (SPEED_CAP * 2) ** 2;
@@ -148,6 +152,23 @@ export class PlayScene extends Phaser.Scene {
   /** The death choice includes "Use shield". */
   private shieldOffered = false;
   private shareButton!: Button;
+  private replayButton!: Button;
+  private replayLabel!: Phaser.GameObjects.Text;
+  /** How the current run was made, to replay it. */
+  private runSeed = 0;
+  private runOptions: RunOptions = {};
+  /** The death banner on show, to put back after a replay. */
+  private shownBanner: [string, string] | null = null;
+  private replay: {
+    readonly real: Run;
+    readonly from: 'cleared' | 'choice';
+    readonly banner: [string, string] | null;
+    readonly reviveAt: ReadonlySet<number>;
+    readonly powerAt: ReadonlySet<number>;
+    index: number;
+    /** Ms shown after the last input. */
+    doneMs: number;
+  } | null = null;
   /** The loop tick of each catch this attempt (for the daily's share squares). */
   private readonly catchTicks: number[] = [];
   /** The scored daily just ended, to share; null otherwise. */
@@ -218,6 +239,14 @@ export class PlayScene extends Phaser.Scene {
     this.shieldButton = new Button(this, '', { ...buttonStyle, color: 0x3d8bff }, () => this.useShield()).setDepth(12);
     this.retryButton = new Button(this, 'Retry', { ...buttonStyle, color: 0xff7a59 }, () => this.retry()).setDepth(12);
     this.homeButton = new Button(this, 'Menu', { ...buttonStyle, color: 0x6b5ca5 }, () => this.choiceReady() && this.toMenu()).setDepth(12);
+    this.replayButton = new Button(this, 'Watch replay', { width: 170, height: 44, color: 0x4a3d78, fontPx: 18 }, () => this.startReplay())
+      .setDepth(12)
+      .setVisible(false);
+    this.replayLabel = this.add
+      .text(0, 0, `Replay ${REPLAY_SPEED}x  ·  tap to skip`, { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#ffe36b', stroke: STROKE, strokeThickness: 4 })
+      .setOrigin(0.5)
+      .setDepth(12)
+      .setVisible(false);
     this.shareButton = new Button(this, 'Share', { ...buttonStyle, color: 0x2e9e8f }, () => this.choiceReady() && this.share()).setDepth(12);
     this.resumeButton = new Button(this, 'Resume', { ...buttonStyle, color: 0x3fae5a }, () => this.choiceReady() && this.resume()).setDepth(12);
     this.menuButton = new Button(this, 'II', { width: 52, height: 42, color: 0x6b5ca5, fontPx: 20 }, () => this.pause()).setDepth(12);
@@ -263,6 +292,7 @@ export class PlayScene extends Phaser.Scene {
     const delta = this.game.loop.rawDelta;
     this.frameMs = this.phase === 'paused' ? 0 : delta;
     if (this.phase === 'playing') this.tick(delta);
+    else if (this.phase === 'replay') this.tickReplay(delta);
     else this.wait(delta);
     this.draw();
   }
@@ -364,6 +394,8 @@ export class PlayScene extends Phaser.Scene {
       const bossExtra = this.run.boss ? reward.coins * (BOSS_COIN_MULTIPLIER - 1) : 0;
       this.store.update((save) => ({ ...save, progress: addCoins(reward.progress, bossExtra) }));
       this.enter('cleared', ROUND_CLEAR_MS);
+      // Under the stars, until the next round starts.
+      this.replayButton.setPosition(this.scale.width / 2, this.hud.rowY + 70).setVisible(true);
       this.backdrop.show(this.round + 1, ROUND_CLEAR_MS, fieldFor(this.round + 1));
       const shield = reward.shieldAwarded ? '  +1 shield' : '';
       const time = `Time ${seconds(this.run.sparkTicks)}`;
@@ -394,11 +426,7 @@ export class PlayScene extends Phaser.Scene {
       const killer = result.death.ghost;
       const byHunter = killer !== null && killer === this.run.chaser;
       const title = byHunter ? 'Caught by the hunter' : caught ? 'Caught by your echo' : walls ? 'The walls closed in' : "Time's up!";
-      if (killer !== null) {
-        this.view.killer = killer;
-        this.view.killerPath = this.run.ghostPath(killer);
-        this.killedAt = this.time.now;
-      }
+      if (killer !== null) this.showKiller(killer);
       // Frozen for the hit-stop first; then the shake, the banner and the choice buttons.
       this.enter('dead', HIT_STOP_MS);
       if (this.mode === 'rounds') {
@@ -432,8 +460,10 @@ export class PlayScene extends Phaser.Scene {
         const echoes = this.run.ghostCount;
         this.hud.banner(title, `Keep your ${echoes} ${echoes === 1 ? 'echo' : 'echoes'} with a shield?`);
         this.shieldButton.setLabel(`Use shield (${shields})`);
+        this.shownBanner = null;
       } else {
         this.hud.banner(title, line);
+        this.shownBanner = [title, line];
       }
       this.enter('choice', 0);
       this.placeButtons();
@@ -468,6 +498,13 @@ export class PlayScene extends Phaser.Scene {
       this.startRound();
     }
     this.publishState();
+  }
+
+  /** Rings the ghost that killed the dot and flashes its path. */
+  private showKiller(ghost: number): void {
+    this.view.killer = ghost;
+    this.view.killerPath = this.run.ghostPath(ghost);
+    this.killedAt = this.time.now;
   }
 
   /** Shares today's daily result: the share sheet where there is one (phones), else the clipboard. */
@@ -518,7 +555,7 @@ export class PlayScene extends Phaser.Scene {
     const field = (seed % 8) + 1;
     const shape = fieldFor(field);
     const hazards = hazardsFor(field, shape);
-    this.run = createRun(seed, { field: shape, hazards });
+    this.run = this.newRun(seed, { field: shape, hazards });
     this.arena.setField(shape);
     this.arena.setHazards(hazards);
     this.previousDot = this.run.dot;
@@ -575,7 +612,7 @@ export class PlayScene extends Phaser.Scene {
     const startPower = charges > 0 ? Phaser.Math.RND.pick([...POWERS]) : null;
     const hazards = hazardsFor(this.round, field);
     const boss = bossFor(this.round);
-    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss });
+    this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss });
     this.arena.setField(field);
     this.arena.setHazards(hazards);
     this.previousDot = this.run.dot;
@@ -612,12 +649,106 @@ export class PlayScene extends Phaser.Scene {
     this.previousDot = this.run.dot;
   }
 
-  private askSkip(): void {
+  /** A tap or Space/Enter: skips a banner, or ends a replay. A tap on a button is only that button. */
+  private askSkip(_pointer?: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[] = []): void {
+    if (over.length > 0) return;
+    if (this.phase === 'replay') {
+      this.endReplay();
+      return;
+    }
     this.skipAsked = true;
+  }
+
+  /** A run, keeping how it was made so it can be replayed. */
+  private newRun(seed: number, options: RunOptions): Run {
+    this.runSeed = seed;
+    this.runOptions = options;
+    return createRun(seed, options);
+  }
+
+  /** Replays the attempt just played from its inputs (the rules are deterministic), at REPLAY_SPEED. */
+  private startReplay(): void {
+    if (this.phase !== 'choice' && this.phase !== 'cleared') return;
+    const real = this.run;
+    if (real.inputLog.length === 0) return;
+    this.replay = {
+      real,
+      from: this.phase,
+      banner: this.shownBanner,
+      reviveAt: new Set(real.revives.map((r) => r.input)),
+      powerAt: new Set(real.powerUses),
+      index: 0,
+      doneMs: 0,
+    };
+    this.run = createRun(this.runSeed, this.runOptions);
+    this.showChoice(false);
+    this.replayButton.setVisible(false);
+    this.menuButton.setVisible(false);
+    this.hud.hideBanner();
+    this.clearKiller();
+    this.view.ghosts.length = 0;
+    this.ticker = new Ticker();
+    this.enter('replay', 0);
+    this.replayLabel.setVisible(true);
+    this.publishState();
+  }
+
+  private tickReplay(delta: number): void {
+    const replay = this.replay;
+    if (!replay) return;
+    const inputs = replay.real.inputLog;
+    if (replay.index >= inputs.length) {
+      replay.doneMs += delta;
+      if (replay.doneMs >= REPLAY_END_MS) this.endReplay();
+      return;
+    }
+    const ticks = this.ticker.advance(delta * REPLAY_SPEED);
+    for (let k = 0; k < ticks && replay.index < inputs.length; k++) {
+      const i = replay.index;
+      if (replay.reviveAt.has(i) && !this.run.alive) this.run.revive();
+      if (replay.powerAt.has(i)) this.run.usePower();
+      this.previousDot = this.run.dot;
+      const input = inputs[i] ?? { x: 0, y: 0 };
+      const result = this.run.step(input);
+      replay.index += 1;
+      if (result?.pickedSpark) this.sfx.star(result.loop);
+      if (result?.death?.ghost != null) this.showKiller(result.death.ghost);
+    }
+  }
+
+  /** Back from a replay: to the choice it came from, or on to the next round after a clear. */
+  private endReplay(): void {
+    const replay = this.replay;
+    if (!replay) return;
+    this.replay = null;
+    this.replayLabel.setVisible(false);
+    this.run = replay.real;
+    this.view.ghosts.length = 0;
+    this.clearKiller();
+    const killer = this.run.death?.ghost;
+    if (killer != null) {
+      this.showKiller(killer);
+      // Its path has already flashed once.
+      this.killedAt = this.time.now - KILLER_PATH_MS;
+    }
+    if (replay.from === 'cleared') {
+      this.round = nextRound(this.round, 'cleared');
+      this.startRound();
+    } else {
+      if (replay.banner) this.hud.banner(...replay.banner);
+      this.enter('choice', 0);
+      this.placeButtons();
+      this.showChoice(true);
+    }
+    this.publishState();
   }
 
   private onKey(event: KeyboardEvent): void {
     if (event.repeat) return;
+    if (this.phase === 'replay') {
+      this.endReplay();
+      return;
+    }
     if (event.code === 'Escape' || event.code === 'KeyP') {
       if (this.phase === 'paused') {
         if (this.choiceReady()) this.resume();
@@ -745,6 +876,8 @@ export class PlayScene extends Phaser.Scene {
   private showChoice(visible: boolean): void {
     const shown = visible ? this.choiceButtons() : [];
     for (const button of [this.shieldButton, this.shareButton, this.resumeButton, this.retryButton, this.homeButton]) button.setVisible(shown.includes(button));
+    // A finished attempt can be watched again (not while the shield is on offer: that comes first).
+    this.replayButton.setVisible(visible && this.phase === 'choice' && !this.shieldOffered && this.run.inputLog.length > 0);
     this.retryButton.setLabel(this.mode === 'daily' && this.phase === 'choice' ? 'Practice' : 'Retry');
     this.menuButton.setVisible(!visible);
   }
@@ -788,6 +921,8 @@ export class PlayScene extends Phaser.Scene {
       if (stacked) button.setPosition(width / 2, y + i * 66);
       else button.setPosition(width / 2 + (i - (shown.length - 1) / 2) * step, y);
     });
+    this.replayButton.setPosition(width / 2, stacked ? y + shown.length * 66 : y + 64);
+    this.replayLabel.setPosition(width / 2, 92);
   }
 
 

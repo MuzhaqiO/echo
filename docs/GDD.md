@@ -34,6 +34,9 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 ## Phones play sideways
 - On a touch phone held upright, Play pauses and a "Rotate your phone" cover shows; turned sideways the cover goes and Resume carries on (Resume is refused while upright). The Menu works either way; a desktop window of any shape is never covered. The installed app (manifest) opens in landscape.
 
+## Watch replay
+- After a death (once any shield offer is answered) and during a round-clear banner, "Watch replay" plays the attempt again at 2x: the rules are deterministic, so a fresh run from the same seed and options is fed the recorded inputs, revives and power uses. No sounds but the catches, no rewards, stats or missions. A tap or a key ends it; it holds 0.9 s on the end. From a death it returns to the choice (killer still ringed); from a clear it goes on to the next round.
+
 ## Boss rounds
 - Every 10th round is a boss round with one twist, in turn (src/logic/boss.ts): 10, 40, 70: the star drifts (26 units a tick, bouncing off the walls; on the hexagon); 20, 50, 80: the walls close in (a deadly red band grows from the edge from 1 s into each loop to 2,600 units by its end; stars sit inside its last line; on the square); 30, 60, 90: rush (echoes replay 1.5x faster; on the cross). Their fields repeat because shapes cycle every 6 rounds.
 - The intro says "Round N · Boss!" and the twist; beating it pays double coins ("Boss round N beaten!"). A death by the walls reads "The walls closed in" and counts in the stats. Revive grace also holds off the walls.

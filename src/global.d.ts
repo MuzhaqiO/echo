@@ -12,7 +12,7 @@ interface PlayState {
   loop: number;
   /** Ghosts to survive with to clear the round. */
   goal: number;
-  phase: 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused';
+  phase: 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused' | 'replay';
   /** Background music: making notes now, and which layers. */
   music: { running: boolean; layers: string };
   /** The "Rotate your phone" cover shows (a phone held upright). */

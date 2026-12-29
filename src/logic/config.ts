@@ -158,3 +158,7 @@ export const SHRINK_START_TICKS = 60;
 export const SHRINK_MAX = 2_600;
 /** Rush boss: echoes replay this much faster, as a fraction. */
 export const RUSH_SPEED: readonly [number, number] = [3, 2];
+
+/** "Watch replay": the attempt plays again this many times as fast, and holds on its end this long. */
+export const REPLAY_SPEED = 2;
+export const REPLAY_END_MS = 900;
