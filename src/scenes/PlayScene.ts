@@ -8,6 +8,7 @@ import {
   HINT_EVERY,
   HINT_TICKS,
   HIT_STOP_MS,
+  HAZARDS_FROM,
   HUNTER_TICKS_FLUSH,
   POP_COINS,
   ROUND_CLEAR_MS,
@@ -28,6 +29,7 @@ import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
+import { hazardsFor } from '../logic/hazards';
 import { POWERS, type Power } from '../logic/powers';
 import { spendCharge } from '../logic/shop';
 import { newBadges } from '../logic/achievements';
@@ -78,6 +80,15 @@ const MOVE_TO_START = 'Move to start';
 const POWER_STAT: Record<Power, CountKey> = { freeze: 'freezeUsed', phase: 'phaseUsed', slow: 'slowUsed', magnet: 'magnetUsed' };
 /** The body class that shows the "Rotate your phone" cover. */
 const ROTATE_CLASS = 'rotate-phone';
+
+/** The intro line announcing a hazard on the first round it appears. */
+function newHazardLine(round: number): string {
+  const [pads, mud, portals] = HAZARDS_FROM;
+  if (round === pads) return 'New: speed pads make you faster\n';
+  if (round === mud) return 'New: mud slows you down\n';
+  if (round === portals) return 'New: portals send you to their twin\n';
+  return '';
+}
 
 /** A 0xRRGGBB colour as the '#rrggbb' text styles take. */
 function hexColor(color: number): string {
@@ -275,6 +286,10 @@ export class PlayScene extends Phaser.Scene {
     const pop = this.mode === 'practice' ? 0 : POP_COINS;
     const popText = pop > 0 ? ` +${pop}` : '';
     this.stat('playTicks');
+    if (result.teleported) {
+      this.sfx.pop();
+      this.arena.popPlayer(this.time.now);
+    }
     this.bestStat('mostEchoes', this.run.ghostCount);
     if (result.nearMiss && !result.death) {
       this.bonusCoins += pop;
@@ -489,8 +504,10 @@ export class PlayScene extends Phaser.Scene {
     // A field of its own for the day.
     const field = (seed % 8) + 1;
     const shape = fieldFor(field);
-    this.run = createRun(seed, { field: shape });
+    const hazards = hazardsFor(field, shape);
+    this.run = createRun(seed, { field: shape, hazards });
     this.arena.setField(shape);
+    this.arena.setHazards(hazards);
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
     this.clearKiller();
@@ -543,8 +560,10 @@ export class PlayScene extends Phaser.Scene {
     // Shop upgrades last longer; a power charge starts the attempt holding a power.
     const { powerLevels, charges } = this.store.save.progress;
     const startPower = charges > 0 ? Phaser.Math.RND.pick([...POWERS]) : null;
-    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower });
+    const hazards = hazardsFor(this.round, field);
+    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards });
     this.arena.setField(field);
+    this.arena.setHazards(hazards);
     this.previousDot = this.run.dot;
     this.view.ghosts.length = 0;
     this.clearKiller();
@@ -564,7 +583,7 @@ export class PlayScene extends Phaser.Scene {
       `Round ${this.round}`,
       `Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n${
         goal >= CHASER_MIN_GHOSTS ? `From ${CHASER_MIN_GHOSTS} echoes, the one with no ring hunts you\n` : ''
-      }3 stars: finish in under ${seconds(parTicks(this.round))}`,
+      }${newHazardLine(this.round)}3 stars: finish in under ${seconds(parTicks(this.round))}`,
     ];
     this.hud.banner(...this.introBanner);
     this.publishState();

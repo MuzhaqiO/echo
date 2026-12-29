@@ -29,7 +29,8 @@ import {
   type PowerLevels,
   type PowerWindow,
 } from './powers';
-import { FIELD_ORDER, fieldStart, moveInField, type FieldShape } from './fields';
+import { FIELD_ORDER, fieldStart, insideField, moveInField, type FieldShape } from './fields';
+import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, type Hazard } from './hazards';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
 import { capInput, distanceSq, type MutableVec, type Vec } from './vec';
@@ -69,6 +70,8 @@ export interface RunOptions {
   readonly powerLevels?: PowerLevels;
   /** A power held from the start (a power charge). */
   readonly startPower?: Power | null;
+  /** Speed pads, mud and portals on the field (src/logic/hazards.ts). */
+  readonly hazards?: readonly Hazard[];
 }
 
 export interface StepResult {
@@ -90,6 +93,8 @@ export interface StepResult {
   readonly nearMiss: boolean;
   /** The superpower this tick's catch earned. */
   readonly earned: Power | null;
+  /** The dot went through a portal this tick. */
+  readonly teleported: boolean;
 }
 
 const PATH_LENGTH = ROUND_TICKS * 2;
@@ -150,6 +155,9 @@ export class Run {
   readonly #powerLevels: PowerLevels;
   /** The held power came with the run (a power charge), not from a streak. */
   #heldFromStart = false;
+  readonly #hazards: readonly Hazard[];
+  /** The dot is on a portal it arrived by (or revived onto): it must step off before the next one. */
+  #portalLock = false;
 
   constructor(
     readonly seed: number,
@@ -158,7 +166,13 @@ export class Run {
     this.#field = options.field ?? 'circle';
     this.#chaserAllowed = options.noChaser !== true;
     this.#dot = fieldStart(this.#field);
-    this.#sparkFor = options.sparkFor ?? createSparkSequence(seed, this.#field);
+    this.#hazards = options.hazards ?? [];
+    const sparkFor = options.sparkFor ?? createSparkSequence(seed, this.#field);
+    const field = this.#field;
+    // A star inside a portal could never be reached.
+    this.#sparkFor = this.#hazards.some((h) => h.kind === 'portal')
+      ? (loop) => clearOfPortals(this.#hazards, sparkFor(loop), SPARK_RADIUS + DOT_RADIUS + 300, (p) => insideField(field, p.x, p.y, SPARK_RADIUS))
+      : sparkFor;
     this.#spark = this.#sparkFor(1);
     this.#goal = options.goal ?? null;
     this.#powerLevels = options.powerLevels ?? NO_LEVELS;
@@ -364,7 +378,20 @@ export class Run {
 
     const move = capInput({ x: toUnits(input.x), y: toUnits(input.y) });
     this.#inputLog.push(move);
-    this.#dot = moveInField(this.#field, this.#dot, move);
+    const moved = moveInField(this.#field, this.#dot, hazardMove(this.#hazards, this.#dot, move));
+    let teleported = false;
+    const zone = this.#hazards.length === 0 ? null : hazardAt(this.#hazards, moved);
+    if (zone?.kind === 'portal') {
+      // Through it, unless it was just used: the far end is a portal too, left only by walking off.
+      this.#dot = this.#portalLock ? moved : zone.to;
+      teleported = !this.#portalLock;
+      this.#portalLock = true;
+      // The ghost replaying this path is harmless around the jump, as around a revive's.
+      if (teleported) this.#pathJumps.push(tick);
+    } else {
+      this.#dot = moved;
+      this.#portalLock = false;
+    }
     this.#path[tick * 2] = this.#dot.x;
     this.#path[tick * 2 + 1] = this.#dot.y;
     this.#moveChaser(tick);
@@ -391,7 +418,7 @@ export class Run {
     } else {
       this.#death = { cause: 'missed-spark', loop, tick, ghost: null };
     }
-    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned };
+    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned, teleported };
   }
 
   /** A catch at `tick` builds the streak (or, when slow, ends it); the streak's last catch earns a power. */
@@ -442,6 +469,8 @@ export class Run {
     });
     this.#dot = safeSpot(threats, 0, REVIVE_LOOK_AHEAD_TICKS, this.#dot, this.#field);
     this.#graceLeft = REVIVE_GRACE_TICKS;
+    // A safe spot on a portal does not send the dot through it.
+    this.#portalLock = hazardAt(this.#hazards, this.#dot)?.kind === 'portal';
   }
 
   /** 32-bit FNV-1a over the whole rule state, to compare replays. */
@@ -474,6 +503,11 @@ export class Run {
       add(this.#chaserPos.y);
     }
     add(this.#loopStart);
+    // Likewise runs without hazards.
+    if (this.#hazards.length > 0) {
+      add(this.#hazards.length);
+      add(this.#portalLock ? 1 : 0);
+    }
     // Likewise runs that never earned a power.
     if (this.#earned > 0 || this.#windows.length > 0 || this.#heldFromStart) {
       add(this.#earned);
@@ -562,7 +596,8 @@ export class Run {
     if (chaser === null) return;
     const still = this.#windows.length > 0 && ghostsStill(this.#windows, this.#loopStart + tick);
     if (!still && this.ghostSolid(chaser, tick)) {
-      this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#dot, chaserSpeed(this.#ghosts.length));
+      const speed = hazardSpeed(this.#hazards, this.#chaserPos, chaserSpeed(this.#ghosts.length));
+      this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#dot, speed);
     }
     this.#trail[tick * 2] = this.#chaserPos.x;
     this.#trail[tick * 2 + 1] = this.#chaserPos.y;

@@ -34,3 +34,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-29 T40 Achievements
 2026-12-29 T41 Share daily result
 2026-12-29 T42 Power upgrades in the Shop
+2026-12-29 T43 Field hazards

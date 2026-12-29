@@ -17,6 +17,7 @@ import {
   SPARK_RADIUS,
 } from '../logic/config';
 import type { FieldShape } from '../logic/fields';
+import type { Hazard } from '../logic/hazards';
 import type { Power } from '../logic/powers';
 import type { Look } from '../logic/progress';
 import type { MutableVec, Vec } from '../logic/vec';
@@ -50,6 +51,17 @@ const CHASER_TINT = 0x4b3b78;
 const FREEZE_TINT = 0x8fe3ff;
 const SLOW_TINT = 0xa99cff;
 const MAGNET_COLOR = 0xffc93c;
+const PAD_COLOR = 0x37e0c8;
+const MUD_COLOR = 0x6b4a2b;
+const MUD_DARK = 0x4a3119;
+/** Darker blots in the mud: offset (in radii) and size. */
+const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
+  [-0.35, -0.2, 0.22],
+  [0.3, 0.25, 0.18],
+  [0.15, -0.45, 0.12],
+  [-0.1, 0.45, 0.14],
+];
+const PORTAL_COLORS = [0xb05cff, 0xff8a3d];
 const CHASER_RING_COLOR = 0xff3b5c;
 const KILLER_COLOR = 0xff2d55;
 const KILLER_EDGE_COLOR = 0xffffff;
@@ -104,6 +116,8 @@ export class Arena {
   private ghostTint = 0xffffff;
   private readonly timer: Phaser.GameObjects.Graphics;
   private readonly marks: Phaser.GameObjects.Graphics;
+  private readonly hazardLayer: Phaser.GameObjects.Graphics;
+  private hazards: readonly Hazard[] = [];
   private field: FieldShape = 'circle';
   /** The timer's line on screen: the middle of the outer border. */
   private timerLine: Phaser.Math.Vector2[] = [];
@@ -121,6 +135,8 @@ export class Arena {
   ) {
     // On the arena edge, under the ghosts.
     this.timer = scene.add.graphics().setDepth(-1);
+    // On the floor, under the marks and ghosts.
+    this.hazardLayer = scene.add.graphics().setDepth(-1.5);
     this.marks = scene.add.graphics().setDepth(-1);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
@@ -153,6 +169,51 @@ export class Arena {
   }
 
   /** The field's shape, for the timer line along its edge. */
+  setHazards(hazards: readonly Hazard[]): void {
+    this.hazards = hazards;
+  }
+
+  /** Pads (bright, with chevrons), mud (dark blots) and portal pairs (swirling rings, one colour per pair). */
+  private drawHazards(timeMs: number): void {
+    const g = this.hazardLayer.clear();
+    for (const h of this.hazards) {
+      const x = this.placeX(h);
+      const y = this.placeY(h);
+      const r = this.toPx(h.r);
+      if (h.kind === 'pad') {
+        g.fillStyle(PAD_COLOR, 0.28).fillCircle(x, y, r);
+        g.lineStyle(Math.max(2, r * 0.08), PAD_COLOR, 0.85).strokeCircle(x, y, r);
+        // Chevrons sliding outward: faster here.
+        const w = r * 0.32;
+        for (let k = 0; k < 3; k++) {
+          const t = ((timeMs / 700 + k / 3) % 1) * 2 - 1;
+          g.lineStyle(Math.max(2, r * 0.07), 0xffffff, 0.75 * (1 - Math.abs(t)));
+          g.beginPath();
+          g.moveTo(x + t * r * 0.55 - w * 0.4, y - w);
+          g.lineTo(x + t * r * 0.55 + w * 0.4, y);
+          g.lineTo(x + t * r * 0.55 - w * 0.4, y + w);
+          g.strokePath();
+        }
+      } else if (h.kind === 'mud') {
+        g.fillStyle(MUD_COLOR, 0.78).fillCircle(x, y, r);
+        g.fillStyle(MUD_DARK, 0.7);
+        for (const [dx, dy, s] of MUD_SPOTS) g.fillCircle(x + dx * r, y + dy * r, r * s);
+        g.lineStyle(Math.max(2, r * 0.05), MUD_DARK, 0.9).strokeCircle(x, y, r);
+      } else if (h.kind === 'portal') {
+        const color = PORTAL_COLORS[h.pair % PORTAL_COLORS.length] ?? 0xb98cff;
+        g.fillStyle(color, 0.25).fillCircle(x, y, r);
+        for (let k = 0; k < 3; k++) {
+          const a = timeMs * 0.004 + (k * Math.PI * 2) / 3;
+          g.lineStyle(Math.max(2, r * 0.12), color, 0.9);
+          g.beginPath();
+          g.arc(x, y, r * (0.45 + k * 0.2), a, a + Math.PI * 0.9, false);
+          g.strokePath();
+        }
+        g.lineStyle(Math.max(2, r * 0.06), 0xffffff, 0.8).strokeCircle(x, y, r);
+      }
+    }
+  }
+
   setField(shape: FieldShape): void {
     if (shape === this.field) return;
     this.field = shape;
@@ -201,6 +262,7 @@ export class Arena {
     const alpha = view.power === 'phase' ? 0.42 + 0.14 * Math.sin(timeMs * 0.02) : blinkAlpha;
     this.player.place(x, this.placeY(view.dot), this.playerPx * swell, this.player.body.flipX, alpha);
     this.drawTimer(view.timeLeft, view.warning, timeMs);
+    this.drawHazards(timeMs);
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);
     const sparkPx = this.sparkSizePx();

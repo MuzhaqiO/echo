@@ -34,6 +34,10 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 ## Phones play sideways
 - On a touch phone held upright, Play pauses and a "Rotate your phone" cover shows; turned sideways the cover goes and Resume carries on (Resume is refused while upright). The Menu works either way; a desktop window of any shape is never covered. The installed app (manifest) opens in landscape.
 
+## Field hazards
+- Placed by hand per shape (src/logic/hazards.ts): speed pads from round 7 (move x1.6), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first round of each says so in its intro. The daily's field gets the hazards of its field round (7 and 8 have pads).
+- Echoes replay through them as recorded. The hunter is sped up and slowed too, but walks past portals. A portal jump makes the replaying echo harmless around it, like a revive's. Stars are kept clear of portals so they can always be reached.
+
 ## Superpowers
 - 3 catches in a row each within 4 s of its loop (POWER_CATCH_TICKS 240) earn a power, picked by the run's seed (the same in every replay); a slower catch ends the streak, and so does a revive. One is held at a time; the streak only builds while none is held.
 - It waits on a button (bottom middle in portrait, right side in landscape; Space on a keyboard) until the player uses it; only one runs at a time.

@@ -138,3 +138,12 @@ export const CHARGE_PRICE = 50;
 export const MAX_CHARGES = 3;
 /** The magnet multiplies the star's pickup distance by this. */
 export const MAGNET_REACH = 3;
+
+/** Field hazards: the first round with speed pads, with mud, with portals. */
+export const HAZARDS_FROM: readonly number[] = [7, 13, 19];
+export const PAD_RADIUS = 1_100;
+export const MUD_RADIUS = 1_400;
+export const PORTAL_RADIUS = 800;
+/** Movement on a pad and in mud, as a fraction [numerator, denominator]. */
+export const PAD_SPEED: readonly [number, number] = [8, 5];
+export const MUD_SPEED: readonly [number, number] = [1, 2];

@@ -3,6 +3,7 @@ import { DOT_RADIUS, POWER_CATCH_TICKS, REVIVE_GRACE_TICKS, SPARK_RADIUS } from 
 import { pickPower, powerTicks, type Power } from '../../src/logic/powers';
 import { REVIVE_CANDIDATES } from '../../src/logic/safeSpot';
 import { createRun, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
+import { hazardsFor, type Hazard } from '../../src/logic/hazards';
 import type { Vec } from '../../src/logic/vec';
 
 const ORIGIN: Vec = { x: 0, y: 0 };
@@ -40,7 +41,7 @@ describe('loops and ghosts', () => {
     play(run, TO_FIRST.slice(0, -1));
     expect([run.loop, run.tick, run.ghostCount]).toEqual([1, 33, 0]);
     const result = step(run, RIGHT);
-    expect(result).toEqual({ loop: 1, tick: 33, pickedSpark: true, cleared: false, death: null, nearMiss: false, earned: null });
+    expect(result).toEqual({ loop: 1, tick: 33, pickedSpark: true, cleared: false, death: null, nearMiss: false, earned: null, teleported: false });
     expect([run.loop, run.tick, run.ghostCount, run.loopsSurvived, run.sparkTicks]).toEqual([2, 0, 1, 1, 33]);
     expect(run.dot).toEqual({ x: 3_740, y: 0 });
     expect(run.spark).toEqual({ x: 4_400, y: 4_400 });
@@ -269,7 +270,7 @@ describe('goal', () => {
     play(run, TO_FIRST);
     expect([run.cleared, run.over, run.loop, run.ghostCount]).toEqual([false, false, 2, 1]);
     const results = TO_SECOND.map((input) => step(run, input));
-    expect(results.at(-1)).toEqual({ loop: 2, tick: 36, pickedSpark: true, cleared: true, death: null, nearMiss: false, earned: null });
+    expect(results.at(-1)).toEqual({ loop: 2, tick: 36, pickedSpark: true, cleared: true, death: null, nearMiss: false, earned: null, teleported: false });
     expect(results.slice(0, -1).some((r) => r?.cleared)).toBe(false);
     expect([run.cleared, run.over, run.alive, run.loopsSurvived, run.ghostCount]).toEqual([true, true, true, 2, 1]);
     expect(run.spark).toEqual({ x: 4_400, y: 4_400 });
@@ -456,5 +457,53 @@ describe('superpowers', () => {
     expect(replay).toMatchObject({ valid: true, checksum: run.checksum() });
     expect(simulate(run.seed, run.inputLog, THREE)).not.toMatchObject({ checksum: run.checksum() });
     expect(simulate(1, [STILL, STILL], THREE, [], [1])).toMatchObject({ valid: false, reason: 'power not available' });
+  });
+});
+
+describe('hazards', () => {
+  const portalPair = (): Hazard[] => [
+    { kind: 'portal', x: 2_000, y: 0, r: 800, to: { x: -5_000, y: 0 }, pair: 0 },
+    { kind: 'portal', x: -5_000, y: 0, r: 800, to: { x: 2_000, y: 0 }, pair: 0 },
+  ];
+
+  it('speeds the dot up on a pad and slows it in mud', () => {
+    const run = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [{ kind: 'pad', x: 0, y: 0, r: 1_000 }] });
+    step(run, RIGHT);
+    expect(run.dot).toEqual({ x: 176, y: 0 });
+    const slow = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [{ kind: 'mud', x: 0, y: 0, r: 1_000 }] });
+    step(slow, RIGHT);
+    expect(slow.dot).toEqual({ x: 55, y: 0 });
+  });
+
+  it('sends the dot through a portal once, then it walks off the far end', () => {
+    const run = createRun(1, { ...sparks({ x: 0, y: 8_000 }), hazards: portalPair() });
+    const results = repeat(RIGHT, 30).map((input) => step(run, input));
+    const jumps = results.filter((r) => r?.teleported).length;
+    expect(jumps).toBe(1);
+    expect(run.dot.x).toBeLessThan(-2_000);
+  });
+
+  it('keeps the replaying echo harmless around the portal jump', () => {
+    const run = createRun(1, { ...sparks({ x: -3_000, y: 0 }, { x: 0, y: 8_000 }), hazards: portalPair() });
+    let jumpTick = -1;
+    for (let t = 0; t < 60 && run.loop === 1; t++) if (step(run, RIGHT)?.teleported) jumpTick = t;
+    expect([run.loop, jumpTick > 0]).toEqual([2, true]);
+    // Loop 2's ghost walks the same path: not solid in the frames around the jump.
+    play(run, repeat(STILL, jumpTick));
+    expect(run.ghostFrame(0, run.tick)).toBe(jumpTick);
+    expect(run.ghostSolid(0, run.tick)).toBe(false);
+  });
+
+  it('keeps stars clear of portals and replays exactly', () => {
+    const hazards = hazardsFor(19, 'circle');
+    const run = createRun(5, { field: 'circle', hazards, goal: 30 });
+    for (let loop = 1; loop <= 8; loop++) {
+      for (const h of hazards) if (h.kind === 'portal') expect(Math.hypot(run.spark.x - h.x, run.spark.y - h.y)).toBeGreaterThan(h.r);
+      const s = run.spark;
+      while (run.loop === loop && run.alive) step(run, { x: Math.sign(s.x - run.dot.x) * 70, y: Math.sign(s.y - run.dot.y) * 70 });
+      if (!run.alive) break;
+    }
+    const replay = simulate(5, run.inputLog, { field: 'circle', hazards, goal: 30 });
+    expect(replay).toMatchObject({ valid: true, checksum: run.checksum() });
   });
 });

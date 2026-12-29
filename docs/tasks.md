@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T43: Field hazards
+Status: done
+Files: src/logic/hazards.ts, src/logic/sim.ts, src/logic/config.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/hazards.test.ts, tests/unit/sim.test.ts
+Depends: T42
+Acceptance:
+- `hazardsFor(round, shape)`: none before 7, pads from 7, mud from 13, portals from 19; all inside their field, clear of the start and of each other.
+- In the sim, pads and mud scale the move (and the hunter's speed); a portal moves the dot to its twin once until it walks off; the echo is harmless around the jump; stars stay clear of portals; runs with hazards replay exactly.
+- The Arena draws pads (moving chevrons), mud (blots) and portals (spinning rings); a teleport pops; the first round of each hazard announces it.
+Notes: From the improvement plan (2026-12-29).
+
 ## T42: Power upgrades in the Shop
 Status: done
 Files: src/logic/powers.ts, src/logic/sim.ts, src/logic/shop.ts, src/logic/progress.ts, src/logic/save.ts, src/logic/config.ts, src/objects/PowerButton.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/powers.test.ts, tests/unit/sim.test.ts, tests/unit/shop.test.ts, tests/unit/storage.test.ts
