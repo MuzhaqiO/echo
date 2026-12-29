@@ -15,6 +15,8 @@ interface PlayState {
   phase: 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused';
   /** Background music: making notes now, and which layers. */
   music: { running: boolean; layers: string };
+  /** Superpowers: the held one, quick catches toward the next, and the one in use. */
+  power: { held: string | null; streak: number; active: string | null };
   /** Next tick to simulate in this loop. */
   tick: number;
   ghosts: number;

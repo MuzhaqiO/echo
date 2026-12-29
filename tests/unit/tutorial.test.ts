@@ -18,6 +18,6 @@ describe('tutorial hints', () => {
   it('adds a seen hint without duplicates', () => {
     expect(markSeen([], 'echo')).toEqual(['echo']);
     expect(markSeen(['echo'], 'echo')).toEqual(['echo']);
-    expect(HINT_IDS).toEqual(['move', 'echo', 'hunter']);
+    expect(HINT_IDS).toEqual(['move', 'echo', 'hunter', 'power']);
   });
 });

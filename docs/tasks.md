@@ -153,6 +153,17 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T37: Superpowers
+Status: done
+Files: src/logic/powers.ts, src/logic/sim.ts, src/logic/config.ts, src/logic/tutorial.ts, src/objects/PowerButton.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/powers.test.ts, tests/unit/sim.test.ts, tests/unit/tutorial.test.ts
+Depends: T36
+Acceptance:
+- 3 catches in a row under 240 ticks each earn one power (seeded); a slow catch or a revive ends the streak; one is held at a time.
+- The button or Space uses it, only while playing; freeze holds every ghost still for 180 ticks, slow-mo halves their speed for 300, ghost walk stops ghost deaths for 180, magnet triples the pickup distance for 300.
+- `simulate` replays power uses from their input indexes; a use with no power held is invalid. The golden checksum without powers is unchanged.
+- The button shows streak pips, the ready power (pulsing, named) and the time left; frozen and slowed ghosts are tinted, the player shimmers in a ghost walk, the magnet shows its reach; a first-time hint explains it.
+Notes: From playtest feedback (2026-12-29).
+
 ## T36: Touch joystick
 Status: done
 Files: src/logic/stick.ts, src/logic/config.ts, src/logic/tutorial.ts, src/objects/Controls.ts, src/objects/Joystick.ts, src/scenes/PlayScene.ts, tests/unit/stick.test.ts

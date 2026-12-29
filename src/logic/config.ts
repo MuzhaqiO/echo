@@ -121,3 +121,12 @@ export const VIBRATE_CATCH_MS = 15;
 export const VIBRATE_DEATH_MS = 120;
 /** A tap skips a clear or death banner once it has shown this long. */
 export const BANNER_SKIP_AFTER_MS = 250;
+
+/** Quick catches in a row (each under QUICK_CATCH_TICKS) that earn a superpower. */
+export const POWER_STREAK = 3;
+/** A catch counts toward the power streak when it comes within this many ticks of its loop (4 s). */
+export const POWER_CATCH_TICKS = 240;
+/** How long each power lasts, in ticks, in the order of POWERS: freeze, ghost walk, slow-mo, magnet. */
+export const POWER_TICKS: readonly number[] = [180, 180, 300, 300];
+/** The magnet multiplies the star's pickup distance by this. */
+export const MAGNET_REACH = 3;

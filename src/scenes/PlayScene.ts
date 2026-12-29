@@ -28,10 +28,12 @@ import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
+import type { Power } from '../logic/powers';
 import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
 import { HintBubble } from '../objects/HintBubble';
 import { Joystick } from '../objects/Joystick';
+import { POWER_COLORS, POWER_NAMES, PowerButton } from '../objects/PowerButton';
 import { Music } from '../objects/Music';
 import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
@@ -67,6 +69,11 @@ const HUNTER_COLOR = '#ff8a8a';
 const MISSION_COLOR = '#ffe36b';
 const MOVE_TO_START = 'Move to start';
 
+/** A 0xRRGGBB colour as the '#rrggbb' text styles take. */
+function hexColor(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
 export class PlayScene extends Phaser.Scene {
   private round = 1;
   private store!: SaveStore; // set in create()
@@ -85,6 +92,7 @@ export class PlayScene extends Phaser.Scene {
   private resumeButton!: Button;
   private hint!: HintBubble;
   private joystick!: Joystick;
+  private powerButton!: PowerButton;
   /** Ticks alive with a solid hunter out, not saved yet (for the hunter mission). */
   private hunterTicks = 0;
   private music!: Music;
@@ -134,6 +142,7 @@ export class PlayScene extends Phaser.Scene {
     killer: null as number | null,
     killerPath: null as Vec[] | null,
     killedMs: 0,
+    power: null as Power | null,
   };
   /** Scene time of the last death by a ghost, in ms. */
   private killedAt = 0;
@@ -158,6 +167,7 @@ export class PlayScene extends Phaser.Scene {
     this.arena = new Arena(this, this.store.save.progress.equipped);
     this.controls = new Controls(this);
     this.joystick = new Joystick(this);
+    this.powerButton = new PowerButton(this, this.sys.game.device.input.touch, () => this.usePower());
     this.hud = new Hud(this);
     this.sfx = new Sfx();
     this.sfx.muted = !this.store.save.settings.sound;
@@ -253,6 +263,14 @@ export class PlayScene extends Phaser.Scene {
         const at = this.run.ghostPosition(chaser, result.tick);
         this.effects.pop('Hunter!', this.arena.screenX(at), this.arena.screenY(at) - this.arena.unitsToPx(900), HUNTER_COLOR);
       }
+    }
+    if (result.earned) {
+      const name = POWER_NAMES[result.earned];
+      this.sfx.shield();
+      this.effects.vibrate(VIBRATE_CATCH_MS, settings.vibration);
+      const hint = nextHint(this.store.save.seen, 'first-power');
+      if (hint) this.showHint(hint, 'player');
+      else this.effects.pop(`${name} ready!`, this.scale.width / 2, this.hud.rowY - 30, hexColor(POWER_COLORS[result.earned]));
     }
     if (result.pickedSpark && !result.cleared && this.run.ghostCount === 1) {
       const hint = nextHint(this.store.save.seen, 'first-echo');
@@ -513,6 +531,8 @@ export class PlayScene extends Phaser.Scene {
       } else if (event.code === 'KeyR' || event.code === 'Space') {
         this.retry();
       }
+    } else if (this.phase === 'playing' && event.code === 'Space') {
+      this.usePower();
     } else if (event.code === 'Space' || event.code === 'Enter') {
       this.askSkip();
     }
@@ -635,6 +655,7 @@ export class PlayScene extends Phaser.Scene {
     arena.layout(width, height);
     this.backdrop.layout({ width, height, cx: arena.centerXPx, cy: arena.centerYPx, r: arena.radiusPx });
     this.hud.layout(width, height);
+    this.powerButton.layout(width, height, arena.radiusPx);
     // Top-right corner below the band, across from the coins.
     this.menuButton.setPosition(width - 16 - 26, 56 + 6 + 21);
     this.placeButtons();
@@ -672,6 +693,10 @@ export class PlayScene extends Phaser.Scene {
     const steering = this.phase === 'playing' || this.phase === 'intro';
     if (steering) this.joystick.draw(this.controls.stick, this.sys.game.device.input.touch, this.scale.width, this.scale.height);
     else this.joystick.hide();
+    const active = run.over ? null : run.activePower;
+    view.power = active?.power ?? null;
+    this.powerButton.setVisible(steering);
+    if (steering) this.powerButton.draw({ held: run.heldPower, streak: run.streak, active }, this.time.now);
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });
     // The next echo's spot moves only when a loop starts or a revive restarts it.
     if (run !== this.spawnsOf.run || run.ghostCount !== this.spawnsOf.ghosts || run.tick <= 1) {
@@ -697,6 +722,17 @@ export class PlayScene extends Phaser.Scene {
     const { progress } = this.store.save;
     // Pop coins count at once, though they are saved when the attempt ends.
     this.hud.wallet(progress.coins + this.bonusCoins, progress.shields);
+  }
+
+  /** Uses the held superpower (the button or Space), only while the clock runs. */
+  private usePower(): void {
+    if (this.phase !== 'playing' || this.waitForMove) return;
+    const power = this.run.heldPower;
+    if (power === null || !this.run.usePower()) return;
+    this.sfx.shield();
+    this.effects.vibrate(VIBRATE_CATCH_MS, this.store.save.settings.vibration);
+    this.popAtPlayer(`${POWER_NAMES[power]}!`, hexColor(POWER_COLORS[power]));
+    this.publishState();
   }
 
   /** Counts a mission event; a mission it completes pays its coins at once, with a pop. */
@@ -801,6 +837,7 @@ export class PlayScene extends Phaser.Scene {
       spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
       music: { running: this.music.running, layers: this.music.layerNames },
+      power: { held: run.heldPower, streak: run.streak, active: run.activePower?.power ?? null },
       // Where each ghost is this tick (frame of its path, and whether it can kill), for tests.
       echoes: Array.from({ length: run.ghostCount }, (_, i) => ({
         ...run.ghostPosition(i, run.tick),

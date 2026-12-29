@@ -13,9 +13,11 @@ import {
   HINT_ALPHA,
   HUD_BAND_PX,
   KILLER_PATH_MS,
+  MAGNET_REACH,
   SPARK_RADIUS,
 } from '../logic/config';
 import type { FieldShape } from '../logic/fields';
+import type { Power } from '../logic/powers';
 import type { Look } from '../logic/progress';
 import type { MutableVec, Vec } from '../logic/vec';
 import { outlinesPx, partOfOutline } from './fieldOutlines';
@@ -44,6 +46,10 @@ const TIMER_WARN_COLOR = 0xff4d6d;
 const TIMER_TRACK_COLOR = 0x1b1530;
 /** The chasing ghost is drawn dark, over a pulsing red ring: no player colour looks like it. */
 const CHASER_TINT = 0x4b3b78;
+/** Ghost tints while a power holds them: icy for freeze, violet for slow-mo. */
+const FREEZE_TINT = 0x8fe3ff;
+const SLOW_TINT = 0xa99cff;
+const MAGNET_COLOR = 0xffc93c;
 const CHASER_RING_COLOR = 0xff3b5c;
 const KILLER_COLOR = 0xff2d55;
 const KILLER_EDGE_COLOR = 0xffffff;
@@ -83,6 +89,8 @@ export interface ArenaView {
   readonly killer: number | null;
   readonly killerPath: readonly Vec[] | null;
   readonly killedMs: number;
+  /** The superpower in use, if any. */
+  readonly power: Power | null;
 }
 
 export class Arena {
@@ -188,7 +196,9 @@ export class Arena {
     this.face(this.player.body, x);
     const pop = (timeMs - this.poppedAt) / POP_MS;
     const swell = pop >= 0 && pop < 1 ? 1 + POP_FRACTION * Math.sin(Math.PI * pop) : 1;
-    const alpha = view.blink && Math.floor(timeMs / BLINK_MS) % 2 === 0 ? 0.35 : 1;
+    const blinkAlpha = view.blink && Math.floor(timeMs / BLINK_MS) % 2 === 0 ? 0.35 : 1;
+    // Ghost walk: the player shimmers, half there.
+    const alpha = view.power === 'phase' ? 0.42 + 0.14 * Math.sin(timeMs * 0.02) : blinkAlpha;
     this.player.place(x, this.placeY(view.dot), this.playerPx * swell, this.player.body.flipX, alpha);
     this.drawTimer(view.timeLeft, view.warning, timeMs);
 
@@ -208,7 +218,10 @@ export class Arena {
     this.drawSpawns(view.spawns);
     this.drawHints(view.hints, view.hintCount);
     this.drawKillerPath(view.killerPath, view.killedMs);
-    const bobPx = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
+    if (view.power === 'magnet') this.drawMagnet(view.dot, timeMs);
+    const powerTint = view.power === 'freeze' ? FREEZE_TINT : view.power === 'slow' ? SLOW_TINT : null;
+    // Frozen ghosts don't even bob.
+    const bobPx = view.power === 'freeze' ? 0 : this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
     for (let i = 0; i < this.ghosts.length; i++) {
       const image = this.ghosts[i]!; // i is below the length
       const position = view.ghosts[i];
@@ -220,7 +233,7 @@ export class Arena {
       image
         .setPosition(x, this.placeY(position) + bobPx * Math.sin(timeMs * BOB_SPEED + i * 1.7))
         .setAlpha(position.solid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA)
-        .setTint(position.chasing ? CHASER_TINT : this.ghostTint);
+        .setTint(powerTint ?? (position.chasing ? CHASER_TINT : this.ghostTint));
       if (position.chasing) this.drawHunterRing(x, this.placeY(position), position.solid, timeMs);
       if (i === view.killer) this.drawKillerRing(x, this.placeY(position), timeMs);
     }
@@ -239,6 +252,14 @@ export class Arena {
   }
 
   /** Small dots ahead of each replaying ghost: where it will be in the next second. */
+  /** The magnet's reach around the player: stars inside it are caught. */
+  private drawMagnet(dot: Vec, timeMs: number): void {
+    const radius = this.toPx((DOT_RADIUS + SPARK_RADIUS) * MAGNET_REACH);
+    const pulse = 0.3 + 0.15 * Math.sin(timeMs * 0.01);
+    this.marks.fillStyle(MAGNET_COLOR, pulse * 0.35).fillCircle(this.placeX(dot), this.placeY(dot), radius);
+    this.marks.lineStyle(2.5, MAGNET_COLOR, pulse + 0.3).strokeCircle(this.placeX(dot), this.placeY(dot), radius);
+  }
+
   private drawHints(dots: readonly HintDot[], count: number): void {
     const radius = Math.max(2, this.toPx(GHOST_RADIUS) * 0.28);
     for (let i = 0; i < count; i++) {

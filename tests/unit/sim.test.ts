@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { REVIVE_GRACE_TICKS } from '../../src/logic/config';
+import { DOT_RADIUS, POWER_CATCH_TICKS, REVIVE_GRACE_TICKS, SPARK_RADIUS } from '../../src/logic/config';
+import { pickPower, powerTicks, type Power } from '../../src/logic/powers';
 import { REVIVE_CANDIDATES } from '../../src/logic/safeSpot';
 import { createRun, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
 import type { Vec } from '../../src/logic/vec';
@@ -39,7 +40,7 @@ describe('loops and ghosts', () => {
     play(run, TO_FIRST.slice(0, -1));
     expect([run.loop, run.tick, run.ghostCount]).toEqual([1, 33, 0]);
     const result = step(run, RIGHT);
-    expect(result).toEqual({ loop: 1, tick: 33, pickedSpark: true, cleared: false, death: null, nearMiss: false });
+    expect(result).toEqual({ loop: 1, tick: 33, pickedSpark: true, cleared: false, death: null, nearMiss: false, earned: null });
     expect([run.loop, run.tick, run.ghostCount, run.loopsSurvived, run.sparkTicks]).toEqual([2, 0, 1, 1, 33]);
     expect(run.dot).toEqual({ x: 3_740, y: 0 });
     expect(run.spark).toEqual({ x: 4_400, y: 4_400 });
@@ -268,7 +269,7 @@ describe('goal', () => {
     play(run, TO_FIRST);
     expect([run.cleared, run.over, run.loop, run.ghostCount]).toEqual([false, false, 2, 1]);
     const results = TO_SECOND.map((input) => step(run, input));
-    expect(results.at(-1)).toEqual({ loop: 2, tick: 36, pickedSpark: true, cleared: true, death: null, nearMiss: false });
+    expect(results.at(-1)).toEqual({ loop: 2, tick: 36, pickedSpark: true, cleared: true, death: null, nearMiss: false, earned: null });
     expect(results.slice(0, -1).some((r) => r?.cleared)).toBe(false);
     expect([run.cleared, run.over, run.alive, run.loopsSurvived, run.ghostCount]).toEqual([true, true, true, 2, 1]);
     expect(run.spark).toEqual({ x: 4_400, y: 4_400 });
@@ -303,8 +304,9 @@ describe('simulate', () => {
     const first = simulate(12345, log, THREE);
     expect(simulate(12345, log, THREE)).toEqual(first);
     expect(first).toMatchObject({ valid: true, loop: 4, tick: 100, loopsSurvived: 3, cleared: false, death: null });
-    // Recorded 2026-12-29 when ghosts started walking their paths back and forth in run time.
-    expect(first.valid && first.checksum).toBe(2_561_011_256);
+    // Recorded 2026-12-29 when the streak's power joined the checksum (ghosts unchanged from 2_561_011_256).
+    // Earlier: recorded 2026-12-29 when ghosts started walking their paths back and forth in run time.
+    expect(first.valid && first.checksum).toBe(1_403_862_911);
   });
 
   it('matches live stepping, and the state checksum sees one changed input', () => {
@@ -337,5 +339,100 @@ describe('ghost paths', () => {
     expect(path[0]).toEqual({ x: 110, y: 0 });
     expect(path[33]).toEqual({ x: 3_740, y: 0 });
     expect(() => run.ghostPath(1)).toThrow(RangeError);
+  });
+});
+
+/** A seed whose first earned power is `power`. */
+function seedFor(power: Power): number {
+  let seed = 1;
+  while (pickPower(seed, 0) !== power) seed += 1;
+  return seed;
+}
+
+/** A run that has just earned its first power with THREE's three quick catches: at loop 4 tick 0, dot at (-3740, 4070). */
+function earned(power: Power, options: RunOptions = THREE): Run {
+  const run = createRun(seedFor(power), options);
+  play(run, [...TO_FIRST, ...TO_SECOND, ...TO_THIRD]);
+  return run;
+}
+
+describe('superpowers', () => {
+  it('three quick catches in a row earn one power; a slow catch ends the streak', () => {
+    const run = createRun(seedFor('slow'), THREE);
+    play(run, [...TO_FIRST, ...TO_SECOND]);
+    expect([run.streak, run.heldPower]).toEqual([2, null]);
+    const last = TO_THIRD.map((input) => step(run, input)).at(-1);
+    expect(last?.earned).toBe('slow');
+    expect([run.streak, run.heldPower, run.loop]).toEqual([0, 'slow', 4]);
+
+    const slow = createRun(1, THREE);
+    play(slow, [...repeat(STILL, POWER_CATCH_TICKS), ...TO_FIRST, ...TO_SECOND, ...TO_THIRD]);
+    expect([slow.loop, slow.streak, slow.heldPower]).toEqual([4, 2, null]);
+  });
+
+  it('is used once, only while held, and lasts its ticks', () => {
+    const run = earned('magnet');
+    expect(run.usePower()).toBe(true);
+    expect(run.usePower()).toBe(false);
+    expect(run.heldPower).toBeNull();
+    expect(run.activePower).toEqual({ power: 'magnet', left: powerTicks('magnet') });
+    play(run, repeat(STILL, 10));
+    expect(run.activePower?.left).toBe(powerTicks('magnet') - 10);
+    expect(createRun(1, THREE).usePower()).toBe(false);
+  });
+
+  it('freeze holds every ghost where it is, then they carry on', () => {
+    const run = earned('freeze');
+    const at = (): Vec[] => Array.from({ length: run.ghostCount }, (_, i) => run.ghostPosition(i, run.tick));
+    play(run, repeat(STILL, 5));
+    run.usePower();
+    const frozen = at();
+    for (let k = 0; k < powerTicks('freeze'); k++) {
+      step(run, STILL);
+      expect(at()).toEqual(frozen);
+    }
+    expect(run.alive).toBe(true);
+    play(run, repeat(STILL, 10));
+    expect(at()).not.toEqual(frozen);
+  });
+
+  it('slow-mo moves ghosts half as far', () => {
+    const plain = earned('slow');
+    const slowed = earned('slow');
+    slowed.usePower();
+    play(plain, repeat(STILL, 40));
+    play(slowed, repeat(STILL, 40));
+    expect(slowed.ghostAge(0, slowed.tick)).toBe(plain.ghostAge(0, plain.tick) - 20);
+  });
+
+  it('ghost walk lets the dot pass through a ghost', () => {
+    // Ghost 2 walks right to left along y = 4070 as the dot runs left to right: they meet.
+    const control = earned('phase');
+    play(control, repeat(RIGHT, 50));
+    expect(control.death).toMatchObject({ cause: 'ghost', ghost: 2 });
+    const walker = earned('phase');
+    walker.usePower();
+    play(walker, repeat(RIGHT, 50));
+    expect(walker.alive).toBe(true);
+  });
+
+  it('magnet catches the star from three times as far', () => {
+    const reach = DOT_RADIUS + SPARK_RADIUS;
+    const near = sparks({ x: 4_400, y: 0 }, { x: 4_400, y: 4_400 }, { x: -4_400, y: 4_400 }, { x: -3_740 + 2 * reach, y: 4_070 });
+    const without = earned('magnet', near);
+    expect(step(without, STILL)?.pickedSpark).toBe(false);
+    const withIt = earned('magnet', near);
+    withIt.usePower();
+    expect(step(withIt, STILL)?.pickedSpark).toBe(true);
+  });
+
+  it('replays the power uses of a recorded run', () => {
+    const run = earned('freeze');
+    run.usePower();
+    play(run, repeat(STILL, 30));
+    const replay = simulate(run.seed, run.inputLog, THREE, [], run.powerUses);
+    expect(replay).toMatchObject({ valid: true, checksum: run.checksum() });
+    expect(simulate(run.seed, run.inputLog, THREE)).not.toMatchObject({ checksum: run.checksum() });
+    expect(simulate(1, [STILL, STILL], THREE, [], [1])).toMatchObject({ valid: false, reason: 'power not available' });
   });
 });

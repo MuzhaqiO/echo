@@ -4,7 +4,10 @@ import {
   DOT_RADIUS,
   GHOST_PHASE_IN_TICKS,
   GHOST_RADIUS,
+  MAGNET_REACH,
   NEAR_MISS_DISTANCE,
+  POWER_CATCH_TICKS,
+  POWER_STREAK,
   REVIVE_GRACE_TICKS,
   REVIVE_LOOK_AHEAD_TICKS,
   ROUND_TICKS,
@@ -13,6 +16,7 @@ import {
 } from './config';
 import { chaseStep, chaserSpeed, pickChaser } from './chaser';
 import { pingPongFrame } from './ghostTime';
+import { activePower, ghostsStill, ghostTime, pickPower, POWERS, type Power, type PowerWindow } from './powers';
 import { FIELD_ORDER, fieldStart, moveInField, type FieldShape } from './fields';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
@@ -68,6 +72,8 @@ export interface StepResult {
    * of its path. Feedback only; it does not change the run.
    */
   readonly nearMiss: boolean;
+  /** The superpower this tick's catch earned. */
+  readonly earned: Power | null;
 }
 
 const PATH_LENGTH = ROUND_TICKS * 2;
@@ -116,6 +122,15 @@ export class Run {
   #loopStart = 0;
   /** Run time each ghost appeared: the first tick of the loop after its catch. */
   readonly #born: number[] = [];
+  /** Quick catches in a row toward the next power (only counted while none is held). */
+  #streak = 0;
+  #held: Power | null = null;
+  /** Powers earned so far: picks the next one. */
+  #earned = 0;
+  /** Each power used, from the run time of the tick after it was used. */
+  readonly #windows: PowerWindow[] = [];
+  /** Input indexes (the inputLog length) at which a power was used, for replays. */
+  readonly #powerUses: number[] = [];
 
   constructor(
     readonly seed: number,
@@ -206,6 +221,38 @@ export class Run {
     return this.#inputLog;
   }
 
+  /** The power waiting to be used. */
+  get heldPower(): Power | null {
+    return this.#held;
+  }
+
+  /** Quick catches in a row toward the next power. */
+  get streak(): number {
+    return this.#streak;
+  }
+
+  /** The power in use at the next tick, and its ticks left. */
+  get activePower(): { power: Power; left: number } | null {
+    return activePower(this.#windows, this.#loopStart + this.#tick);
+  }
+
+  get powerUses(): readonly number[] {
+    return this.#powerUses;
+  }
+
+  /**
+   * Uses the held power from the next tick on. Only while alive, holding one and with none in
+   * use; returns whether it was used.
+   */
+  usePower(): boolean {
+    const held = this.#held;
+    if (this.over || held === null || this.activePower !== null) return false;
+    this.#windows.push({ power: held, start: this.#loopStart + this.#tick });
+    this.#powerUses.push(this.#inputLog.length);
+    this.#held = null;
+    return true;
+  }
+
   /** Ticks in ghost `index`'s path (0 is the loop 1 ghost): its loop's length. */
   ghostLength(index: number): number {
     const path = this.#ghosts[index];
@@ -229,7 +276,12 @@ export class Run {
 
   /** Ticks since ghost `index` appeared, at `tick` of the current loop (later ticks too). */
   ghostAge(index: number, tick: number): number {
-    return this.#loopStart + tick - (this.#born[index] ?? 0);
+    return this.#ghostTime(this.#loopStart + tick) - this.#ghostTime(this.#born[index] ?? 0);
+  }
+
+  /** Run time with the ticks frozen or slowed by powers taken out: the clock ghosts live on. */
+  #ghostTime(runTime: number): number {
+    return this.#windows.length === 0 ? runTime : ghostTime(this.#windows, runTime);
   }
 
   /**
@@ -247,7 +299,7 @@ export class Run {
    * chaser, after it is picked), nor next to a revive teleport it replays.
    */
   ghostSolid(index: number, tick: number): boolean {
-    if (index === this.#chaser) return this.#loopStart + tick - this.#chaserSince >= GHOST_PHASE_IN_TICKS;
+    if (index === this.#chaser) return this.#ghostTime(this.#loopStart + tick) - this.#ghostTime(this.#chaserSince) >= GHOST_PHASE_IN_TICKS;
     return this.ghostAge(index, tick) >= GHOST_PHASE_IN_TICKS && this.#ghostCalm[index]?.[this.ghostFrame(index, tick)] !== 1;
   }
 
@@ -290,15 +342,20 @@ export class Run {
     this.#moveChaser(tick);
 
     let pickedSpark = false;
+    let earned: Power | null = null;
     const graced = this.#graceLeft > 0;
     if (graced) this.#graceLeft -= 1;
-    const contact = graced ? NONE : this.#touchGhosts(tick);
+    const power = this.#windows.length === 0 ? null : activePower(this.#windows, this.#loopStart + tick)?.power;
+    // Ghost walk: ghosts pass through the dot.
+    const contact = graced || power === 'phase' ? NONE : this.#touchGhosts(tick);
     const nearMiss = contact === NEAR;
+    const pickup = power === 'magnet' ? SPARK_PICKUP_SQ * MAGNET_REACH * MAGNET_REACH : SPARK_PICKUP_SQ;
     if (contact >= 0) {
       this.#death = { cause: 'ghost', loop, tick, ghost: contact };
-    } else if (distanceSq(this.#dot, this.#spark) <= SPARK_PICKUP_SQ) {
+    } else if (distanceSq(this.#dot, this.#spark) <= pickup) {
       pickedSpark = true;
       this.#sparkTicks += tick;
+      earned = this.#countCatch(tick);
       if (this.#ghosts.length === this.#goal) this.#cleared = true;
       else this.#endLoop(tick);
     } else if (tick < ROUND_TICKS - 1) {
@@ -306,7 +363,18 @@ export class Run {
     } else {
       this.#death = { cause: 'missed-spark', loop, tick, ghost: null };
     }
-    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss };
+    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned };
+  }
+
+  /** A catch at `tick` builds the streak (or, when slow, ends it); the streak's last catch earns a power. */
+  #countCatch(tick: number): Power | null {
+    if (this.#held !== null) return null;
+    this.#streak = tick < POWER_CATCH_TICKS ? this.#streak + 1 : 0;
+    if (this.#streak < POWER_STREAK) return null;
+    this.#streak = 0;
+    this.#held = pickPower(this.seed, this.#earned);
+    this.#earned += 1;
+    return this.#held;
   }
 
   /**
@@ -321,6 +389,7 @@ export class Run {
     const from = restart ? 0 : death.tick + 1;
     this.#revives.push({ loop: death.loop, tick: death.tick, input: this.#inputLog.length });
     this.#death = null;
+    this.#streak = 0;
     if (restart) {
       // The loop clock starts again; the ghosts carry on in run time.
       this.#loopStart += death.tick + 1;
@@ -377,6 +446,16 @@ export class Run {
       add(this.#chaserPos.y);
     }
     add(this.#loopStart);
+    // Likewise runs that never earned a power.
+    if (this.#earned > 0) {
+      add(this.#earned);
+      add(this.#streak);
+      add(this.#held === null ? -1 : POWERS.indexOf(this.#held));
+      for (const w of this.#windows) {
+        add(POWERS.indexOf(w.power));
+        add(w.start);
+      }
+    }
     for (const path of this.#ghosts) {
       add(path.length);
       path.forEach(add);
@@ -452,7 +531,8 @@ export class Run {
   #moveChaser(tick: number): void {
     const chaser = this.#chaser;
     if (chaser === null) return;
-    if (this.ghostSolid(chaser, tick)) {
+    const still = this.#windows.length > 0 && ghostsStill(this.#windows, this.#loopStart + tick);
+    if (!still && this.ghostSolid(chaser, tick)) {
       this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#dot, chaserSpeed(this.#ghosts.length));
     }
     this.#trail[tick * 2] = this.#chaserPos.x;
@@ -502,15 +582,19 @@ export function simulate(
   options?: RunOptions,
   /** Input indexes (`Revive.input`) at which the run was revived. */
   revives: readonly number[] = [],
+  /** Input indexes (`Run.powerUses`) at which a power was used. */
+  powerUses: readonly number[] = [],
 ): SimResult {
   const run = createRun(seed, options);
   const reviveAt = new Set(revives);
+  const powerAt = new Set(powerUses);
   for (const [index, input] of log.entries()) {
     if (!isLegalInput(input)) return { valid: false, reason: 'illegal input vector', index };
     if (reviveAt.has(index)) {
       if (run.alive) return { valid: false, reason: 'revive while alive', index };
       run.revive();
     }
+    if (powerAt.has(index) && !run.usePower()) return { valid: false, reason: 'power not available', index };
     if (!step(run, input)) return { valid: false, reason: 'input after the run ended', index };
   }
   const { loop, tick, loopsSurvived, sparkTicks, cleared, death } = run;
