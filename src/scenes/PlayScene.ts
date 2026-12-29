@@ -8,6 +8,7 @@ import {
   HINT_EVERY,
   HINT_TICKS,
   HIT_STOP_MS,
+  BOSS_COIN_MULTIPLIER,
   HAZARDS_FROM,
   HUNTER_TICKS_FLUSH,
   POP_COINS,
@@ -29,6 +30,7 @@ import { createRun, step, type Run, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
+import { bossFor, type Boss } from '../logic/boss';
 import { hazardsFor } from '../logic/hazards';
 import { POWERS, type Power } from '../logic/powers';
 import { spendCharge } from '../logic/shop';
@@ -80,6 +82,12 @@ const MOVE_TO_START = 'Move to start';
 const POWER_STAT: Record<Power, CountKey> = { freeze: 'freezeUsed', phase: 'phaseUsed', slow: 'slowUsed', magnet: 'magnetUsed' };
 /** The body class that shows the "Rotate your phone" cover. */
 const ROTATE_CLASS = 'rotate-phone';
+
+const BOSS_LINES: Record<Boss, string> = {
+  drift: "The star won't sit still",
+  shrink: 'The walls close in: stay off the red edge',
+  rush: 'Rush: your echoes move 1.5x faster',
+};
 
 /** The intro line announcing a hazard on the first round it appears. */
 function newHazardLine(round: number): string {
@@ -172,6 +180,7 @@ export class PlayScene extends Phaser.Scene {
     killerPath: null as Vec[] | null,
     killedMs: 0,
     power: null as Power | null,
+    edgeInset: 0,
   };
   /** Scene time of the last death by a ghost, in ms. */
   private killedAt = 0;
@@ -351,7 +360,9 @@ export class PlayScene extends Phaser.Scene {
         bonusCoins: this.bonusCoins,
       });
       this.bonusCoins = 0;
-      this.store.update((save) => ({ ...save, progress: reward.progress }));
+      // A boss round pays its coins again (and again) on top.
+      const bossExtra = this.run.boss ? reward.coins * (BOSS_COIN_MULTIPLIER - 1) : 0;
+      this.store.update((save) => ({ ...save, progress: addCoins(reward.progress, bossExtra) }));
       this.enter('cleared', ROUND_CLEAR_MS);
       this.backdrop.show(this.round + 1, ROUND_CLEAR_MS, fieldFor(this.round + 1));
       const shield = reward.shieldAwarded ? '  +1 shield' : '';
@@ -362,7 +373,8 @@ export class PlayScene extends Phaser.Scene {
           : reward.stars < 3
             ? `${time}  ·  3 stars under ${seconds(parTicks(this.round))}`
             : time;
-      this.hud.banner(`Round ${this.round} cleared!`, `${why}\n${coinText(reward.coins)}${shield}`);
+      const coinLine = bossExtra > 0 ? `${coinText(reward.coins + bossExtra)} (boss x${BOSS_COIN_MULTIPLIER})` : coinText(reward.coins);
+      this.hud.banner(this.run.boss ? `Boss round ${this.round} beaten!` : `Round ${this.round} cleared!`, `${why}\n${coinLine}${shield}`);
       this.hud.showStars(reward.stars);
       this.stat('clears');
       this.flushHunter();
@@ -373,14 +385,15 @@ export class PlayScene extends Phaser.Scene {
       const caught = result.death.cause === 'ghost';
       this.music.duck();
       const hunted = result.death.ghost !== null && result.death.ghost === this.run.chaser;
-      this.stat(hunted ? 'deathsByHunter' : caught ? 'deathsByEcho' : 'missedStars');
+      const walls = result.death.cause === 'edge';
+      this.stat(hunted ? 'deathsByHunter' : caught ? 'deathsByEcho' : walls ? 'deathsByEdge' : 'missedStars');
       this.flushHunter();
       if (caught) this.sfx.caught();
       else this.sfx.missed();
       this.effects.vibrate(VIBRATE_DEATH_MS, settings.vibration);
       const killer = result.death.ghost;
       const byHunter = killer !== null && killer === this.run.chaser;
-      const title = byHunter ? 'Caught by the hunter' : caught ? 'Caught by your echo' : "Time's up!";
+      const title = byHunter ? 'Caught by the hunter' : caught ? 'Caught by your echo' : walls ? 'The walls closed in' : "Time's up!";
       if (killer !== null) {
         this.view.killer = killer;
         this.view.killerPath = this.run.ghostPath(killer);
@@ -561,7 +574,8 @@ export class PlayScene extends Phaser.Scene {
     const { powerLevels, charges } = this.store.save.progress;
     const startPower = charges > 0 ? Phaser.Math.RND.pick([...POWERS]) : null;
     const hazards = hazardsFor(this.round, field);
-    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards });
+    const boss = bossFor(this.round);
+    this.run = createRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss });
     this.arena.setField(field);
     this.arena.setHazards(hazards);
     this.previousDot = this.run.dot;
@@ -580,8 +594,8 @@ export class PlayScene extends Phaser.Scene {
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
     this.enter('intro', ROUND_INTRO_MS);
     this.introBanner = [
-      `Round ${this.round}`,
-      `Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n${
+      boss ? `Round ${this.round} · Boss!` : `Round ${this.round}`,
+      `${boss ? `${BOSS_LINES[boss]}\nBeat it for ${BOSS_COIN_MULTIPLIER}x coins\n` : ''}Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n${
         goal >= CHASER_MIN_GHOSTS ? `From ${CHASER_MIN_GHOSTS} echoes, the one with no ring hunts you\n` : ''
       }${newHazardLine(this.round)}3 stars: finish in under ${seconds(parTicks(this.round))}`,
     ];
@@ -797,6 +811,7 @@ export class PlayScene extends Phaser.Scene {
     else this.joystick.hide();
     const active = run.over ? null : run.activePower;
     view.power = active?.power ?? null;
+    view.edgeInset = run.over && run.death?.cause !== 'edge' ? 0 : run.edgeInset;
     this.powerButton.setVisible(steering);
     if (steering) this.powerButton.draw({ held: run.heldPower, streak: run.streak, active }, this.time.now);
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });

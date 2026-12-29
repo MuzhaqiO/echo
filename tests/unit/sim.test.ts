@@ -507,3 +507,37 @@ describe('hazards', () => {
     expect(replay).toMatchObject({ valid: true, checksum: run.checksum() });
   });
 });
+
+describe('boss rounds', () => {
+  it('drift: the star moves every tick and the run replays exactly', () => {
+    const run = createRun(9, { field: 'hexagon', boss: 'drift', goal: 10 });
+    const start = run.spark;
+    play(run, repeat(STILL, 10));
+    expect(run.spark).not.toEqual(start);
+    expect(Math.hypot(run.spark.x - start.x, run.spark.y - start.y)).toBeLessThanOrEqual(26 * 10 + 1);
+    play(run, repeat(RIGHT, 60));
+    expect(simulate(9, run.inputLog, { field: 'hexagon', boss: 'drift', goal: 10 })).toMatchObject({ valid: true, checksum: run.checksum() });
+  });
+
+  it('shrink: the closing edge catches a dot that stays by the wall', () => {
+    const edge = createRun(9, { field: 'square', boss: 'shrink', goal: 10, sparkFor: () => ({ x: 0, y: -6_000 }) });
+    play(edge, repeat(RIGHT, 200));
+    expect(edge.death).toMatchObject({ cause: 'edge' });
+    const middle = createRun(9, { field: 'square', boss: 'shrink', goal: 10, sparkFor: () => ({ x: 0, y: -6_000 }) });
+    play(middle, repeat(STILL, 300));
+    expect(middle.alive).toBe(true);
+    expect(middle.edgeInset).toBeGreaterThan(0);
+  });
+
+  it('shrink: stars stay inside the walls at their closest', () => {
+    const run = createRun(4, { field: 'square', boss: 'shrink', sparkFor: () => ({ x: 8_000, y: 8_000 }) });
+    expect(Math.abs(run.spark.x)).toBeLessThan(8_600 - 2_600);
+  });
+
+  it('rush: echoes replay one and a half times as fast', () => {
+    const rush = createRun(1, { ...THREE, boss: 'rush' });
+    const plain = createRun(1, THREE);
+    for (const run of [rush, plain]) play(run, TO_FIRST);
+    expect([rush.ghostAge(0, 20), plain.ghostAge(0, 20)]).toEqual([30, 20]);
+  });
+});

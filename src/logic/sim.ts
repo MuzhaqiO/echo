@@ -11,6 +11,8 @@ import {
   REVIVE_GRACE_TICKS,
   REVIVE_LOOK_AHEAD_TICKS,
   ROUND_TICKS,
+  RUSH_SPEED,
+  SHRINK_MAX,
   SPARK_RADIUS,
   SPEED_CAP,
 } from './config';
@@ -30,12 +32,14 @@ import {
   type PowerWindow,
 } from './powers';
 import { FIELD_ORDER, fieldStart, insideField, moveInField, type FieldShape } from './fields';
+import { BOSS_ORDER, driftFor, driftStep, pullInside, shrinkInset, type Boss } from './boss';
 import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, type Hazard } from './hazards';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
 import { capInput, distanceSq, type MutableVec, type Vec } from './vec';
 
-export type DeathCause = 'ghost' | 'missed-spark';
+/** 'edge': the closing walls of a boss round caught the dot. */
+export type DeathCause = 'ghost' | 'missed-spark' | 'edge';
 
 export interface Death {
   readonly cause: DeathCause;
@@ -72,6 +76,8 @@ export interface RunOptions {
   readonly startPower?: Power | null;
   /** Speed pads, mud and portals on the field (src/logic/hazards.ts). */
   readonly hazards?: readonly Hazard[];
+  /** A boss round's twist (src/logic/boss.ts). */
+  readonly boss?: Boss | null;
 }
 
 export interface StepResult {
@@ -156,6 +162,9 @@ export class Run {
   /** The held power came with the run (a power charge), not from a streak. */
   #heldFromStart = false;
   readonly #hazards: readonly Hazard[];
+  readonly #boss: Boss | null;
+  /** The drifting star's velocity (drift boss). */
+  #drift: Vec = { x: 0, y: 0 };
   /** The dot is on a portal it arrived by (or revived onto): it must step off before the next one. */
   #portalLock = false;
 
@@ -173,7 +182,14 @@ export class Run {
     this.#sparkFor = this.#hazards.some((h) => h.kind === 'portal')
       ? (loop) => clearOfPortals(this.#hazards, sparkFor(loop), SPARK_RADIUS + DOT_RADIUS + 300, (p) => insideField(field, p.x, p.y, SPARK_RADIUS))
       : sparkFor;
+    this.#boss = options.boss ?? null;
+    if (this.#boss === 'shrink') {
+      // Stars sit inside the walls' last line, or they could not be reached late in a loop.
+      const placed = this.#sparkFor;
+      this.#sparkFor = (loop) => pullInside(field, placed(loop), SHRINK_MAX + SPARK_RADIUS + DOT_RADIUS);
+    }
     this.#spark = this.#sparkFor(1);
+    this.#drift = driftFor(seed, 1);
     this.#goal = options.goal ?? null;
     this.#powerLevels = options.powerLevels ?? NO_LEVELS;
     this.#held = options.startPower ?? null;
@@ -318,7 +334,18 @@ export class Run {
 
   /** Ticks since ghost `index` appeared, at `tick` of the current loop (later ticks too). */
   ghostAge(index: number, tick: number): number {
-    return this.#ghostTime(this.#loopStart + tick) - this.#ghostTime(this.#born[index] ?? 0);
+    const age = this.#ghostTime(this.#loopStart + tick) - this.#ghostTime(this.#born[index] ?? 0);
+    // Rush: echoes replay faster.
+    return this.#boss === 'rush' ? Math.floor((age * RUSH_SPEED[0]) / RUSH_SPEED[1]) : age;
+  }
+
+  /** How far the closing walls have come in at the next tick (0 outside that boss). */
+  get edgeInset(): number {
+    return this.#boss === 'shrink' ? shrinkInset(this.#tick) : 0;
+  }
+
+  get boss(): Boss | null {
+    return this.#boss;
   }
 
   /** Run time with the ticks frozen or slowed by powers taken out: the clock ghosts live on. */
@@ -405,8 +432,16 @@ export class Run {
     const contact = graced || power === 'phase' ? NONE : this.#touchGhosts(tick);
     const nearMiss = contact === NEAR;
     const pickup = power === 'magnet' ? SPARK_PICKUP_SQ * MAGNET_REACH * MAGNET_REACH : SPARK_PICKUP_SQ;
+    if (this.#boss === 'drift') {
+      const drifted = driftStep(this.#field, this.#spark, this.#drift, SPARK_RADIUS + DOT_RADIUS);
+      this.#spark = drifted.at;
+      this.#drift = drifted.drift;
+    }
+    const caughtByEdge = this.#boss === 'shrink' && !graced && !insideField(this.#field, this.#dot.x, this.#dot.y, DOT_RADIUS + shrinkInset(tick));
     if (contact >= 0) {
       this.#death = { cause: 'ghost', loop, tick, ghost: contact };
+    } else if (caughtByEdge) {
+      this.#death = { cause: 'edge', loop, tick, ghost: null };
     } else if (distanceSq(this.#dot, this.#spark) <= pickup) {
       pickedSpark = true;
       this.#sparkTicks += tick;
@@ -503,6 +538,12 @@ export class Run {
       add(this.#chaserPos.y);
     }
     add(this.#loopStart);
+    // Likewise ordinary rounds.
+    if (this.#boss !== null) {
+      add(BOSS_ORDER.indexOf(this.#boss) + 1);
+      add(this.#drift.x);
+      add(this.#drift.y);
+    }
     // Likewise runs without hazards.
     if (this.#hazards.length > 0) {
       add(this.#hazards.length);
@@ -581,6 +622,7 @@ export class Run {
     this.#loop += 1;
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
+    this.#drift = driftFor(this.seed, this.#loop);
     if (this.#chaser === null && this.#chaserAllowed && this.#ghosts.length >= CHASER_MIN_GHOSTS) {
       const chaser = pickChaser(this.seed, CHASER_MIN_GHOSTS);
       // It stops where its replay has it now and waits there through the phase-in.

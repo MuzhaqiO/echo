@@ -62,6 +62,7 @@ const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
   [-0.1, 0.45, 0.14],
 ];
 const PORTAL_COLORS = [0xb05cff, 0xff8a3d];
+const EDGE_COLOR = 0xff2d55;
 const CHASER_RING_COLOR = 0xff3b5c;
 const KILLER_COLOR = 0xff2d55;
 const KILLER_EDGE_COLOR = 0xffffff;
@@ -103,6 +104,8 @@ export interface ArenaView {
   readonly killedMs: number;
   /** The superpower in use, if any. */
   readonly power: Power | null;
+  /** Closing walls (boss): how far the deadly edge has come in, in units. */
+  readonly edgeInset: number;
 }
 
 export class Arena {
@@ -214,6 +217,19 @@ export class Arena {
     }
   }
 
+  /** The closing walls: a red band from the edge in, with a bright line where it ends. */
+  private drawEdge(inset: number, timeMs: number): void {
+    if (inset <= 0) return;
+    const g = this.hazardLayer;
+    const pxPerUnit = this.radius / ARENA_RADIUS;
+    const band = outlinesPx(this.field, inset / 2, this.centerX, this.centerY, pxPerUnit);
+    const line = outlinesPx(this.field, inset, this.centerX, this.centerY, pxPerUnit);
+    g.lineStyle(inset * pxPerUnit, EDGE_COLOR, 0.32);
+    for (const points of band) g.strokePoints(points, true, true);
+    g.lineStyle(3, EDGE_COLOR, 0.75 + 0.25 * Math.sin(timeMs * 0.012));
+    for (const points of line) g.strokePoints(points, true, true);
+  }
+
   setField(shape: FieldShape): void {
     if (shape === this.field) return;
     this.field = shape;
@@ -263,6 +279,7 @@ export class Arena {
     this.player.place(x, this.placeY(view.dot), this.playerPx * swell, this.player.body.flipX, alpha);
     this.drawTimer(view.timeLeft, view.warning, timeMs);
     this.drawHazards(timeMs);
+    this.drawEdge(view.edgeInset, timeMs);
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);
     const sparkPx = this.sparkSizePx();

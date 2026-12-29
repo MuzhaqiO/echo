@@ -440,7 +440,7 @@ export class MenuScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const { stats, progress, daily } = this.store.save;
     const roundStars = progress.stars.reduce((sum, n) => sum + n, 0);
-    const deaths = stats.deathsByEcho + stats.deathsByHunter + stats.missedStars;
+    const deaths = stats.deathsByEcho + stats.deathsByHunter + stats.missedStars + stats.deathsByEdge;
     const powers = stats.freezeUsed + stats.phaseUsed + stats.slowUsed + stats.magnetUsed;
     const favourite = favouritePower(stats);
     const rows: [string, string][] = [
@@ -456,6 +456,7 @@ export class MenuScene extends Phaser.Scene {
       ['Caught by echoes', `${stats.deathsByEcho}`],
       ['Caught by the hunter', `${stats.deathsByHunter}`],
       ["Time's up", `${stats.missedStars}`],
+      ...(stats.deathsByEdge > 0 ? [['Caught by the walls', `${stats.deathsByEdge}`] as [string, string]] : []),
       ['Shields used', `${stats.shieldsUsed}`],
       ['Powers used', favourite ? `${powers} (most: ${POWER_NAMES[favourite]})` : `${powers}`],
       ['Time played', formatPlayTime(stats.playTicks, TICKS_PER_SECOND)],

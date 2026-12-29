@@ -147,3 +147,14 @@ export const PORTAL_RADIUS = 800;
 /** Movement on a pad and in mud, as a fraction [numerator, denominator]. */
 export const PAD_SPEED: readonly [number, number] = [8, 5];
 export const MUD_SPEED: readonly [number, number] = [1, 2];
+
+/** Every this many rounds is a boss round (src/logic/boss.ts), cleared for BOSS_COIN_MULTIPLIER times the coins. */
+export const BOSS_EVERY = 10;
+export const BOSS_COIN_MULTIPLIER = 2;
+/** Drift boss: the star's speed, in units per tick. */
+export const STAR_DRIFT_SPEED = 26;
+/** Closing walls: the deadly edge starts closing after this many ticks of a loop, up to SHRINK_MAX by its end. */
+export const SHRINK_START_TICKS = 60;
+export const SHRINK_MAX = 2_600;
+/** Rush boss: echoes replay this much faster, as a fraction. */
+export const RUSH_SPEED: readonly [number, number] = [3, 2];

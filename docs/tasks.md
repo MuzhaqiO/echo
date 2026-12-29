@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T44: Boss rounds
+Status: done
+Files: src/logic/boss.ts, src/logic/sim.ts, src/logic/config.ts, src/logic/stats.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, tests/unit/boss.test.ts, tests/unit/sim.test.ts
+Depends: T43
+Acceptance:
+- `bossFor`: rounds 10, 20, 30 give drift, shrink, rush and then repeat; others none.
+- Drift: the star moves every tick and stays inside; shrink: a dot left in the closing band dies by 'edge', stars sit inside the band's last line; rush: echo ages run 1.5x; boss runs replay exactly.
+- The intro names the twist, a clear pays double coins, the band is drawn red with a bright line, a walls death has its own title and stat.
+Notes: From the improvement plan (2026-12-29).
+
 ## T43: Field hazards
 Status: done
 Files: src/logic/hazards.ts, src/logic/sim.ts, src/logic/config.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/hazards.test.ts, tests/unit/sim.test.ts

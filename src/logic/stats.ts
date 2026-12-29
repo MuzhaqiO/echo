@@ -9,6 +9,7 @@ export const COUNT_KEYS = [
   'deathsByEcho',
   'deathsByHunter',
   'missedStars',
+  'deathsByEdge',
   'shieldsUsed',
   'freezeUsed',
   'phaseUsed',

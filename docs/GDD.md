@@ -34,6 +34,10 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 ## Phones play sideways
 - On a touch phone held upright, Play pauses and a "Rotate your phone" cover shows; turned sideways the cover goes and Resume carries on (Resume is refused while upright). The Menu works either way; a desktop window of any shape is never covered. The installed app (manifest) opens in landscape.
 
+## Boss rounds
+- Every 10th round is a boss round with one twist, in turn (src/logic/boss.ts): 10, 40, 70: the star drifts (26 units a tick, bouncing off the walls; on the hexagon); 20, 50, 80: the walls close in (a deadly red band grows from the edge from 1 s into each loop to 2,600 units by its end; stars sit inside its last line; on the square); 30, 60, 90: rush (echoes replay 1.5x faster; on the cross). Their fields repeat because shapes cycle every 6 rounds.
+- The intro says "Round N · Boss!" and the twist; beating it pays double coins ("Boss round N beaten!"). A death by the walls reads "The walls closed in" and counts in the stats. Revive grace also holds off the walls.
+
 ## Field hazards
 - Placed by hand per shape (src/logic/hazards.ts): speed pads from round 7 (move x1.6), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first round of each says so in its intro. The daily's field gets the hazards of its field round (7 and 8 have pads).
 - Echoes replay through them as recorded. The hunter is sped up and slowed too, but walks past portals. A portal jump makes the replaying echo harmless around it, like a revive's. Stars are kept clear of portals so they can always be reached.
