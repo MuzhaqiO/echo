@@ -1,6 +1,6 @@
 // Menu: continue the rounds, pick a round, open the shop, change settings. Panels open over the field.
 import Phaser from 'phaser';
-import { MAX_SHIELDS, SHIELD_PRICE } from '../logic/config';
+import { MAX_SHIELDS, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
 import { dayKey } from '../logic/seed';
 import { isUnlocked, nextUnplayedRound, starsOf, totalStars } from '../logic/progress';
@@ -14,12 +14,14 @@ import { Music } from '../objects/Music';
 import { PlayerLook } from '../objects/PlayerLook';
 import { Sfx } from '../objects/Sfx';
 import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
+import { favouritePower, formatPlayTime } from '../logic/stats';
+import { POWER_NAMES } from '../objects/PowerButton';
 import { findMission, missionsOn, progressText, type MissionState } from '../logic/missions';
 import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
-type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats';
 type Toggle = 'sound' | 'music' | 'vibration';
 /** A first tap on Reset arms it for this long. */
 const RESET_ARMED_MS = 3_000;
@@ -52,6 +54,9 @@ export class MenuScene extends Phaser.Scene {
   private shop!: Button;
   private daily!: Button;
   private settingsButton!: Button;
+  private statsButton!: Button;
+  /** The last panel frame's height, to fit it on short screens. */
+  private panelHeight = 0;
   private missions!: Button;
   private sfx!: Sfx;
   private music!: Music;
@@ -92,6 +97,7 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start('Play', { mode: 'daily' } satisfies PlayData),
     );
     this.missions = new Button(this, '', { width: 270, height: 50, color: 0xe08a1e, fontPx: 20 }, () => this.open('missions'));
+    this.statsButton = new Button(this, 'Stats', { width: 120, height: 40, color: 0x3d8bff, fontPx: 18 }, () => this.open('stats'));
     this.settingsButton = new Button(this, 'Settings', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.open('settings'));
 
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
@@ -297,6 +303,7 @@ export class MenuScene extends Phaser.Scene {
     this.starIcon.setPosition(iconX, 92);
     this.stars.setPosition(iconX + ICON_PX / 2 + 6, 92);
     this.settingsButton.setPosition(width - 16 - 60, 30);
+    this.statsButton.setPosition(width - 16 - 60, 30 + 48);
 
     this.play.setPosition(cx, cy - 110);
     this.rounds.setPosition(cx - 72, cy - 30);
@@ -321,12 +328,14 @@ export class MenuScene extends Phaser.Scene {
       this.shopTab = 'shields';
     }
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.shop, this.daily, this.missions, this.settingsButton];
+    const menu = [this.play, this.rounds, this.shop, this.daily, this.missions, this.settingsButton, this.statsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
     else if (panel === 'settings') this.buildSettings();
     else if (panel === 'missions') this.buildMissions();
+    else if (panel === 'stats') this.buildStats();
+    if (panel !== 'none') this.fitPanel();
     this.refresh();
   }
 
@@ -344,11 +353,81 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** A dark panel that swallows taps, with a title and a Back button; returns its top y. */
-  private frame(title: string, panelHeight: number): { top: number; bottom: number } {
+  /**
+   * Shrinks a panel taller than the screen (a phone held sideways) around the screen's middle.
+   * The first panel object is the full-screen dim, which stays as it is.
+   */
+  private fitPanel(): void {
+    const { width, height } = this.scale;
+    const scale = (height - 16) / this.panelHeight;
+    if (scale >= 1) return;
+    const [dim, ...rest] = this.panelObjects;
+    if (!dim) return;
+    const box = this.add.container(width / 2, height / 2).setScale(scale);
+    for (const object of rest) {
+      // Every panel object is a text, image, shape, graphics or button: all have a position.
+      const placed = object as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+      placed.setPosition(placed.x - width / 2, placed.y - height / 2);
+      box.add(placed);
+    }
+    this.panelObjects = [dim, box];
+  }
+
+  private buildStats(): void {
+    const { width, height } = this.scale;
+    const { stats, progress, daily } = this.store.save;
+    const roundStars = progress.stars.reduce((sum, n) => sum + n, 0);
+    const deaths = stats.deathsByEcho + stats.deathsByHunter + stats.missedStars;
+    const powers = stats.freezeUsed + stats.phaseUsed + stats.slowUsed + stats.magnetUsed;
+    const favourite = favouritePower(stats);
+    const rows: [string, string][] = [
+      ['Stars caught', `${stats.catches}`],
+      ['Quick catches', `${stats.quickCatches}`],
+      ['Close calls', `${stats.nearMisses}`],
+      ['Rounds cleared', `${stats.clears}`],
+      ['Round stars', `${roundStars} / ${progress.stars.length * 3}`],
+      ['Most echoes at once', `${stats.mostEchoes}`],
+      ['Most stars in a run', `${stats.bestCatchStreak}`],
+      ['Best daily', `${daily.best}`],
+      ['Longest daily streak', `${Math.max(stats.bestDailyStreak, daily.streak)}`],
+      ['Caught by echoes', `${stats.deathsByEcho}`],
+      ['Caught by the hunter', `${stats.deathsByHunter}`],
+      ["Time's up", `${stats.missedStars}`],
+      ['Shields used', `${stats.shieldsUsed}`],
+      ['Powers used', favourite ? `${powers} (most: ${POWER_NAMES[favourite]})` : `${powers}`],
+      ['Time played', formatPlayTime(stats.playTicks, TICKS_PER_SECOND)],
+    ];
+    // Two columns where there's room for them and not for one long one.
+    const columns = height < 560 && width >= 640 ? 2 : 1;
+    const perColumn = Math.ceil(rows.length / columns);
+    const rowPx = 23;
+    const panelHeight = 70 + perColumn * rowPx + 84;
+    const panelWidth = columns === 2 ? Math.min(width - 24, 720) : Math.min(width - 24, 440);
+    const { top } = this.frame('Stats', panelHeight, panelWidth);
+    const columnWidth = (panelWidth - 40 - (columns - 1) * 30) / columns;
+    rows.forEach(([name, value], i) => {
+      const column = Math.floor(i / perColumn);
+      const left = width / 2 - panelWidth / 2 + 20 + column * (columnWidth + 30);
+      const y = top + 70 + (i % perColumn) * rowPx;
+      const style = { ...TEXT, fontSize: '16px', strokeThickness: 3 };
+      const label = this.add.text(left, y, name, style).setOrigin(0, 0);
+      const amount = this.add.text(left + columnWidth, y, value, { ...style, color: '#ffe36b' }).setOrigin(1, 0);
+      this.panelObjects.push(label, amount);
+    });
+    if (deaths === 0 && stats.catches === 0) {
+      const none = this.add
+        .text(width / 2, top + panelHeight - 80, 'Play a round to fill these in', { ...TEXT, fontSize: '15px', strokeThickness: 3 })
+        .setOrigin(0.5);
+      this.panelObjects.push(none);
+    }
+  }
+
+  private frame(title: string, panelHeight: number, panelWidth = Math.min(this.scale.width - 24, 440)): { top: number; bottom: number } {
     const { width, height } = this.scale;
     const dim = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.35).setInteractive();
-    const panelWidth = Math.min(width - 24, 440);
-    const top = Math.max(8, (height - panelHeight) / 2);
+    // Centred; one taller than the screen is shrunk to fit afterwards (fitPanel).
+    const top = (height - panelHeight) / 2;
+    this.panelHeight = panelHeight;
     const g = this.add.graphics();
     g.fillStyle(PANEL_COLOR, 0.92).fillRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);
     g.lineStyle(3, 0xffffff, 0.8).strokeRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);

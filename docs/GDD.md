@@ -40,6 +40,10 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - **Freeze** (3 s): every ghost, the hunter too, stands still; the timer keeps running. **Ghost walk** (3 s): ghosts pass through you. **Slow-mo** (5 s): ghosts move every other tick. **Magnet** (5 s): the star is caught from 3 times as far.
 - Rules: ghosts live on "ghost time", run time minus the ticks a freeze or slow-mo held them, so replays, ages, phase-in and the hunter all pause together and carry on without a jump. Power uses are kept as input indexes, like revives, so a run replays exactly.
 
+## Stats
+- The save keeps lifetime counters (stars caught, Quick! catches, Close! calls, clears, deaths by echo, by the hunter and by time, shields and each power used, play time, dailies played) and bests (most echoes at once, most stars in one run, longest daily streak). Play batches them and saves at a clear, a death, a pause and on leaving. The Menu's Stats button (under Settings) lists them, in two columns on short wide screens. Reset progress clears them.
+- Menu panels taller than the screen (a phone held sideways) are shrunk around the middle to fit.
+
 ## Daily missions
 - Three a UTC day, picked from 8 by the day (the same for everyone): catch 15 stars, 5 Close! pops, 4 Quick! catches, clear 3 rounds, a 3-star clear, a clear on round 5+ without a shield, play the daily, 10 s alive with a hunter out. 15 to 30 coins each, paid the moment it completes ("Mission done!" pop). Every mode counts, practice too. The Menu's Missions button shows k / 3 and opens a panel with progress bars and the time to new missions.
 

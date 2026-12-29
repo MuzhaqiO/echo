@@ -29,6 +29,7 @@ import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
 import type { Power } from '../logic/powers';
+import { applyStats, type BestKey, type CountKey } from '../logic/stats';
 import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
 import { HintBubble } from '../objects/HintBubble';
@@ -68,6 +69,7 @@ const CLOSE_COLOR = '#9ff0ff';
 const HUNTER_COLOR = '#ff8a8a';
 const MISSION_COLOR = '#ffe36b';
 const MOVE_TO_START = 'Move to start';
+const POWER_STAT: Record<Power, CountKey> = { freeze: 'freezeUsed', phase: 'phaseUsed', slow: 'slowUsed', magnet: 'magnetUsed' };
 /** The body class that shows the "Rotate your phone" cover. */
 const ROTATE_CLASS = 'rotate-phone';
 
@@ -95,6 +97,9 @@ export class PlayScene extends Phaser.Scene {
   private hint!: HintBubble;
   private joystick!: Joystick;
   private powerButton!: PowerButton;
+  /** Stats counted but not saved yet. */
+  private pendingAdd: Partial<Record<CountKey, number>> = {};
+  private pendingBest: Partial<Record<BestKey, number>> = {};
   /** Ticks alive with a solid hunter out, not saved yet (for the hunter mission). */
   private hunterTicks = 0;
   private music!: Music;
@@ -257,11 +262,14 @@ export class PlayScene extends Phaser.Scene {
     // Practice is unscored: its pops show without coins.
     const pop = this.mode === 'practice' ? 0 : POP_COINS;
     const popText = pop > 0 ? ` +${pop}` : '';
+    this.stat('playTicks');
+    this.bestStat('mostEchoes', this.run.ghostCount);
     if (result.nearMiss && !result.death) {
       this.bonusCoins += pop;
       this.sfx.pop();
       this.popAtPlayer(`Close!${popText}`, CLOSE_COLOR);
       this.mission('close');
+      this.stat('nearMisses');
     }
     const { chaser: hunter } = this.run;
     if (hunter !== null && !result.death && this.run.ghostSolid(hunter, result.tick)) {
@@ -300,8 +308,11 @@ export class PlayScene extends Phaser.Scene {
         this.bonusCoins += pop;
         this.popAtPlayer(`Quick!${popText}`, QUICK_COLOR);
         this.mission('quick');
+        this.stat('quickCatches');
       }
       this.mission('catch');
+      this.stat('catches');
+      this.bestStat('bestCatchStreak', this.run.loopsSurvived);
     }
 
     if (result.cleared) {
@@ -326,6 +337,7 @@ export class PlayScene extends Phaser.Scene {
             : time;
       this.hud.banner(`Round ${this.round} cleared!`, `${why}\n${coinText(reward.coins)}${shield}`);
       this.hud.showStars(reward.stars);
+      this.stat('clears');
       this.flushHunter();
       this.mission('clear');
       if (reward.stars === 3) this.mission('clear-3-stars');
@@ -333,6 +345,8 @@ export class PlayScene extends Phaser.Scene {
     } else if (result.death) {
       const caught = result.death.cause === 'ghost';
       this.music.duck();
+      const hunted = result.death.ghost !== null && result.death.ghost === this.run.chaser;
+      this.stat(hunted ? 'deathsByHunter' : caught ? 'deathsByEcho' : 'missedStars');
       this.flushHunter();
       if (caught) this.sfx.caught();
       else this.sfx.missed();
@@ -434,6 +448,8 @@ export class PlayScene extends Phaser.Scene {
     if (this.mode === 'daily') {
       this.store.update((save) => ({ ...save, daily: startScored(save.daily, today) }));
       this.mission('daily');
+      this.stat('dailiesPlayed');
+      this.bestStat('bestDailyStreak', this.store.save.daily.streak);
     }
     const seed = dailySeed(now);
     // A field of its own for the day.
@@ -571,6 +587,7 @@ export class PlayScene extends Phaser.Scene {
   /** Freezes the attempt with Resume, Retry and Menu. Does nothing outside the intro and play. */
   private pause(): void {
     if (!this.canPause()) return;
+    this.flushHunter();
     this.pausedFrom = this.phase;
     this.music.setPlaying(false);
     this.controls.discard();
@@ -605,6 +622,7 @@ export class PlayScene extends Phaser.Scene {
     if (!progress) return;
     this.store.update((save) => ({ ...save, progress }));
     this.shieldsUsed += 1;
+    this.stat('shieldsUsed');
     this.run.revive();
     this.clearKiller();
     this.sfx.shield();
@@ -750,6 +768,7 @@ export class PlayScene extends Phaser.Scene {
     this.sfx.shield();
     this.effects.vibrate(VIBRATE_CATCH_MS, this.store.save.settings.vibration);
     this.popAtPlayer(`${POWER_NAMES[power]}!`, hexColor(POWER_COLORS[power]));
+    this.stat(POWER_STAT[power]);
     this.publishState();
   }
 
@@ -768,8 +787,26 @@ export class PlayScene extends Phaser.Scene {
     });
   }
 
-  /** Saves the hunter time counted so far. */
+  private stat(key: CountKey, n = 1): void {
+    this.pendingAdd[key] = (this.pendingAdd[key] ?? 0) + n;
+  }
+
+  private bestStat(key: BestKey, value: number): void {
+    if (value > (this.pendingBest[key] ?? 0)) this.pendingBest[key] = value;
+  }
+
+  /** Saves the stats counted since the last save (they are batched: play counts every tick). */
+  private flushStats(): void {
+    const changes = { add: this.pendingAdd, best: this.pendingBest };
+    this.pendingAdd = {};
+    this.pendingBest = {};
+    const stats = applyStats(this.store.save.stats, changes);
+    if (stats !== this.store.save.stats) this.store.update((save) => ({ ...save, stats }));
+  }
+
+  /** Saves the hunter time (and the stats) counted so far. */
   private flushHunter(): void {
+    this.flushStats();
     if (this.hunterTicks === 0) return;
     const ticks = this.hunterTicks;
     this.hunterTicks = 0;

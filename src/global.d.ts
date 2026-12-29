@@ -44,7 +44,7 @@ interface MenuState {
   shields: number;
   stars: number;
   /** Panel on show over the menu. */
-  panel: 'none' | 'rounds' | 'shop' | 'settings' | 'missions';
+  panel: 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats';
   /** Today's missions: their ids, progress, and how many are done. */
   missions: { ids: string[]; progress: number[]; done: number };
   music: { running: boolean; layers: string };

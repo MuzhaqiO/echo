@@ -2,6 +2,7 @@
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
 import { DEFAULT_MUSIC_VOLUME, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP } from './config';
 import { findMission, NO_MISSIONS, type MissionState } from './missions';
+import { NO_STATS, parseStats, type Stats } from './stats';
 import { HINT_IDS } from './tutorial';
 
 export const SAVE_VERSION = 1;
@@ -33,6 +34,7 @@ export interface Save {
   /** First-time hints already shown (ids from src/logic/tutorial.ts). */
   readonly seen: readonly string[];
   readonly missions: MissionState;
+  readonly stats: Stats;
 }
 
 export function freshSave(): Save {
@@ -43,6 +45,7 @@ export function freshSave(): Save {
     settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true },
     seen: [],
     missions: NO_MISSIONS,
+    stats: NO_STATS,
   };
 }
 
@@ -146,6 +149,7 @@ export function parseSave(text: string | null): Save {
       vibration: flag(settings.vibration, fresh.settings.vibration),
     },
     missions: parseMissions(raw.missions),
+    stats: parseStats(raw.stats),
     seen: Array.isArray(raw.seen) ? [...new Set(raw.seen.filter((id): id is string => typeof id === 'string' && (HINT_IDS as readonly string[]).includes(id)))] : [],
   };
 }

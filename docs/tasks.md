@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T39: Stats page
+Status: done
+Files: src/logic/stats.ts, src/logic/save.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/global.d.ts, tests/unit/stats.test.ts
+Depends: T38
+Acceptance:
+- `applyStats` adds counts and raises bests (same object when nothing changes); `parseStats` repairs every key to a whole number from 0.
+- Play counts catches, Quick! and Close!, clears, deaths by cause, shields, each power, play ticks, dailies, most echoes, most stars in a run and the daily streak; they are saved at a clear, death, pause and on leaving.
+- The Menu's Stats panel lists them (two columns on short wide screens); panels taller than the screen shrink to fit, and their buttons still work.
+Notes: From the improvement plan (2026-12-29).
+
 ## T38: Phones play sideways
 Status: done
 Files: index.html, public/manifest.webmanifest, src/scenes/PlayScene.ts, src/objects/PowerButton.ts, src/global.d.ts
