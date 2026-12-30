@@ -68,6 +68,8 @@ interface MenuState {
 type GameState = PlayState | MenuState;
 
 declare global {
+  /** The commit this build was made from (vite.config.ts), shown in Settings. */
+  const __BUILD_ID__: string;
   interface Window {
     /** Set to true by the first playable scene; tests/smoke waits for it. */
     __GAME_READY__?: boolean;

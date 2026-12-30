@@ -500,6 +500,11 @@ export class MenuScene extends Phaser.Scene {
     const panelWidth = columns === 2 ? Math.min(width - 24, 640) : Math.min(width - 24, 440);
     const { top } = this.frame('Settings', panelHeight, panelWidth);
     const { settings } = this.store.save;
+    // Which version is running: a phone may still show an older one until the page is reopened.
+    const version = this.add
+      .text(width / 2 + panelWidth / 2 - 16, top + panelHeight - 36, `Version ${__BUILD_ID__}`, { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3, color: '#c9c2e8' })
+      .setOrigin(1, 0.5);
+    this.panelObjects.push(version);
     // Items 0-4 sound, music, volume, vibration, left-handed; 5-8 colour-blind, reduced motion, bigger text, reset.
     const rowY = (i: number): number => top + 92 + (columns === 2 ? i % perColumn : i) * 62;
     const colX = (i: number): number => (columns === 2 ? width / 2 + (i < perColumn ? -150 : 150) : width / 2);

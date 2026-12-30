@@ -33,7 +33,8 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## Phones play sideways
 - On a touch phone held upright, Play pauses and a "Rotate your phone" cover shows; turned sideways the cover goes and Resume carries on (Resume is refused while upright). The Menu works either way; a desktop window of any shape is never covered. The installed app (manifest) opens in landscape.
-- Short screens (a phone sideways in a browser, its bars showing): the end-of-round banner moves up until its buttons fit above the bottom edge, up to the top band's free middle. Under 360 px tall it is compact too: a smaller title, its lines joined into one, and narrower buttons with Watch replay in their row.
+- Short screens (a phone sideways in a browser, its bars showing): the end-of-round banner moves up until its buttons fit above the bottom edge, up to the top band's free middle. Under 360 px tall it is compact too: a smaller title, its lines joined into one. Under 480 px tall, Watch replay goes in the top right corner (where the pause button is during play), so the row of buttons stays centred.
+- Settings shows the build's version (its commit) in the bottom corner. A tab left open checks for a new release when it comes back into view and every 5 minutes; a newer one reloads the page, never mid-round.
 
 ## Watch replay
 - After a death (once any shield offer is answered) and on a round-clear banner, "Watch replay" plays the attempt again at 2x: the rules are deterministic, so a fresh run from the same seed and options is fed the recorded inputs, revives and power uses. No sounds but the catches, no rewards, stats or missions. A tap or a key ends it; it holds 0.9 s on the end. From a death it returns to the choice (killer still ringed); from a clear it returns to the clear banner with its stars.

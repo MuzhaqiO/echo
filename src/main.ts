@@ -5,6 +5,7 @@ import { MenuScene } from './scenes/MenuScene';
 import { PlayScene } from './scenes/PlayScene';
 import { accountSync } from './online/account';
 import { ACCOUNT_EVENT } from './online/events';
+import { watchForUpdates } from './update';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -38,6 +39,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void sync.flush();
 });
 window.addEventListener('pagehide', () => void sync.flush());
+
+// A tab left open picks up a new release, between rounds.
+if (import.meta.env.PROD) watchForUpdates(() => game.scene.isActive('Play'));
 
 // Offline play and "Add to Home Screen" (public/sw.js); not on the dev server, which it would cache.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

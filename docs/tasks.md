@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T88: Centred end buttons; open tabs update
+Status: done
+Files: src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/update.ts, src/main.ts, src/global.d.ts, vite.config.ts, tests/unit/update.test.ts
+Depends: T87
+Acceptance:
+- On short screens (under 480 px tall) the end-of-round buttons are centred; Watch replay is in the top right corner.
+- Settings shows the version; an open tab reloads onto a new release when it comes back into view, but not mid-round.
+
 ## T87: Drag the ghost; the joystick floats on its half
 Status: done
 Files: src/logic/stick.ts, src/logic/config.ts, src/objects/Controls.ts, src/objects/Joystick.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/logic/tutorial.ts, src/global.d.ts, tests/unit/stick.test.ts

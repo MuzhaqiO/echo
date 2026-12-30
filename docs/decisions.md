@@ -48,3 +48,6 @@ The floating joystick (under the thumb anywhere) becomes a fixed one in a bottom
 
 ## 2026-12-30 The joystick floats on its half; the ghost can be dragged
 Replaces the fixed joystick above: the user meant "only on one side", not "in one place". The joystick floats under the thumb again, but only on its half of the screen; a finger on the ghost drags it instead (on either half), as a mouse does. Reason: user request; dragging is the most direct control, the stick keeps the view clear.
+
+## 2026-12-30 Open tabs pick up new releases
+Phones keep a tab's old code running for days, so a playtest can report bugs already fixed (T87 tested as T86). The page compares its entry script with the server's when it comes back into view and every 5 minutes, and reloads between rounds when they differ. Settings shows the version so a report says which build it was.
