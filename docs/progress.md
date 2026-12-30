@@ -58,3 +58,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T64 Echo skins
 2026-12-30 T65 Chapters on round select
 2026-12-30 T66 Pause shows the goal
+2026-12-30 T67 Left-handed layout

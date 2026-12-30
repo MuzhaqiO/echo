@@ -44,13 +44,14 @@ export class PowerButton {
     this.hit.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPress);
   }
 
-  /** Bottom middle in portrait, right side in landscape: clear of the arena and the thumb corners. */
-  layout(width: number, height: number, fieldHalfWidthPx: number): void {
+  /** Bottom middle in portrait, right side in landscape (left with `leftHanded`): clear of the arena and the thumb corners. */
+  layout(width: number, height: number, fieldHalfWidthPx: number, leftHanded = false): void {
     const landscape = width > height;
     const side = (width - fieldHalfWidthPx * 2) / 2;
     // Beside the field when it fits there; else in the bottom right corner, where fields curve away.
     const beside = side >= RADIUS * 2 + 24;
-    this.x = landscape ? width - (beside ? side / 2 : RADIUS + 14) : width / 2;
+    const fromEdge = beside ? side / 2 : RADIUS + 14;
+    this.x = !landscape ? width / 2 : leftHanded ? fromEdge : width - fromEdge;
     // In landscape, above the resting stick in the corner (its top is CORNER_CLEARANCE up), label included.
     this.y = !landscape ? height - RADIUS - 46 : beside ? Math.min(height / 2 + 40, height - CORNER_CLEARANCE - RADIUS - 30) : height - RADIUS - 28;
     this.hit.setPosition(this.x, this.y);

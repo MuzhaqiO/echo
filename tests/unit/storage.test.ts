@@ -54,7 +54,7 @@ describe('save', () => {
     });
     expect(broken.progress).toEqual({ ...save.progress, stars: [3, 0, 0, 0], coins: 0, shields: 0 });
     expect(broken.daily).toEqual(save.daily);
-    expect(broken.settings).toEqual({ sound: true, music: true, musicVolume: 70, vibration: false, colourBlind: false, reducedMotion: false, bigText: false });
+    expect(broken.settings).toEqual({ sound: true, music: true, musicVolume: 70, vibration: false, colourBlind: false, reducedMotion: false, bigText: false, leftHanded: false });
     const volume = (v: unknown): number => parseSave(JSON.stringify({ version: SAVE_VERSION, settings: { musicVolume: v } })).settings.musicVolume;
     expect([volume(44), volume(-5), volume(250), volume('x')]).toEqual([40, 0, 100, 70]);
   });
@@ -96,7 +96,7 @@ describe('resetProgress', () => {
       ...save,
       progress: { ...save.progress, stars: [3, 3], coins: 99, shields: 2 },
       daily: { lastDay: '2026-12-28', streak: 2, lastCatches: 4, best: 9 },
-      settings: { sound: false, music: true, musicVolume: 30, vibration: false, colourBlind: true, reducedMotion: true, bigText: false },
+      settings: { sound: false, music: true, musicVolume: 30, vibration: false, colourBlind: true, reducedMotion: true, bigText: false, leftHanded: true },
       seen: ['move'],
     };
     const reset = resetProgress(played);

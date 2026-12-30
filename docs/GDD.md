@@ -125,6 +125,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - **Colour-blind:** the warning colours move to the Okabe-Ito palette (timer warning and hunter ring orange, the closing walls and killer marks vermillion), and the hunter's ring gets spikes, so it is told apart by shape too. Pads and mud already differ by pattern (arrows, spots).
 - **Reduced motion:** no camera shake, no backdrop crossfade between rounds, hazards hold still (no sliding arrows or spinning portals), the hint arrow does not pulse.
 - **Bigger text:** HUD, banner and button fonts 1.25x (the menu restarts to apply it). Any button label wider than its button shrinks to fit.
+- **Left-handed:** in landscape the power button (and its star counter) sits on the left side instead of the right; portrait keeps it at the bottom middle. Steering works anywhere on the screen, so nothing else moves. Settings has nine items: two columns of five and four on short wide screens.
 - Saved in `settings`, repaired to off. Settings shows two columns on wide, short screens.
 
 ## Rules in numbers (tuning)

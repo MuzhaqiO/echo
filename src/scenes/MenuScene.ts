@@ -34,7 +34,7 @@ interface MenuData {
   readonly panel?: Panel;
 }
 
-type Toggle = 'sound' | 'music' | 'vibration' | 'colourBlind' | 'reducedMotion' | 'bigText';
+type Toggle = 'sound' | 'music' | 'vibration' | 'colourBlind' | 'reducedMotion' | 'bigText' | 'leftHanded';
 /** A first tap on Reset arms it for this long. */
 const RESET_ARMED_MS = 3_000;
 type ShopTab = 'shields' | 'powers' | CosmeticKind;
@@ -320,13 +320,14 @@ export class MenuScene extends Phaser.Scene {
     const { width, height } = this.scale;
     // Two columns on wide, short screens (phones held sideways); one long one elsewhere.
     const columns = width >= 640 && height < 640 ? 2 : 1;
-    const panelHeight = columns === 2 ? 442 : 628;
+    const perColumn = 5;
+    const panelHeight = columns === 2 ? 504 : 690;
     const panelWidth = columns === 2 ? Math.min(width - 24, 640) : Math.min(width - 24, 440);
     const { top } = this.frame('Settings', panelHeight, panelWidth);
     const { settings } = this.store.save;
-    // Items 0-3 sound, music, volume, vibration; 4-7 colour-blind, reduced motion, bigger text, reset.
-    const rowY = (i: number): number => top + 92 + (columns === 2 ? i % 4 : i) * 62;
-    const colX = (i: number): number => (columns === 2 ? width / 2 + (i < 4 ? -150 : 150) : width / 2);
+    // Items 0-4 sound, music, volume, vibration, left-handed; 5-8 colour-blind, reduced motion, bigger text, reset.
+    const rowY = (i: number): number => top + 92 + (columns === 2 ? i % perColumn : i) * 62;
+    const colX = (i: number): number => (columns === 2 ? width / 2 + (i < perColumn ? -150 : 150) : width / 2);
     const toggle = (key: Toggle, name: string, i: number): void => {
       const on = settings[key];
       const button = new Button(this, `${name}: ${on ? 'on' : 'off'}`, { width: 260, height: 50, color: on ? 0x4caf50 : 0x6b5ca5, fontPx: 20 }, () =>
@@ -348,14 +349,15 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.panelObjects.push(down, up, volume);
     toggle('vibration', 'Vibration', 3);
-    toggle('colourBlind', 'Colour-blind', 4);
-    toggle('reducedMotion', 'Reduced motion', 5);
-    toggle('bigText', 'Bigger text', 6);
+    toggle('leftHanded', 'Left-handed', 4);
+    toggle('colourBlind', 'Colour-blind', 5);
+    toggle('reducedMotion', 'Reduced motion', 6);
+    toggle('bigText', 'Bigger text', 7);
     const armed = this.time.now <= this.resetArmedUntil;
     const reset = new Button(this, armed ? 'Tap again to reset' : 'Reset progress', { width: 260, height: 50, color: 0xd64545, fontPx: 20 }, () =>
       this.reset(),
     );
-    reset.setPosition(colX(7), rowY(7) + (columns === 2 ? 0 : 8));
+    reset.setPosition(colX(8), rowY(8) + (columns === 2 ? 0 : 8));
     this.panelObjects.push(reset);
   }
 

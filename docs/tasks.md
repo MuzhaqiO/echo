@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T67: Left-handed layout
+Status: done
+Files: src/logic/save.ts, src/objects/PowerButton.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/storage.test.ts
+Depends: T66
+Acceptance:
+- A Settings toggle "Left-handed" (saved, repaired) moves the power button to the left side in landscape.
+- Settings still fits at 960x540, 844x390 and 360x640.
+
 ## T66: Pause shows the goal
 Status: done
 Files: src/scenes/PlayScene.ts

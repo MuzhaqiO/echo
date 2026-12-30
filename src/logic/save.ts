@@ -42,6 +42,8 @@ export interface Settings {
   readonly reducedMotion: boolean;
   /** HUD, banner and button text 1.25x. */
   readonly bigText: boolean;
+  /** The power button on the left in landscape, for the left thumb. */
+  readonly leftHanded: boolean;
 }
 
 export interface Save {
@@ -70,7 +72,7 @@ export function freshSave(): Save {
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
     endless: FRESH_ENDLESS,
     race: null,
-    settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true, colourBlind: false, reducedMotion: false, bigText: false },
+    settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true, colourBlind: false, reducedMotion: false, bigText: false, leftHanded: false },
     seen: [],
     missions: NO_MISSIONS,
     stats: NO_STATS,
@@ -202,6 +204,7 @@ export function parseSave(text: string | null): Save {
       colourBlind: flag(settings.colourBlind, fresh.settings.colourBlind),
       reducedMotion: flag(settings.reducedMotion, fresh.settings.reducedMotion),
       bigText: flag(settings.bigText, fresh.settings.bigText),
+      leftHanded: flag(settings.leftHanded, fresh.settings.leftHanded),
     },
     missions: parseMissions(raw.missions),
     stats: parseStats(raw.stats),
