@@ -47,3 +47,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T53 Endless mode with difficulty
 2026-12-30 T54 Race your best (daily)
 2026-12-30 T55 Hints for new things
+2026-12-30 T56 Accessibility options

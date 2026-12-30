@@ -1,4 +1,5 @@
 // Feedback that never touches the rules: star bursts, floating text pops, camera shake and vibration.
+import { access } from './access';
 import Phaser from 'phaser';
 import { SHAKE_INTENSITY, SHAKE_MS } from '../logic/config';
 import { FONT, STROKE } from './Hud';
@@ -69,6 +70,7 @@ export class Effects {
   }
 
   shake(): void {
+    if (access.reducedMotion) return;
     this.scene.cameras.main.shake(SHAKE_MS, SHAKE_INTENSITY);
   }
 

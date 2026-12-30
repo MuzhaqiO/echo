@@ -1,4 +1,5 @@
 // Play: runs rounds (levels) of the simulation at a fixed tick rate and draws them between ticks.
+import { access, setAccess } from '../objects/access';
 import Phaser from 'phaser';
 import {
   BANNER_SKIP_AFTER_MS,
@@ -253,6 +254,7 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     this.store = storage();
+    setAccess(this.store.save.settings);
     this.round = this.askedRound ?? startRoundFromUrl() ?? nextUnplayedRound(this.store.save.progress);
     this.ticker = new Ticker();
     this.backdrop = new Backdrop(this);
@@ -983,7 +985,7 @@ export class PlayScene extends Phaser.Scene {
   private goNext(): void {
     if (this.phase !== 'cleared') return;
     const next = nextRound(this.round, 'cleared');
-    this.backdrop.show(next, ROUND_FADE_MS, fieldFor(next));
+    this.backdrop.show(next, access.reducedMotion ? 0 : ROUND_FADE_MS, fieldFor(next));
     this.round = next;
     this.startRound();
     this.publishState();

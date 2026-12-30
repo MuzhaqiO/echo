@@ -1,5 +1,6 @@
 // A rounded, labelled button: tap or click it to run its action. Presses swell it a little.
 import Phaser from 'phaser';
+import { textPx } from './access';
 import { FONT, STROKE } from './Hud';
 
 export interface ButtonStyle {
@@ -14,6 +15,8 @@ export interface ButtonStyle {
 
 const RADIUS_PX = 14;
 const SHADOW_PX = 5;
+/** Room kept free on each side of a label. */
+const LABEL_MARGIN_PX = 8;
 
 export class Button extends Phaser.GameObjects.Container {
   private readonly face: Phaser.GameObjects.Graphics;
@@ -30,7 +33,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.label = scene.add
       .text(0, (style.labelY ?? 0) - 2, text, {
         fontFamily: FONT,
-        fontSize: `${style.fontPx ?? 24}px`,
+        fontSize: `${textPx(style.fontPx ?? 24)}px`,
         fontStyle: 'bold',
         color: '#ffffff',
         stroke: STROKE,
@@ -39,6 +42,7 @@ export class Button extends Phaser.GameObjects.Container {
       })
       .setOrigin(0.5);
     this.add([this.face, this.label]);
+    this.fitLabel();
     this.paint();
     this.setSize(style.width, style.height).setInteractive({ useHandCursor: true });
     this.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
@@ -61,8 +65,18 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   setLabel(text: string): this {
-    if (this.label.text !== text) this.label.setText(text);
+    if (this.label.text !== text) {
+      this.label.setText(text);
+      this.fitLabel();
+    }
     return this;
+  }
+
+  /** A label wider than the button (long text, or Bigger text) shrinks to fit inside it. */
+  private fitLabel(): void {
+    this.label.setScale(1);
+    const room = this.style.width - LABEL_MARGIN_PX * 2;
+    if (this.label.width > room) this.label.setScale(room / this.label.width);
   }
 
   setEnabled(enabled: boolean): this {
@@ -74,6 +88,7 @@ export class Button extends Phaser.GameObjects.Container {
   /** New size or colour; the hit area follows. */
   restyle(style: Partial<ButtonStyle>): this {
     this.style = { ...this.style, ...style };
+    this.fitLabel();
     this.paint();
     this.setSize(this.style.width, this.style.height);
     this.input?.hitArea.setTo(0, 0, this.style.width, this.style.height);

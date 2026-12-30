@@ -1,4 +1,5 @@
 // A first-time hint: text in a dark bubble near a point, and an optional pulsing arrow.
+import { access } from './access';
 import Phaser from 'phaser';
 import { FONT, STROKE } from './Hud';
 
@@ -83,7 +84,7 @@ export class HintBubble {
     const ux = dx / length;
     const uy = dy / length;
     // From just off the player to just short of the target, pulsing.
-    const pulse = 0.55 + 0.45 * Math.abs(Math.sin(timeMs * 0.006));
+    const pulse = access.reducedMotion ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(timeMs * 0.006));
     const from = { x: x + ux * 24, y: y + uy * 24 };
     const to = { x: arrowTo.x - ux * 22, y: arrowTo.y - uy * 22 };
     this.arrow.lineStyle(5, ARROW_COLOR, pulse).lineBetween(from.x, from.y, to.x, to.y);

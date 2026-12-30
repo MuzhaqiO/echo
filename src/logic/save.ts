@@ -28,6 +28,12 @@ export interface Settings {
   /** Music volume in percent, a multiple of MUSIC_VOLUME_STEP from 0 to 100. */
   readonly musicVolume: number;
   readonly vibration: boolean;
+  /** Colours told apart by shape and by an Okabe-Ito palette. */
+  readonly colourBlind: boolean;
+  /** No shake, crossfades, spinning portals or pulsing arrows. */
+  readonly reducedMotion: boolean;
+  /** HUD, banner and button text 1.25x. */
+  readonly bigText: boolean;
 }
 
 export interface Save {
@@ -54,7 +60,7 @@ export function freshSave(): Save {
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
     endless: FRESH_ENDLESS,
     race: null,
-    settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true },
+    settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true, colourBlind: false, reducedMotion: false, bigText: false },
     seen: [],
     missions: NO_MISSIONS,
     stats: NO_STATS,
@@ -176,6 +182,9 @@ export function parseSave(text: string | null): Save {
       music: flag(settings.music, fresh.settings.music),
       musicVolume: musicVolume(settings.musicVolume),
       vibration: flag(settings.vibration, fresh.settings.vibration),
+      colourBlind: flag(settings.colourBlind, fresh.settings.colourBlind),
+      reducedMotion: flag(settings.reducedMotion, fresh.settings.reducedMotion),
+      bigText: flag(settings.bigText, fresh.settings.bigText),
     },
     missions: parseMissions(raw.missions),
     stats: parseStats(raw.stats),

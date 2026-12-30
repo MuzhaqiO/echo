@@ -1,4 +1,5 @@
 // HUD band (round and echoes), the coin and shield counters, and the centre banner for round start, clear and death.
+import { textPx } from './access';
 import Phaser from 'phaser';
 import { HUD_BAND_PX } from '../logic/config';
 import { COIN_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from './textures';
@@ -37,8 +38,8 @@ export class Hud {
   private starsY = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
-    const band = { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff', stroke: STROKE, strokeThickness: 5 };
-    const small = { ...band, fontSize: '20px', strokeThickness: 4 };
+    const band = { fontFamily: FONT, fontSize: `${textPx(24)}px`, fontStyle: 'bold', color: '#ffffff', stroke: STROKE, strokeThickness: 5 };
+    const small = { ...band, fontSize: `${textPx(20)}px`, strokeThickness: 4 };
     this.round = scene.add.text(0, 0, '', band).setOrigin(0, 0.5).setDepth(10);
     this.echoes = scene.add.text(0, 0, '', band).setOrigin(1, 0.5).setDepth(10);
     this.coinIcon = scene.add.image(0, 0, COIN_TEXTURE).setDisplaySize(ICON_PX, ICON_PX).setDepth(10);
@@ -46,16 +47,16 @@ export class Hud {
     this.shieldIcon = scene.add.image(0, 0, SHIELD_TEXTURE).setDisplaySize(ICON_PX, ICON_PX).setDepth(10);
     this.shields = scene.add.text(0, 0, '', small).setOrigin(0, 0.5).setDepth(10);
     this.title = scene.add
-      .text(0, 0, '', { ...band, fontSize: '44px', strokeThickness: 8, align: 'center' })
+      .text(0, 0, '', { ...band, fontSize: `${textPx(44)}px`, strokeThickness: 8, align: 'center' })
       .setOrigin(0.5, 1)
       .setDepth(10);
     this.subtitle = scene.add
-      .text(0, 0, '', { ...band, fontSize: '22px', strokeThickness: 5, align: 'center' })
+      .text(0, 0, '', { ...band, fontSize: `${textPx(22)}px`, strokeThickness: 5, align: 'center' })
       .setOrigin(0.5, 0)
       .setDepth(10);
     this.stars = [0, 1, 2].map(() => scene.add.image(0, 0, SPARK_TEXTURE).setDepth(10).setVisible(false));
     this.starLabels = [0, 1, 2].map(() =>
-      scene.add.text(0, 0, '', { ...band, fontSize: '16px', strokeThickness: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(10).setVisible(false),
+      scene.add.text(0, 0, '', { ...band, fontSize: `${textPx(16)}px`, strokeThickness: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(10).setVisible(false),
     );
     this.hideBanner();
   }
@@ -120,7 +121,7 @@ export class Hud {
 
   banner(title: string, subtitle: string): void {
     // Narrow phone screens get a smaller title.
-    this.title.setFontSize(this.width < 480 ? '34px' : '44px');
+    this.title.setFontSize(`${textPx(this.width < 480 ? 34 : 44)}px`);
     this.title.setText(title).setVisible(true);
     this.subtitle.setText(subtitle).setVisible(subtitle !== '');
     this.hideStars();

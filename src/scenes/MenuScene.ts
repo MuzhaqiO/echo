@@ -1,4 +1,5 @@
 // Menu: continue the rounds, pick a round, open the shop, change settings. Panels open over the field.
+import { setAccess } from '../objects/access';
 import { markSeen, nextHint } from '../logic/tutorial';
 import { DIFFICULTIES, type Difficulty } from '../logic/endless';
 import Phaser from 'phaser';
@@ -26,7 +27,12 @@ import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
 type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless';
-type Toggle = 'sound' | 'music' | 'vibration';
+/** What the menu starts with. */
+interface MenuData {
+  readonly panel?: Panel;
+}
+
+type Toggle = 'sound' | 'music' | 'vibration' | 'colourBlind' | 'reducedMotion' | 'bigText';
 /** A first tap on Reset arms it for this long. */
 const RESET_ARMED_MS = 3_000;
 type ShopTab = 'shields' | 'powers' | CosmeticKind;
@@ -82,6 +88,8 @@ export class MenuScene extends Phaser.Scene {
   /** Scene time until which a second tap on Reset progress resets. */
   private resetArmedUntil = 0;
   private panel: Panel = 'none';
+  /** A panel to open as the menu starts (Settings, after Bigger text restarts it). */
+  private startPanel: Panel = 'none';
   /** Everything of the open panel, destroyed when it closes or the screen resizes. */
   private panelObjects: Phaser.GameObjects.GameObject[] = [];
   private page = 0;
@@ -93,8 +101,13 @@ export class MenuScene extends Phaser.Scene {
     super('Menu');
   }
 
+  init(data: MenuData): void {
+    this.startPanel = data.panel ?? 'none';
+  }
+
   create(): void {
     this.store = storage();
+    setAccess(this.store.save.settings);
     this.panel = 'none';
     this.panelObjects = [];
     this.backdrop = new Backdrop(this);
@@ -136,6 +149,7 @@ export class MenuScene extends Phaser.Scene {
 
     this.refresh();
     this.layout(this.scale.width, this.scale.height);
+    if (this.startPanel !== 'none') this.open(this.startPanel);
     window.__GAME_READY__ = true;
   }
 
@@ -175,6 +189,12 @@ export class MenuScene extends Phaser.Scene {
   private toggle(setting: Toggle): void {
     this.store.update((save) => ({ ...save, settings: { ...save.settings, [setting]: !save.settings[setting] } }));
     this.music.setEnabled(this.store.save.settings.music);
+    setAccess(this.store.save.settings);
+    // Bigger text sizes every button and text as it is made: start the menu again to show it.
+    if (setting === 'bigText') {
+      this.scene.restart({ panel: 'settings' } satisfies MenuData);
+      return;
+    }
     this.open('settings');
   }
 
@@ -270,37 +290,45 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildSettings(): void {
-    const { width } = this.scale;
-    const panelHeight = 442;
-    const { top } = this.frame('Settings', panelHeight);
+    const { width, height } = this.scale;
+    // Two columns on wide, short screens (phones held sideways); one long one elsewhere.
+    const columns = width >= 640 && height < 640 ? 2 : 1;
+    const panelHeight = columns === 2 ? 442 : 628;
+    const panelWidth = columns === 2 ? Math.min(width - 24, 640) : Math.min(width - 24, 440);
+    const { top } = this.frame('Settings', panelHeight, panelWidth);
     const { settings } = this.store.save;
-    const rowY = (i: number): number => top + 92 + i * 62;
+    // Items 0-3 sound, music, volume, vibration; 4-7 colour-blind, reduced motion, bigger text, reset.
+    const rowY = (i: number): number => top + 92 + (columns === 2 ? i % 4 : i) * 62;
+    const colX = (i: number): number => (columns === 2 ? width / 2 + (i < 4 ? -150 : 150) : width / 2);
     const toggle = (key: Toggle, name: string, i: number): void => {
       const on = settings[key];
       const button = new Button(this, `${name}: ${on ? 'on' : 'off'}`, { width: 260, height: 50, color: on ? 0x4caf50 : 0x6b5ca5, fontPx: 20 }, () =>
         this.toggle(key),
       );
-      button.setPosition(width / 2, rowY(i));
+      button.setPosition(colX(i), rowY(i));
       this.panelObjects.push(button);
     };
     toggle('sound', 'Sound', 0);
     toggle('music', 'Music', 1);
     // Music volume: - 70 % +
     const step = { width: 56, height: 50, color: 0x3d8bff, fontPx: 26 };
-    const down = new Button(this, '−', step, () => this.changeVolume(-1)).setPosition(width / 2 - 102, rowY(2));
-    const up = new Button(this, '+', step, () => this.changeVolume(1)).setPosition(width / 2 + 102, rowY(2));
+    const down = new Button(this, '−', step, () => this.changeVolume(-1)).setPosition(colX(2) - 102, rowY(2));
+    const up = new Button(this, '+', step, () => this.changeVolume(1)).setPosition(colX(2) + 102, rowY(2));
     down.setEnabled(settings.musicVolume > 0);
     up.setEnabled(settings.musicVolume < 100);
     const volume = this.add
-      .text(width / 2, rowY(2), `Volume ${settings.musicVolume}%`, { ...TEXT, fontSize: '18px', strokeThickness: 3 })
+      .text(colX(2), rowY(2), `Volume ${settings.musicVolume}%`, { ...TEXT, fontSize: '18px', strokeThickness: 3 })
       .setOrigin(0.5);
     this.panelObjects.push(down, up, volume);
     toggle('vibration', 'Vibration', 3);
+    toggle('colourBlind', 'Colour-blind', 4);
+    toggle('reducedMotion', 'Reduced motion', 5);
+    toggle('bigText', 'Bigger text', 6);
     const armed = this.time.now <= this.resetArmedUntil;
     const reset = new Button(this, armed ? 'Tap again to reset' : 'Reset progress', { width: 260, height: 50, color: 0xd64545, fontPx: 20 }, () =>
       this.reset(),
     );
-    reset.setPosition(width / 2, rowY(4) + 8);
+    reset.setPosition(colX(7), rowY(7) + (columns === 2 ? 0 : 8));
     this.panelObjects.push(reset);
   }
 

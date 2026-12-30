@@ -107,6 +107,12 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - Hard: 420 ticks (7 s), echoes at 5/4 speed, hunter from 3 at 120 %, every hazard, 1 1/2 coins.
 - Coins: 2 per catch times the difficulty's share, plus the Close!/Quick! pops. Leaving or retrying from the pause still records the run. Saved: `endless.difficulty` and `endless.best` per difficulty; badges "No end in sight" (25 in a run) and "Hard as nails" (15 on Hard).
 
+## Accessibility (Settings)
+- **Colour-blind:** the warning colours move to the Okabe-Ito palette (timer warning and hunter ring orange, the closing walls and killer marks vermillion), and the hunter's ring gets spikes, so it is told apart by shape too. Pads and mud already differ by pattern (arrows, spots).
+- **Reduced motion:** no camera shake, no backdrop crossfade between rounds, hazards hold still (no sliding arrows or spinning portals), the hint arrow does not pulse.
+- **Bigger text:** HUD, banner and button fonts 1.25x (the menu restarts to apply it). Any button label wider than its button shrinks to fit.
+- Saved in `settings`, repaired to off. Settings shows two columns on wide, short screens.
+
 ## Rules in numbers (tuning)
 All live in `src/logic/config.ts`.
 

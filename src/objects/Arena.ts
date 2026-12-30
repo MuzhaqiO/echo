@@ -23,6 +23,7 @@ import type { Power } from '../logic/powers';
 import type { Look } from '../logic/progress';
 import type { MutableVec, Vec } from '../logic/vec';
 import { outlinesPx, partOfOutline } from './fieldOutlines';
+import { access } from './access';
 import { PlayerLook } from './PlayerLook';
 import {
   GHOST_FIT_RADIUS_PX,
@@ -72,6 +73,18 @@ const DASH_TRAIL = 8;
 const CHASER_RING_COLOR = 0xff3b5c;
 const KILLER_COLOR = 0xff2d55;
 const KILLER_EDGE_COLOR = 0xffffff;
+const HUNTER_SPIKES = 8;
+/** Colour-blind palette (Okabe-Ito): the reds become orange and vermillion, told apart from greens by every common type. */
+const COLOUR_BLIND: ReadonlyMap<number, number> = new Map([
+  [TIMER_WARN_COLOR, 0xe69f00],
+  [EDGE_COLOR, 0xd55e00],
+  [KILLER_COLOR, 0xd55e00],
+  [CHASER_RING_COLOR, 0xe69f00],
+]);
+/** A warning colour, in the colour-blind palette when that is on. */
+function colour(base: number): number {
+  return access.colourBlind ? (COLOUR_BLIND.get(base) ?? base) : base;
+}
 const SPAWN_MARK_COLOR = 0x1b1530;
 const SPAWN_MARK_ALPHA = 0.4;
 const SPAWN_MARK_DASHES = 8;
@@ -256,9 +269,9 @@ export class Arena {
     const pxPerUnit = this.radius / ARENA_RADIUS;
     const band = outlinesPx(this.field, inset / 2, this.centerX, this.centerY, pxPerUnit);
     const line = outlinesPx(this.field, inset, this.centerX, this.centerY, pxPerUnit);
-    g.lineStyle(inset * pxPerUnit, EDGE_COLOR, 0.32);
+    g.lineStyle(inset * pxPerUnit, colour(EDGE_COLOR), 0.32);
     for (const points of band) g.strokePoints(points, true, true);
-    g.lineStyle(3, EDGE_COLOR, 0.75 + 0.25 * Math.sin(timeMs * 0.012));
+    g.lineStyle(3, colour(EDGE_COLOR), 0.75 + 0.25 * Math.sin(timeMs * 0.012));
     for (const points of line) g.strokePoints(points, true, true);
   }
 
@@ -317,7 +330,8 @@ export class Arena {
       this.decoyLook.place(this.placeX(view.decoy), this.placeY(view.decoy), this.playerPx, false, blink);
     }
     this.drawTimer(view.timeLeft, view.warning, timeMs);
-    this.drawHazards(timeMs);
+    // Reduced motion: hazards hold still (no sliding arrows, no spinning portals).
+    this.drawHazards(access.reducedMotion ? 0 : timeMs);
     this.drawEdge(view.edgeInset, timeMs);
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);
@@ -367,7 +381,7 @@ export class Arena {
     g.lineStyle(width, TIMER_TRACK_COLOR, 0.3).strokePoints(this.timerLine, true, true);
     if (timeLeft <= 0) return;
     const part = partOfOutline(this.timerLine, timeLeft, this.timerPart);
-    g.lineStyle(width, warning ? TIMER_WARN_COLOR : TIMER_COLOR, 0.95).strokePoints(part, false, false);
+    g.lineStyle(width, warning ? colour(TIMER_WARN_COLOR) : TIMER_COLOR, 0.95).strokePoints(part, false, false);
   }
 
   /** Small dots ahead of each replaying ghost: where it will be in the next second. */
@@ -414,7 +428,7 @@ export class Arena {
     this.marks.lineJoin('round');
     const width = Math.max(3, this.toPx(GHOST_RADIUS) * 0.45);
     this.marks.lineStyle(width * 1.8, KILLER_EDGE_COLOR, 0.5 * fade).strokePoints(this.killerLine, false, false);
-    this.marks.lineStyle(width, KILLER_COLOR, 0.9 * fade).strokePoints(this.killerLine, false, false);
+    this.marks.lineStyle(width, colour(KILLER_COLOR), 0.9 * fade).strokePoints(this.killerLine, false, false);
     this.marks.lineJoin();
   }
 
@@ -424,14 +438,22 @@ export class Arena {
     const beat = 0.5 + 0.5 * Math.abs(Math.sin(timeMs * 0.01));
     const width = Math.max(3, radius * 0.22);
     this.marks.lineStyle(width * 1.8, KILLER_EDGE_COLOR, 0.8).strokeCircle(x, y, radius * (1 + 0.2 * beat));
-    this.marks.lineStyle(width, KILLER_COLOR, 1).strokeCircle(x, y, radius * (1 + 0.2 * beat));
+    this.marks.lineStyle(width, colour(KILLER_COLOR), 1).strokeCircle(x, y, radius * (1 + 0.2 * beat));
   }
 
   /** A red ring under the chaser, pulsing while it can kill. */
   private drawHunterRing(x: number, y: number, solid: boolean, timeMs: number): void {
     const radius = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * 0.8;
     const beat = solid ? 0.5 + 0.5 * Math.abs(Math.sin(timeMs * 0.008)) : 0.3;
-    this.marks.lineStyle(Math.max(2, radius * 0.22), CHASER_RING_COLOR, 0.35 + 0.45 * beat).strokeCircle(x, y, radius * (1 + 0.15 * beat));
+    const ring = radius * (1 + 0.15 * beat);
+    this.marks.lineStyle(Math.max(2, radius * 0.22), colour(CHASER_RING_COLOR), 0.35 + 0.45 * beat).strokeCircle(x, y, ring);
+    if (access.colourBlind) {
+      // A spiked ring: the hunter is told apart by shape, not only by colour.
+      for (let k = 0; k < HUNTER_SPIKES; k++) {
+        const a = (k / HUNTER_SPIKES) * Math.PI * 2;
+        this.marks.lineBetween(x + Math.cos(a) * ring, y + Math.sin(a) * ring, x + Math.cos(a) * ring * 1.35, y + Math.sin(a) * ring * 1.35);
+      }
+    }
   }
 
   /** A dashed ring where each replaying ghost starts its path. */

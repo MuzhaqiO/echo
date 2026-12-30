@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T56: Accessibility options
+Status: done
+Files: src/objects/access.ts, src/objects/Arena.ts, src/objects/Button.ts, src/objects/Hud.ts, src/objects/Effects.ts, src/objects/HintBubble.ts, src/logic/save.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/storage.test.ts
+Depends: T55
+Acceptance:
+- Settings has Colour-blind, Reduced motion and Bigger text toggles that persist and are repaired when broken.
+- Colour-blind: orange timer warning and a spiked hunter ring. Reduced motion: no shake, crossfade, hazard motion or arrow pulse. Bigger text: HUD, banners and buttons 1.25x, labels fit their buttons.
+- Settings fits at 960x540 (two columns), 360x640 and 844x390.
+
 ## T55: Hints for new things
 Status: done
 Files: src/logic/tutorial.ts, src/logic/fields.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, tests/unit/tutorial.test.ts, tests/unit/fields.test.ts
