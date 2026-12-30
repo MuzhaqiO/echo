@@ -55,7 +55,9 @@ interface MenuState {
   shields: number;
   stars: number;
   /** Panel on show over the menu. */
-  panel: 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly' | 'help';
+  panel: 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly' | 'help' | 'welcome' | 'profile';
+  /** The player's name, whether they passed the welcome panel, and the account's sync status. */
+  profile: { name: string; welcomed: boolean; online: 'offline' | 'connecting' | 'synced' | 'error' };
   /** Today's missions: their ids, progress, and how many are done. */
   missions: { ids: string[]; progress: number[]; done: number };
   music: { running: boolean; layers: string };

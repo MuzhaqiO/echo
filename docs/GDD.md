@@ -117,6 +117,10 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - Hard: 420 ticks (7 s), echoes at 5/4 speed, hunter from 3 at 120 %, every hazard, 1 1/2 coins.
 - Coins: 2 per catch times the difficulty's share, plus the Close!/Quick! pops. Leaving or retrying from the pause still records the run. Saved: `endless.difficulty` and `endless.best` per difficulty; badges "No end in sight" (25 in a run) and "Hard as nails" (15 on Hard).
 
+## Accounts and profile
+- **Welcome:** the first visit (and an older save's first visit since accounts) opens a welcome panel over the menu: "What should we call you?", a name box (at most 16 characters, cleaned), **Play as guest** (or Enter; an empty name becomes "Guest 1234") and **Sign in with email**, greyed out as coming soon. It can't be closed otherwise.
+- **Guest account:** with a Firebase project configured, a welcomed player is signed in anonymously (the same account after a reload, kept by the browser) and the save syncs with their private document (src/online, docs/decisions.md). Offline, or without a project, the game saves on the device only. Test browsers make no accounts unless the page has ?online.
+
 ## How to play
 - Menu: a ? button at the end of the Missions and Badges row opens four pages of one-line rules, each with a small picture: you, the star, echoes and the timer ring; the hunter, superpowers, shields and coins; pads, mud, portals and bars; ice, wind, star times and where to find help. It can be opened any time; the first-time hints still show in play.
 

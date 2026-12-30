@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T81: Welcome panel
+Status: done
+Files: src/scenes/MenuScene.ts, src/objects/NameField.ts, src/online/account.ts, src/global.d.ts, tests/smoke/play.mjs
+Depends: T80
+Acceptance:
+- A first visit shows the welcome panel: type a name (or none for a guest name), then Play as guest or Enter; email sign-in shows as coming soon.
+- The name is kept and the panel doesn't show again; it fits at 960x540, 844x390 and 360x640.
+
 ## T80: Guest accounts and cloud save
 Status: done
 Files: src/online/cloud.ts, src/online/sync.ts, src/online/account.ts, src/online/firebaseConfig.ts, src/online/events.ts, src/main.ts, firestore.rules, tests/unit/sync.test.ts, package.json

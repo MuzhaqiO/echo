@@ -29,8 +29,12 @@ import { findMission, missionsOn, progressText, type MissionState } from '../log
 import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
+import { cleanName, displayName, guestName, isWelcomed } from '../logic/account';
+import { nameField } from '../objects/NameField';
+import { accountSync } from '../online/account';
+import { ACCOUNT_EVENT } from '../online/events';
 
-type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly' | 'help';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly' | 'help' | 'welcome' | 'profile';
 /** What the menu starts with. */
 interface MenuData {
   readonly panel?: Panel;
@@ -140,6 +144,10 @@ export class MenuScene extends Phaser.Scene {
   private badgePage = 0;
   /** The last panel frame's height, to fit it on short screens. */
   private panelHeight = 0;
+  /** Where the name box goes on the open panel (centre and size, before fitPanel), or null. */
+  private nameBox: { x: number; y: number; width: number; height: number } | null = null;
+  /** A line under the welcome or profile panel's buttons. */
+  private accountMessage = '';
   private missions!: Button;
   private sfx!: Sfx;
   private music!: Music;
@@ -207,7 +215,10 @@ export class MenuScene extends Phaser.Scene {
     this.music = new Music(this.sfx);
     this.music.setEnabled(this.store.save.settings.music);
     this.music.setVolume(this.store.save.settings.musicVolume);
+    this.game.events.on(ACCOUNT_EVENT, this.onAccount, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(ACCOUNT_EVENT, this.onAccount, this);
+      nameField.hide();
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
       this.music.destroy();
       this.sfx.destroy();
@@ -215,7 +226,9 @@ export class MenuScene extends Phaser.Scene {
 
     this.refresh();
     this.layout(this.scale.width, this.scale.height);
-    if (this.startPanel !== 'none') this.open(this.startPanel);
+    // The first visit (or the first since accounts came) starts with the welcome panel.
+    if (!isWelcomed(this.store.save)) this.open('welcome');
+    else if (this.startPanel !== 'none') this.open(this.startPanel);
     window.__GAME_READY__ = true;
   }
 
@@ -243,6 +256,11 @@ export class MenuScene extends Phaser.Scene {
 
   private onKey(event: KeyboardEvent): void {
     if (event.repeat) return;
+    // The welcome panel closes only by choosing how to play.
+    if (this.panel === 'welcome') {
+      if (event.code === 'Enter') this.enterAsGuest();
+      return;
+    }
     if (event.code === 'Escape' && this.panel !== 'none') this.open('none');
     else if (event.code === 'Enter' && this.panel === 'none') this.startPlay();
   }
@@ -525,6 +543,7 @@ export class MenuScene extends Phaser.Scene {
       shields: progress.shields,
       stars: totalStars(progress),
       panel: this.panel,
+      profile: { name: displayName(this.store.save), welcomed: isWelcomed(this.store.save), online: accountSync().status },
       missions: { ids: [...today.ids], progress: [...today.progress], done },
       music: { running: this.music.running, layers: this.music.layerNames },
     };
@@ -599,6 +618,7 @@ export class MenuScene extends Phaser.Scene {
       this.shopTab = 'shields';
     }
     this.panel = panel;
+    this.nameBox = null;
     const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.weekly, this.missions, this.badgesButton, this.helpButton, this.settingsButton, this.statsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
@@ -610,7 +630,9 @@ export class MenuScene extends Phaser.Scene {
     else if (panel === 'endless') this.buildEndless();
     else if (panel === 'weekly') this.buildWeekly();
     else if (panel === 'help') this.buildHelp();
+    else if (panel === 'welcome') this.buildWelcome();
     if (panel !== 'none') this.fitPanel();
+    this.placeNameBox();
     this.refresh();
   }
 
@@ -742,7 +764,7 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  private frame(title: string, panelHeight: number, panelWidth = Math.min(this.scale.width - 24, 440)): { top: number; bottom: number } {
+  private frame(title: string, panelHeight: number, panelWidth = Math.min(this.scale.width - 24, 440), back = true): { top: number; bottom: number } {
     const { width, height } = this.scale;
     const dim = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.35).setInteractive();
     // Centred; one taller than the screen is shrunk to fit afterwards (fitPanel).
@@ -752,10 +774,66 @@ export class MenuScene extends Phaser.Scene {
     g.fillStyle(PANEL_COLOR, 0.92).fillRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);
     g.lineStyle(3, 0xffffff, 0.8).strokeRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);
     const label = this.add.text(width / 2, top + 30, title, { ...TEXT, fontSize: '30px', strokeThickness: 6 }).setOrigin(0.5);
-    const back = new Button(this, 'Back', { width: 120, height: 48, color: 0x6b5ca5, fontPx: 20 }, () => this.open('none'));
-    back.setPosition(width / 2, top + panelHeight - 36);
-    this.panelObjects.push(dim, g, label, back);
+    this.panelObjects.push(dim, g, label);
+    if (back) {
+      const button = new Button(this, 'Back', { width: 120, height: 48, color: 0x6b5ca5, fontPx: 20 }, () => this.open('none'));
+      button.setPosition(width / 2, top + panelHeight - 36);
+      this.panelObjects.push(button);
+    }
     return { top, bottom: top + panelHeight };
+  }
+
+  /** The first visit: a name, then play as a guest (email sign-in comes later). */
+  private buildWelcome(): void {
+    const { width } = this.scale;
+    const panelHeight = 380;
+    const { top } = this.frame('Welcome to Echo', panelHeight, Math.min(width - 24, 420), false);
+    const style = { ...TEXT, fontSize: '18px', strokeThickness: 4, align: 'center' };
+    const small = { ...TEXT, fontSize: '14px', fontStyle: 'normal', strokeThickness: 3, align: 'center' };
+    const ask = this.add.text(width / 2, top + 78, 'What should we call you?', style).setOrigin(0.5);
+    this.nameBox = { x: width / 2, y: top + 126, width: Math.min(width - 72, 280), height: 46 };
+    nameField.show('', { onEnter: () => this.enterAsGuest() }, true);
+    const guest = new Button(this, 'Play as guest', { width: 240, height: 56, color: 0x3fae5a, fontPx: 22 }, () => this.enterAsGuest());
+    guest.setPosition(width / 2, top + 196);
+    const email = new Button(this, 'Sign in with email', { width: 240, height: 46, color: 0x6b5ca5, fontPx: 18 }, () => {
+      this.accountMessage = 'Email sign-in is coming soon. Play as a guest for now!';
+      this.open('welcome');
+    }).setEnabled(false);
+    email.setPosition(width / 2, top + 262);
+    const soon = this.add.text(width / 2, top + 296, 'Coming soon', { ...small, color: '#ffe36b' }).setOrigin(0.5);
+    const note = this.add
+      .text(width / 2, top + 338, this.accountMessage || 'Leave it empty for a guest name. You can\nchange it any time in your profile.', small)
+      .setOrigin(0.5);
+    this.panelObjects.push(ask, guest, email, soon, note);
+  }
+
+  /** Saves the name typed (or a guest name), signs in as a guest and shows the menu. */
+  private enterAsGuest(): void {
+    if (this.panel !== 'welcome') return;
+    const name = cleanName(nameField.value) || guestName(Math.floor(Math.random() * 9000));
+    this.store.update((save) => ({ ...save, profile: { ...save.profile, name } }));
+    nameField.hide();
+    this.accountMessage = '';
+    void accountSync().start();
+    this.open('none');
+  }
+
+  /** The name box over the panel, where buildWelcome or buildProfile put it (scaled as fitPanel did). */
+  private placeNameBox(): void {
+    if (!this.nameBox) {
+      nameField.hide();
+      return;
+    }
+    const { width, height } = this.scale;
+    const scale = Math.min(1, (height - 16) / this.panelHeight);
+    const { x, y, width: w, height: h } = this.nameBox;
+    nameField.place(this.game.canvas, width / 2 + (x - width / 2) * scale, height / 2 + (y - height / 2) * scale, w, h, scale);
+  }
+
+  /** The account's status changed: the profile shows it. */
+  private onAccount(): void {
+    if (this.panel === 'profile') this.open('profile');
+    else this.refresh();
   }
 
   /** One chapter of rounds a page: a header with its stars and reward, 2 rows of 5 tiles, and arrows. */
