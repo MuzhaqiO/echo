@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T57: Trails and badge rewards
+Status: done
+Files: src/logic/cosmetics.ts, src/logic/progress.ts, src/logic/save.ts, src/objects/trails.ts, src/objects/Arena.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/cosmetics.test.ts, tests/unit/storage.test.ts
+Depends: T56
+Acceptance:
+- Six trails in a Shop Trails tab: three bought, three unlocked by badges (named on the Badges panel and in the badge pop).
+- A worn trail draws behind the player in play; badge trails are owned for badges earned earlier; a broken or unowned trail is repaired to none.
+
 ## T56: Accessibility options
 Status: done
 Files: src/objects/access.ts, src/objects/Arena.ts, src/objects/Button.ts, src/objects/Hud.ts, src/objects/Effects.ts, src/objects/HintBubble.ts, src/logic/save.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/storage.test.ts

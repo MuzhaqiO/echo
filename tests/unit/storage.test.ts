@@ -27,7 +27,7 @@ describe('save', () => {
     const save = freshSave();
     const good = {
       ...save,
-      progress: { ...save.progress, stars: [3, 2], coins: 40, shields: 2, owned: ['coral', 'mint'], equipped: { colour: 'mint', hat: null } },
+      progress: { ...save.progress, stars: [3, 2], coins: 40, shields: 2, owned: ['coral', 'mint'], equipped: { colour: 'mint', hat: null, trail: null } },
       daily: { lastDay: '2026-12-28', streak: 3, lastCatches: 9, best: 14 },
       seen: ['move', 'echo'],
       missions: { day: '2026-12-29', ids: ['catch-15', 'close-5', 'daily'], progress: [4, 5, 0], done: [false, true, false] },
@@ -127,5 +127,20 @@ describe('saved power upgrades', () => {
     ).progress;
     expect(progress.powerLevels).toEqual({ freeze: 2, phase: 0, slow: 0, magnet: 0, dash: 0, decoy: 0 });
     expect(progress.charges).toBe(0);
+  });
+});
+
+describe('saved trails', () => {
+  it('keeps an owned trail, drops others, and grants trails of earned badges', () => {
+    const progress = { owned: ['coral', 'flames'], equipped: { colour: 'coral', hat: null, trail: 'flames' } };
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress })).progress.equipped.trail).toBe('flames');
+    const notOwned = { ...progress, equipped: { ...progress.equipped, trail: 'comet' } };
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress: notOwned })).progress.equipped.trail).toBeNull();
+    const hatAsTrail = { owned: ['coral', 'flower'], equipped: { colour: 'coral', hat: null, trail: 'flower' } };
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress: hatAsTrail })).progress.equipped.trail).toBeNull();
+    const earned = parseSave(JSON.stringify({ version: SAVE_VERSION, badges: ['all-powers'], progress }));
+    expect(earned.progress.owned).toContain('rainbow');
+    const wornBadgeTrail = { ...progress, equipped: { ...progress.equipped, trail: 'rainbow' } };
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, badges: ['all-powers'], progress: wornBadgeTrail })).progress.equipped.trail).toBe('rainbow');
   });
 });

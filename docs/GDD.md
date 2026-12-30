@@ -107,6 +107,11 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - Hard: 420 ticks (7 s), echoes at 5/4 speed, hunter from 3 at 120 %, every hazard, 1 1/2 coins.
 - Coins: 2 per catch times the difficulty's share, plus the Close!/Quick! pops. Leaving or retrying from the pause still records the run. Saved: `endless.difficulty` and `endless.best` per difficulty; badges "No end in sight" (25 in a run) and "Hard as nails" (15 on Hard).
 
+## Trails
+- Shop, Trails tab: a trail streams behind the player while it moves and winds in when it stands still (a short list of recent points drawn each frame; a portal or a revive starts it again).
+- Sparkle 100, Bubbles 100, Flames 150 coins. Stars, Rainbow and Comet are badge rewards: Marathon (25 stars in a run), Full kit (every power) and No end in sight (25 in an endless run). The Badges panel names the reward; earning it says so and owns the trail (also for badges earned before trails existed, repaired on load).
+- Tap a worn trail to take it off. `equipped.trail` is saved, null when not owned.
+
 ## Accessibility (Settings)
 - **Colour-blind:** the warning colours move to the Okabe-Ito palette (timer warning and hunter ring orange, the closing walls and killer marks vermillion), and the hunter's ring gets spikes, so it is told apart by shape too. Pads and mud already differ by pattern (arrows, spots).
 - **Reduced motion:** no camera shake, no backdrop crossfade between rounds, hazards hold still (no sliding arrows or spinning portals), the hint arrow does not pulse.

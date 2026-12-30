@@ -1,8 +1,8 @@
-// Looks for the player ghost: colours and hats, bought with coins or unlocked by total stars.
+// Looks for the player ghost: colours, hats and trails, bought with coins or unlocked by total stars or badges.
 import { DEFAULT_COLOUR, totalStars, type Progress } from './progress';
 import type { Purchase } from './shop';
 
-export type CosmeticKind = 'colour' | 'hat';
+export type CosmeticKind = 'colour' | 'hat' | 'trail';
 
 export interface Cosmetic {
   readonly id: string;
@@ -14,6 +14,8 @@ export interface Cosmetic {
   readonly stars?: number;
   /** Body colour (colours only), 0xRRGGBB. */
   readonly body?: number;
+  /** Unlocked for free by earning this badge (src/logic/achievements.ts). */
+  readonly badge?: string;
 }
 
 export const COSMETICS: readonly Cosmetic[] = [
@@ -29,7 +31,24 @@ export const COSMETICS: readonly Cosmetic[] = [
   { id: 'party', kind: 'hat', name: 'Party hat', price: 120 },
   { id: 'tophat', kind: 'hat', name: 'Top hat', price: 200 },
   { id: 'crown', kind: 'hat', name: 'Crown', price: 0, stars: 40 },
+  { id: 'sparkle', kind: 'trail', name: 'Sparkle', price: 100 },
+  { id: 'bubbles', kind: 'trail', name: 'Bubbles', price: 100 },
+  { id: 'flames', kind: 'trail', name: 'Flames', price: 150 },
+  { id: 'stars', kind: 'trail', name: 'Stars', price: 0, badge: 'run-25' },
+  { id: 'rainbow', kind: 'trail', name: 'Rainbow', price: 0, badge: 'all-powers' },
+  { id: 'comet', kind: 'trail', name: 'Comet', price: 0, badge: 'endless-25' },
 ];
+
+/** The look a badge unlocks, if any. */
+export function badgeReward(badgeId: string): Cosmetic | null {
+  return COSMETICS.find((item) => item.badge === badgeId) ?? null;
+}
+
+/** `progress` owning every look unlocked by the `earned` badges (the same object when it owns them all). */
+export function withBadgeRewards(progress: Progress, earned: readonly string[]): Progress {
+  const missing = COSMETICS.filter((item) => item.badge !== undefined && earned.includes(item.badge) && !progress.owned.includes(item.id));
+  return missing.length === 0 ? progress : { ...progress, owned: [...progress.owned, ...missing.map((item) => item.id)] };
+}
 
 export function findCosmetic(id: string): Cosmetic | null {
   return COSMETICS.find((item) => item.id === id) ?? null;
@@ -37,6 +56,7 @@ export function findCosmetic(id: string): Cosmetic | null {
 
 /** Owned: bought, free, or unlocked by stars. */
 export function isOwned(progress: Progress, item: Cosmetic): boolean {
+  if (item.badge !== undefined) return progress.owned.includes(item.id);
   if (item.stars !== undefined) return totalStars(progress) >= item.stars || progress.owned.includes(item.id);
   return item.price === 0 || progress.owned.includes(item.id);
 }
@@ -45,7 +65,7 @@ export function buyCosmetic(progress: Progress, id: string): Purchase {
   const item = findCosmetic(id);
   if (!item) return { ok: false, reason: 'unknown' };
   if (isOwned(progress, item)) return { ok: false, reason: 'owned' };
-  if (item.stars !== undefined) return { ok: false, reason: 'locked' };
+  if (item.stars !== undefined || item.badge !== undefined) return { ok: false, reason: 'locked' };
   if (progress.coins < item.price) return { ok: false, reason: 'coins' };
   return { ok: true, progress: { ...progress, coins: progress.coins - item.price, owned: [...progress.owned, id] } };
 }
@@ -56,10 +76,16 @@ export function equip(progress: Progress, id: string): Progress | null {
   if (!item || !isOwned(progress, item)) return null;
   // Star unlocks join the owned list when first worn, so the save keeps them.
   const owned = progress.owned.includes(id) ? progress.owned : [...progress.owned, id];
-  const equipped = item.kind === 'colour' ? { ...progress.equipped, colour: id } : { ...progress.equipped, hat: id };
+  const equipped =
+    item.kind === 'colour' ? { ...progress.equipped, colour: id } : item.kind === 'hat' ? { ...progress.equipped, hat: id } : { ...progress.equipped, trail: id };
   return { ...progress, owned, equipped };
 }
 
 export function takeOffHat(progress: Progress): Progress {
-  return { ...progress, equipped: { ...progress.equipped, hat: null } };
+  return takeOff(progress, 'hat');
+}
+
+/** Takes off the worn hat or trail. */
+export function takeOff(progress: Progress, kind: 'hat' | 'trail'): Progress {
+  return { ...progress, equipped: { ...progress.equipped, [kind]: null } };
 }

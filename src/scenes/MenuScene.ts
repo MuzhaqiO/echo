@@ -8,7 +8,8 @@ import { POWERS, powerTicks, type Power } from '../logic/powers';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
 import { dayKey } from '../logic/seed';
 import { isUnlocked, nextUnplayedRound, starsOf, totalStars } from '../logic/progress';
-import { buyCosmetic, COSMETICS, equip, isOwned, takeOffHat, type Cosmetic, type CosmeticKind } from '../logic/cosmetics';
+import { badgeReward, buyCosmetic, COSMETICS, equip, isOwned, takeOff, type Cosmetic, type CosmeticKind } from '../logic/cosmetics';
+import { drawTrailPreview } from '../objects/trails';
 import { buyCharge, buyShield, buyUpgrade, upgradePrice } from '../logic/shop';
 import type { Progress } from '../logic/progress';
 import { Backdrop, themeFor } from '../objects/Backdrop';
@@ -486,7 +487,9 @@ export class MenuScene extends Phaser.Scene {
       const reward = this.add
         .text(left + cellWidth, y, earned ? '✓' : `+${badge.coins}`, { ...TEXT, fontSize: '17px', strokeThickness: 3, color: earned ? '#7dff9a' : '#ffe36b' })
         .setOrigin(1, 0);
-      const text = this.add.text(left, y + 21, badge.text, { ...TEXT, fontSize: '13px', strokeThickness: 3, color: '#d9d2f2' }).setOrigin(0, 0);
+      const unlock = badgeReward(badge.id);
+      const about = unlock ? `${badge.text}  ·  unlocks ${unlock.name} ${unlock.kind}` : badge.text;
+      const text = this.add.text(left, y + 21, about, { ...TEXT, fontSize: '13px', strokeThickness: 3, color: '#d9d2f2' }).setOrigin(0, 0);
       const g = this.add.graphics();
       const barY = y + 42;
       const barWidth = cellWidth - 84;
@@ -632,8 +635,12 @@ export class MenuScene extends Phaser.Scene {
       ['powers', 'Powers'],
       ['colour', 'Colours'],
       ['hat', 'Hats'],
+      ['trail', 'Trails'],
     ];
-    const tabW = Math.min(100, (Math.min(width - 24, 440) - 40 - 3 * 8) / 4);
+    // Narrow screens give the tabs the panel's whole width, with small gaps.
+    const tabGap = width < 520 ? 4 : 8;
+    const tabW = Math.min(100, (Math.min(width - 24, 440) - (width < 520 ? 16 : 40) - (tabs.length - 1) * tabGap) / tabs.length);
+    const tabButtons: Button[] = [];
     tabs.forEach(([tab, label], i) => {
       const button = new Button(this, label, { width: tabW, height: 42, color: tab === this.shopTab ? 0xffb020 : 0x4a3d78, fontPx: tabW < 90 ? 15 : 17 }, () => {
         this.shopTab = tab;
@@ -646,9 +653,13 @@ export class MenuScene extends Phaser.Scene {
         }
         this.open('shop');
       });
-      button.setPosition(width / 2 + (i - (tabs.length - 1) / 2) * (tabW + 8), top + 78);
+      button.setPosition(width / 2 + (i - (tabs.length - 1) / 2) * (tabW + tabGap), top + 78);
       this.panelObjects.push(button);
+      tabButtons.push(button);
     });
+    // One label size for the whole row: the smallest any tab needed.
+    const tabScale = Math.min(...tabButtons.map((b) => b.labelScale));
+    for (const b of tabButtons) b.matchLabelScale(tabScale);
     if (this.shopTab === 'shields') this.buildShieldRow(top + 150);
     else if (this.shopTab === 'powers') this.buildPowers(top + 138);
     else this.buildLooks(this.shopTab, top + 120);
@@ -759,25 +770,42 @@ export class MenuScene extends Phaser.Scene {
     items.forEach((item, i) => {
       const x = left + (i % columns) * (tileW + SHOP_GAP_PX);
       const y = gridTop + SHOP_TILE_H / 2 + Math.floor(i / columns) * (SHOP_TILE_H + SHOP_GAP_PX);
-      const worn = kind === 'colour' ? progress.equipped.colour === item.id : progress.equipped.hat === item.id;
+      const worn = progress.equipped[kind] === item.id;
       const tile = new Button(this, '', { width: tileW, height: SHOP_TILE_H, color: worn ? 0x6b5ca5 : 0x3a2f5c }, () => this.pickLook(item));
       tile.setPosition(x, y);
-      const look = kind === 'colour' ? { colour: item.id, hat: null } : { colour: progress.equipped.colour, hat: item.id };
+      const look =
+        kind === 'colour'
+          ? { colour: item.id, hat: null, trail: null }
+          : kind === 'hat'
+            ? { colour: progress.equipped.colour, hat: item.id, trail: null }
+            : { colour: progress.equipped.colour, hat: null, trail: null };
       const preview = new PlayerLook(this, look, 1);
-      preview.place(x, y - 14, 58, false, isOwned(progress, item) ? 1 : 0.55);
+      const alpha = isOwned(progress, item) ? 1 : 0.55;
+      if (kind === 'trail') {
+        // The trail streams out to the left of a small ghost.
+        const g = this.add.graphics().setDepth(1);
+        drawTrailPreview(g, item.id, x - 34, x + 6, y - 14, alpha);
+        this.panelObjects.push(g);
+        preview.place(x + 14, y - 14, 44, false, alpha);
+      } else {
+        preview.place(x, y - 14, 58, false, alpha);
+      }
       const name = this.add.text(x, y + 26, item.name, { ...TEXT, fontSize: '14px', strokeThickness: 3 }).setOrigin(0.5).setDepth(1);
       const state = this.add
         .text(x, y + 42, this.lookState(progress, item, worn), { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3, color: '#ffe36b' })
         .setOrigin(0.5)
         .setDepth(1);
+      // A long badge name shrinks to fit its tile.
+      if (state.width > tileW - 8) state.setScale((tileW - 8) / state.width);
       this.panelObjects.push(tile, ...preview.parts, name, state);
     });
   }
 
   private lookState(progress: Progress, item: Cosmetic, worn: boolean): string {
-    if (worn) return item.kind === 'hat' ? 'Tap to remove' : 'Worn';
+    if (worn) return item.kind === 'colour' ? 'Worn' : 'Tap to remove';
     if (isOwned(progress, item)) return 'Tap to wear';
     if (item.stars !== undefined) return `${item.stars} stars`;
+    if (item.badge !== undefined) return `Badge: ${BADGES.find((b) => b.id === item.badge)?.name ?? ''}`;
     return `${item.price} coins`;
   }
 
@@ -785,8 +813,8 @@ export class MenuScene extends Phaser.Scene {
   private pickLook(item: Cosmetic): void {
     const { progress } = this.store.save;
     let next: Progress | null = null;
-    if (item.kind === 'hat' && progress.equipped.hat === item.id) {
-      next = takeOffHat(progress);
+    if (item.kind !== 'colour' && progress.equipped[item.kind] === item.id) {
+      next = takeOff(progress, item.kind);
       this.shopMessage = '';
     } else if (isOwned(progress, item)) {
       next = equip(progress, item.id);
@@ -798,7 +826,11 @@ export class MenuScene extends Phaser.Scene {
         this.shopMessage = `${item.name} bought!`;
       } else {
         this.shopMessage =
-          bought.reason === 'locked' ? `Earn ${item.stars ?? 0} stars to unlock it` : 'Not enough coins: clear rounds to earn more';
+          bought.reason === 'locked'
+            ? item.badge !== undefined
+              ? `Earn the ${BADGES.find((b) => b.id === item.badge)?.name ?? ''} badge to unlock it`
+              : `Earn ${item.stars ?? 0} stars to unlock it`
+            : 'Not enough coins: clear rounds to earn more';
       }
     }
     if (next) {

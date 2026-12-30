@@ -24,6 +24,7 @@ import type { Look } from '../logic/progress';
 import type { MutableVec, Vec } from '../logic/vec';
 import { outlinesPx, partOfOutline } from './fieldOutlines';
 import { access } from './access';
+import { drawTrail, type TrailPoint } from './trails';
 import { PlayerLook } from './PlayerLook';
 import {
   GHOST_FIT_RADIUS_PX,
@@ -66,6 +67,12 @@ const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
 const PORTAL_COLORS = [0xb05cff, 0xff8a3d];
 const EDGE_COLOR = 0xff2d55;
 const DASH_COLOR = 0xff8a3d;
+/** Trail: up to this many points, one each time the player has moved this many px; a longer jump starts it again. */
+const TRAIL_POINTS = 14;
+const TRAIL_STEP_PX = 4;
+/** Moving less than this in a frame is standing still. */
+const TRAIL_STILL_PX = 0.5;
+const TRAIL_JUMP = 3;
 const RIVAL_COLOR = 0xffd54a;
 const RIVAL_ALPHA = 0.55;
 /** Frames of the dash streak. */
@@ -137,6 +144,10 @@ export class Arena {
   private radius = 0;
   private readonly spark: Phaser.GameObjects.Image;
   private readonly player: PlayerLook;
+  /** The worn trail (a trail cosmetic's id), or none. */
+  private readonly trail: string | null;
+  /** Recent screen positions of the player for the trail, oldest first; reused, never reallocated while playing. */
+  private readonly trailPoints: TrailPoint[] = [];
   /** Race your best: a gold ghost of the best try, harmless. */
   private readonly rival: Phaser.GameObjects.Image;
   /** The decoy: a blinking copy of the player. */
@@ -172,6 +183,7 @@ export class Arena {
     this.marks = scene.add.graphics().setDepth(-1);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
+    this.trail = look.trail;
     this.rival = scene.add.image(0, 0, GHOST_TEXTURE).setTint(RIVAL_COLOR).setDepth(0.8).setVisible(false);
     this.decoyLook = new PlayerLook(scene, look, 0.9);
     this.decoyLook.setVisible(false);
@@ -348,6 +360,7 @@ export class Arena {
       this.ghosts.push(this.scene.add.image(0, 0, GHOST_TEXTURE).setDisplaySize(size, size).setTint(this.ghostTint));
     }
     this.drawSpawns(view.spawns);
+    this.drawPlayerTrail(x, this.placeY(view.dot), timeMs);
     this.drawHints(view.hints, view.hintCount);
     this.drawKillerPath(view.killerPath, view.killedMs);
     if (view.power === 'magnet') this.drawMagnet(view.dot, timeMs);
@@ -385,6 +398,33 @@ export class Arena {
   }
 
   /** Small dots ahead of each replaying ghost: where it will be in the next second. */
+  /** The worn trail: a point each TRAIL_STEP_PX the player moves, the oldest dropped each frame it stands still. */
+  private drawPlayerTrail(x: number, y: number, timeMs: number): void {
+    if (this.trail === null) return;
+    const points = this.trailPoints;
+    const last = points[points.length - 1];
+    const step = last ? Math.hypot(x - last.x, y - last.y) : Infinity;
+    if (last && step > this.playerPx * TRAIL_JUMP) {
+      // A portal or a revive: the trail starts again where the player is now.
+      points.length = 0;
+    }
+    if (!last || step >= TRAIL_STEP_PX) {
+      const point = points.length >= TRAIL_POINTS ? points.shift() : undefined;
+      if (point) {
+        point.x = x;
+        point.y = y;
+        points.push(point);
+      } else {
+        points.push({ x, y });
+      }
+    } else if (step < TRAIL_STILL_PX && points.length > 0) {
+      // Standing still: the trail winds in.
+      points.shift();
+    }
+    // The newest point sits under the player: the trail shows behind it.
+    drawTrail(this.marks, this.trail, points, this.playerPx, timeMs, access.reducedMotion, 1, points.length - 1);
+  }
+
   /** Dash: fading copies of the player's outline behind it. */
   private drawDash(on: boolean, x: number, y: number): void {
     if (!on) {

@@ -29,6 +29,7 @@ import { addCoins, applyClear, nextUnplayedRound, spendShield, starTimes } from 
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { beatsBest, packInputs, raceLead, unpackInputs } from '../logic/race';
+import { badgeReward, withBadgeRewards } from '../logic/cosmetics';
 import { endlessCoins, endlessHazards, endlessRound, isDifficulty, recordEndless, type Difficulty } from '../logic/endless';
 import { fieldFor, isWinding } from '../logic/fields';
 import { createRun, step, type Run, type RunOptions, type StepResult } from '../logic/sim';
@@ -1176,11 +1177,17 @@ export class PlayScene extends Phaser.Scene {
     const earned = newBadges(this.store.save.badges, this.store.save);
     if (earned.length === 0) return;
     const coins = earned.reduce((sum, b) => sum + b.coins, 0);
-    this.store.update((save) => ({ ...save, badges: [...save.badges, ...earned.map((b) => b.id)], progress: addCoins(save.progress, coins) }));
+    this.store.update((save) => {
+      const badges = [...save.badges, ...earned.map((b) => b.id)];
+      // Some badges unlock a look too.
+      return { ...save, badges, progress: withBadgeRewards(addCoins(save.progress, coins), badges) };
+    });
     earned.forEach((badge, i) => {
+      const unlock = badgeReward(badge.id);
       this.time.delayedCall(400 + i * 900, () => {
         this.sfx.shield();
-        this.effects.pop(`Badge: ${badge.name}! +${badge.coins}`, this.scale.width / 2, REWARD_POP_Y + 36, BADGE_COLOR);
+        const extra = unlock ? `  ·  ${unlock.name} ${unlock.kind} unlocked` : '';
+        this.effects.pop(`Badge: ${badge.name}! +${badge.coins}${extra}`, this.scale.width / 2, REWARD_POP_Y + 36, BADGE_COLOR);
       });
     });
   }

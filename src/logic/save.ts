@@ -1,6 +1,8 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
+import { COSMETICS, withBadgeRewards } from './cosmetics';
 import { FRESH_ENDLESS, parseEndless, type EndlessState } from './endless';
 import { parseBestRun, type BestRun } from './race';
+
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
 import { DEFAULT_MUSIC_VOLUME, MAX_CHARGES, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP, POWER_MAX_LEVEL } from './config';
 import type { Power, PowerLevels } from './powers';
@@ -8,6 +10,9 @@ import { findMission, NO_MISSIONS, type MissionState } from './missions';
 import { BADGE_IDS } from './achievements';
 import { NO_STATS, parseStats, type Stats } from './stats';
 import { HINT_IDS } from './tutorial';
+
+/** Trail cosmetics' ids: a saved trail must be one. */
+const TRAIL_IDS: readonly string[] = COSMETICS.filter((item) => item.kind === 'trail').map((item) => item.id);
 
 export const SAVE_VERSION = 1;
 
@@ -87,17 +92,21 @@ function dayKeyOrNull(value: unknown): string | null {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
 }
 
-function parseProgress(value: unknown): Progress {
+/** Saved progress, repaired; `badges` earned unlock their looks before the worn look is checked. */
+function parseProgress(value: unknown, badges: readonly string[]): Progress {
   const fresh = freshProgress();
   if (!isObject(value)) return fresh;
   const stars = Array.isArray(value.stars) ? value.stars.map((s) => count(s, 0, 0, 3)) : fresh.stars;
-  const owned = Array.isArray(value.owned)
+  const listed = Array.isArray(value.owned)
     ? [...new Set([DEFAULT_COLOUR, ...value.owned.filter((id): id is string => typeof id === 'string')])]
     : fresh.owned;
+  // Looks unlocked by badges are owned, also for badges earned before the look existed.
+  const owned = withBadgeRewards({ ...fresh, owned: listed }, badges).owned;
   const look = isObject(value.equipped) ? value.equipped : {};
   const colour = typeof look.colour === 'string' && owned.includes(look.colour) ? look.colour : DEFAULT_COLOUR;
   const hat = typeof look.hat === 'string' && owned.includes(look.hat) ? look.hat : null;
-  const equipped: Look = { colour, hat };
+  const trail = typeof look.trail === 'string' && owned.includes(look.trail) && TRAIL_IDS.includes(look.trail) ? look.trail : null;
+  const equipped: Look = { colour, hat, trail };
   return {
     stars,
     coins: count(value.coins, 0),
@@ -168,7 +177,7 @@ export function parseSave(text: string | null): Save {
   const settings = isObject(raw.settings) ? raw.settings : {};
   return {
     version: SAVE_VERSION,
-    progress: parseProgress(raw.progress),
+    progress: parseProgress(raw.progress, knownIds(raw.badges, BADGE_IDS)),
     daily: {
       lastDay: dayKeyOrNull(daily.lastDay),
       streak: count(daily.streak, 0),

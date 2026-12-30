@@ -72,6 +72,17 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  /** How much the label is shrunk to fit (1: not at all). */
+  get labelScale(): number {
+    return this.label.scaleX;
+  }
+
+  /** Shrinks the label further, to match a row of buttons. */
+  matchLabelScale(scale: number): this {
+    this.label.setScale(Math.min(this.label.scaleX, scale));
+    return this;
+  }
+
   /** A label wider than the button (long text, or Bigger text) shrinks to fit inside it. */
   private fitLabel(): void {
     this.label.setScale(1);
