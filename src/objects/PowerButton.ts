@@ -10,8 +10,8 @@ const PIP_GAP = 12;
 /** The resting joystick's top above the bottom edge: its diameter plus its gap (Joystick.ts). */
 const CORNER_CLEARANCE = STICK_RADIUS_PX * 2 + 26 + 8;
 
-export const POWER_NAMES: Record<Power, string> = { freeze: 'Freeze', phase: 'Ghost walk', slow: 'Slow-mo', magnet: 'Magnet' };
-export const POWER_COLORS: Record<Power, number> = { freeze: 0x5fd4ff, phase: 0xb98cff, slow: 0x7c8cff, magnet: 0xffc93c };
+export const POWER_NAMES: Record<Power, string> = { freeze: 'Freeze', phase: 'Ghost walk', slow: 'Slow-mo', magnet: 'Magnet', dash: 'Dash', decoy: 'Decoy' };
+export const POWER_COLORS: Record<Power, number> = { freeze: 0x5fd4ff, phase: 0xb98cff, slow: 0x7c8cff, magnet: 0xffc93c, dash: 0xff8a3d, decoy: 0x7dff9a };
 
 export interface PowerState {
   readonly held: Power | null;
@@ -145,6 +145,24 @@ export class PowerButton {
       g.lineBetween(x - r * 0.65, y + r, x + r * 0.65, y + r);
       g.lineBetween(x - r * 0.55, y - r, x + r * 0.55, y + r);
       g.lineBetween(x + r * 0.55, y - r, x - r * 0.55, y + r);
+    } else if (power === 'dash') {
+      // An arrow with speed lines.
+      g.lineBetween(x - r * 0.2, y, x + r * 0.9, y);
+      g.lineBetween(x + r * 0.9, y, x + r * 0.4, y - r * 0.5);
+      g.lineBetween(x + r * 0.9, y, x + r * 0.4, y + r * 0.5);
+      g.lineStyle(3, color, alpha * 0.7);
+      g.lineBetween(x - r, y - r * 0.4, x - r * 0.45, y - r * 0.4);
+      g.lineBetween(x - r * 1.1, y, x - r * 0.5, y);
+      g.lineBetween(x - r, y + r * 0.4, x - r * 0.45, y + r * 0.4);
+    } else if (power === 'decoy') {
+      // Two ghosts: one real, one dashed.
+      g.strokeCircle(x + r * 0.35, y - r * 0.05, r * 0.5);
+      g.lineStyle(3, color, alpha * 0.6);
+      for (let k = 0; k < 8; k++) {
+        const a0 = (k / 8) * Math.PI * 2;
+        g.beginPath();
+        g.arc(x - r * 0.45, y + r * 0.1, r * 0.45, a0, a0 + Math.PI / 8, false).strokePath();
+      }
     } else {
       // A horseshoe magnet.
       g.lineStyle(7, color, alpha).beginPath();

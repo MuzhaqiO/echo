@@ -125,7 +125,7 @@ describe('saved power upgrades', () => {
     const progress = parseSave(
       JSON.stringify({ version: SAVE_VERSION, progress: { powerLevels: { freeze: 2, phase: 9, slow: -1, magnet: 'x' }, charges: 7 } }),
     ).progress;
-    expect(progress.powerLevels).toEqual({ freeze: 2, phase: 0, slow: 0, magnet: 0 });
+    expect(progress.powerLevels).toEqual({ freeze: 2, phase: 0, slow: 0, magnet: 0, dash: 0, decoy: 0 });
     expect(progress.charges).toBe(0);
   });
 });

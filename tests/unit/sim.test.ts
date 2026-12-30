@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_RADIUS, POWER_STREAK, REVIVE_GRACE_TICKS, SPARK_RADIUS, STAR_DRIFT_SPEED } from '../../src/logic/config';
+import { DASH_SPEED, DOT_RADIUS, POWER_STREAK, REVIVE_GRACE_TICKS, SPARK_RADIUS, STAR_DRIFT_SPEED } from '../../src/logic/config';
 import { pickPower, powerTicks, type Power } from '../../src/logic/powers';
 import { REVIVE_CANDIDATES } from '../../src/logic/safeSpot';
 import { createRun, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
@@ -440,8 +440,25 @@ describe('superpowers', () => {
     expect(step(withIt, STILL)?.pickedSpark).toBe(true);
   });
 
+  it('dash moves the dot at DASH_SPEED, the way it is steered or last went', () => {
+    const plain = earned('dash');
+    const dashing = earned('dash');
+    dashing.usePower();
+    const from = dashing.dot.x;
+    play(plain, repeat(RIGHT, 10));
+    play(dashing, repeat(RIGHT, 10));
+    expect(plain.dot.x - from).toBe(1_100);
+    expect(dashing.dot.x - from).toBeGreaterThanOrEqual(DASH_SPEED * 10 - 10);
+    // Not steered: on the way it last went (left, from THREE's third catch).
+    const coasting = earned('dash');
+    coasting.usePower();
+    play(coasting, repeat(STILL, 5));
+    expect(coasting.dot.x - from).toBeLessThanOrEqual(-DASH_SPEED * 5 + 10);
+    expect(simulate(coasting.seed, coasting.inputLog, STREAK_3, [], coasting.powerUses)).toMatchObject({ valid: true, checksum: coasting.checksum() });
+  });
+
   it('lasts longer with upgrade levels', () => {
-    const run = earned('freeze', { ...STREAK_3, powerLevels: { freeze: 2, phase: 0, slow: 0, magnet: 0 } });
+    const run = earned('freeze', { ...STREAK_3, powerLevels: { freeze: 2, phase: 0, slow: 0, magnet: 0, dash: 0, decoy: 0 } });
     run.usePower();
     expect(run.activePower?.ticks).toBe(powerTicks('freeze', 2));
     expect(powerTicks('freeze', 2)).toBeGreaterThan(powerTicks('freeze'));

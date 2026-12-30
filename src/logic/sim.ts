@@ -10,6 +10,7 @@ import {
   REVIVE_GRACE_TICKS,
   REVIVE_LOOK_AHEAD_TICKS,
   ROUND_TICKS,
+  DASH_SPEED,
   RUSH_SPEED,
   SHRINK_MAX,
   SPARK_RADIUS,
@@ -35,7 +36,7 @@ import { BOSS_ORDER, driftFor, driftStep, pullInside, shrinkInset, type Boss } f
 import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, padPushAt, type Hazard } from './hazards';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
-import { capInput, distanceSq, type MutableVec, type Vec } from './vec';
+import { capInput, distanceSq, limitLength, type MutableVec, type Vec } from './vec';
 
 /** 'edge': the closing walls of a boss round caught the dot. */
 export type DeathCause = 'ghost' | 'missed-spark' | 'edge';
@@ -165,6 +166,10 @@ export class Run {
   readonly #hazards: readonly Hazard[];
   readonly #boss: Boss | null;
   readonly #powerStreak: number;
+  /** The last move that went somewhere (a dash with no steering keeps going that way). */
+  #lastMove: Vec = { x: SPEED_CAP, y: 0 };
+  /** Where the decoy was left. */
+  #decoyAt: Vec | null = null;
   /** The drifting star's velocity (drift boss). */
   #drift: Vec = { x: 0, y: 0 };
   /** The dot is on a portal it arrived by (or revived onto): it must step off before the next one. */
@@ -308,6 +313,8 @@ export class Run {
     const held = this.#held;
     if (this.over || held === null || this.activePower !== null) return false;
     this.#windows.push({ power: held, start: this.#loopStart + this.#tick, ticks: powerTicks(held, this.#powerLevels[held]) });
+    // The hunter goes for a fake left here instead.
+    if (held === 'decoy') this.#decoyAt = this.#dot;
     this.#powerUses.push(this.#inputLog.length);
     this.#held = null;
     this.#heldFromStart = false;
@@ -408,7 +415,11 @@ export class Run {
 
     const move = capInput({ x: toUnits(input.x), y: toUnits(input.y) });
     this.#inputLog.push(move);
-    const moved = moveInField(this.#field, this.#dot, hazardMove(this.#hazards, this.#dot, move));
+    const power = this.#windows.length === 0 ? null : activePower(this.#windows, this.#loopStart + tick)?.power;
+    if (move.x !== 0 || move.y !== 0) this.#lastMove = move;
+    // Dash: full speed and more, the way it is steered (or last went).
+    const steer = power === 'dash' ? dashMove(move.x !== 0 || move.y !== 0 ? move : this.#lastMove) : move;
+    const moved = moveInField(this.#field, this.#dot, hazardMove(this.#hazards, this.#dot, steer));
     let teleported = false;
     const zone = this.#hazards.length === 0 ? null : hazardAt(this.#hazards, moved);
     if (zone?.kind === 'portal') {
@@ -430,7 +441,6 @@ export class Run {
     let earned: Power | null = null;
     const graced = this.#graceLeft > 0;
     if (graced) this.#graceLeft -= 1;
-    const power = this.#windows.length === 0 ? null : activePower(this.#windows, this.#loopStart + tick)?.power;
     // Ghost walk: ghosts pass through the dot.
     const contact = graced || power === 'phase' ? NONE : this.#touchGhosts(tick);
     const nearMiss = contact === NEAR;
@@ -636,6 +646,17 @@ export class Run {
     }
   }
 
+  /** What the hunter chases at `tick`: the decoy while it lasts, else the dot. */
+  #chaseGoal(tick: number): Vec {
+    const decoy = this.#decoyAt !== null && activePower(this.#windows, this.#loopStart + tick)?.power === 'decoy';
+    return decoy && this.#decoyAt ? this.#decoyAt : this.#dot;
+  }
+
+  /** The decoy the hunter chases now, if one is out. */
+  get decoy(): Vec | null {
+    return this.activePower?.power === 'decoy' ? this.#decoyAt : null;
+  }
+
   /** The chaser's position at `tick`: still while it waits, then a step toward the dot each tick. */
   #moveChaser(tick: number): void {
     const chaser = this.#chaser;
@@ -643,7 +664,7 @@ export class Run {
     const still = this.#windows.length > 0 && ghostsStill(this.#windows, this.#loopStart + tick);
     if (!still && this.ghostSolid(chaser, tick)) {
       const speed = hazardSpeed(this.#hazards, this.#chaserPos, chaserSpeed(this.#ghosts.length));
-      this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#dot, speed);
+      this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#chaseGoal(tick), speed);
       // A pad carries the hunter its way too.
       const push = padPushAt(this.#hazards, this.#chaserPos);
       if (push) this.#chaserPos = moveInField(this.#field, this.#chaserPos, push, DOT_RADIUS);
@@ -659,6 +680,13 @@ const NEAR = -1;
 type Contact = number;
 
 /** Live input may be fractional or broken; the rules only take integers. */
+/** A move stretched to DASH_SPEED, the same way (integers, at most DASH_SPEED long). */
+function dashMove(move: Vec): Vec {
+  const length = Math.sqrt(move.x * move.x + move.y * move.y);
+  if (length === 0) return move;
+  return limitLength({ x: Math.trunc((move.x * DASH_SPEED) / length) + 0, y: Math.trunc((move.y * DASH_SPEED) / length) + 0 }, DASH_SPEED);
+}
+
 function toUnits(value: number): number {
   return Number.isFinite(value) ? Math.trunc(value) + 0 : 0;
 }

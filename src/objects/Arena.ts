@@ -64,6 +64,9 @@ const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
 ];
 const PORTAL_COLORS = [0xb05cff, 0xff8a3d];
 const EDGE_COLOR = 0xff2d55;
+const DASH_COLOR = 0xff8a3d;
+/** Frames of the dash streak. */
+const DASH_TRAIL = 8;
 const CHASER_RING_COLOR = 0xff3b5c;
 const KILLER_COLOR = 0xff2d55;
 const KILLER_EDGE_COLOR = 0xffffff;
@@ -105,6 +108,8 @@ export interface ArenaView {
   readonly killedMs: number;
   /** The superpower in use, if any. */
   readonly power: Power | null;
+  /** Decoy: the fake the hunter chases, while it lasts. */
+  readonly decoy: Vec | null;
   /** Closing walls (boss): how far the deadly edge has come in, in units. */
   readonly edgeInset: number;
 }
@@ -115,6 +120,10 @@ export class Arena {
   private radius = 0;
   private readonly spark: Phaser.GameObjects.Image;
   private readonly player: PlayerLook;
+  /** The decoy: a blinking copy of the player. */
+  private readonly decoyLook: PlayerLook;
+  /** Dash: the player's last few screen positions, for its streak. */
+  private readonly dashTrail: { x: number; y: number }[] = [];
   /** Pooled: one image per ghost, reused across rounds. */
   private readonly ghosts: Phaser.GameObjects.Image[] = [];
   private ghostTint = 0xffffff;
@@ -144,6 +153,8 @@ export class Arena {
     this.marks = scene.add.graphics().setDepth(-1);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
+    this.decoyLook = new PlayerLook(scene, look, 0.9);
+    this.decoyLook.setVisible(false);
     this.player = new PlayerLook(scene, look, 1);
   }
 
@@ -290,6 +301,11 @@ export class Arena {
     // Ghost walk: the player shimmers, half there.
     const alpha = view.power === 'phase' ? 0.42 + 0.14 * Math.sin(timeMs * 0.02) : blinkAlpha;
     this.player.place(x, this.placeY(view.dot), this.playerPx * swell, this.player.body.flipX, alpha);
+    this.decoyLook.setVisible(view.decoy !== null);
+    if (view.decoy) {
+      const blink = 0.45 + 0.25 * Math.sin(timeMs * 0.015);
+      this.decoyLook.place(this.placeX(view.decoy), this.placeY(view.decoy), this.playerPx, false, blink);
+    }
     this.drawTimer(view.timeLeft, view.warning, timeMs);
     this.drawHazards(timeMs);
     this.drawEdge(view.edgeInset, timeMs);
@@ -311,6 +327,7 @@ export class Arena {
     this.drawHints(view.hints, view.hintCount);
     this.drawKillerPath(view.killerPath, view.killedMs);
     if (view.power === 'magnet') this.drawMagnet(view.dot, timeMs);
+    this.drawDash(view.power === 'dash', x, this.placeY(view.dot));
     const powerTint = view.power === 'freeze' ? FREEZE_TINT : view.power === 'slow' ? SLOW_TINT : null;
     // Frozen ghosts don't even bob.
     const bobPx = view.power === 'freeze' ? 0 : this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
@@ -344,6 +361,21 @@ export class Arena {
   }
 
   /** Small dots ahead of each replaying ghost: where it will be in the next second. */
+  /** Dash: fading copies of the player's outline behind it. */
+  private drawDash(on: boolean, x: number, y: number): void {
+    if (!on) {
+      this.dashTrail.length = 0;
+      return;
+    }
+    this.dashTrail.push({ x, y });
+    if (this.dashTrail.length > DASH_TRAIL) this.dashTrail.shift();
+    const radius = this.playerPx * 0.42;
+    this.dashTrail.forEach((p, i) => {
+      const fade = (i + 1) / (this.dashTrail.length + 1);
+      this.marks.fillStyle(DASH_COLOR, 0.4 * fade).fillCircle(p.x, p.y, radius * (0.5 + 0.5 * fade));
+    });
+  }
+
   /** The magnet's reach around the player: stars inside it are caught. */
   private drawMagnet(dot: Vec, timeMs: number): void {
     const radius = this.toPx((DOT_RADIUS + SPARK_RADIUS) * MAGNET_REACH);

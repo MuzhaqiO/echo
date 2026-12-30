@@ -99,7 +99,7 @@ function parseProgress(value: unknown): Progress {
 function parseLevels(value: unknown): PowerLevels {
   const raw = isObject(value) ? value : {};
   const level = (power: Power): number => count(raw[power], 0, 0, POWER_MAX_LEVEL);
-  return { freeze: level('freeze'), phase: level('phase'), slow: level('slow'), magnet: level('magnet') };
+  return { freeze: level('freeze'), phase: level('phase'), slow: level('slow'), magnet: level('magnet'), dash: level('dash'), decoy: level('decoy') };
 }
 
 /** The known ids in a saved list, once each. */

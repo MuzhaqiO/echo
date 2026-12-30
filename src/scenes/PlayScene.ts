@@ -35,7 +35,7 @@ import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
 import { bossFor, type Boss } from '../logic/boss';
 import { hazardsFor } from '../logic/hazards';
-import { POWERS, powersShown, type Power } from '../logic/powers';
+import { powersShown, START_POWERS, type Power } from '../logic/powers';
 import { spendCharge } from '../logic/shop';
 import { newBadges } from '../logic/achievements';
 import { shareText, type DailyEnd, type DailyResult } from '../logic/share';
@@ -83,7 +83,14 @@ const BADGE_COLOR = '#7dff9a';
 /** Mission and badge pops: top middle, clear of the banners. */
 const REWARD_POP_Y = 92;
 const MOVE_TO_START = 'Move to start';
-const POWER_STAT: Record<Power, CountKey> = { freeze: 'freezeUsed', phase: 'phaseUsed', slow: 'slowUsed', magnet: 'magnetUsed' };
+const POWER_STAT: Record<Power, CountKey> = {
+  freeze: 'freezeUsed',
+  phase: 'phaseUsed',
+  slow: 'slowUsed',
+  magnet: 'magnetUsed',
+  dash: 'dashUsed',
+  decoy: 'decoyUsed',
+};
 /** The body class that shows the "Rotate your phone" cover. */
 const ROTATE_CLASS = 'rotate-phone';
 
@@ -207,6 +214,7 @@ export class PlayScene extends Phaser.Scene {
     killerPath: null as Vec[] | null,
     killedMs: 0,
     power: null as Power | null,
+    decoy: null as Vec | null,
     edgeInset: 0,
   };
   /** Scene time of the last death by a ghost, in ms. */
@@ -616,7 +624,7 @@ export class PlayScene extends Phaser.Scene {
     // for a streak leave powers out, until the player has met them in a later round.
     const { powerLevels, charges, stars } = this.store.save.progress;
     this.powersOn = powersShown(this.round, stars);
-    const startPower = this.powersOn && charges > 0 ? Phaser.Math.RND.pick([...POWERS]) : null;
+    const startPower = this.powersOn && charges > 0 ? Phaser.Math.RND.pick([...START_POWERS]) : null;
     const hazards = hazardsFor(this.round, field);
     const boss = bossFor(this.round);
     this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss });
@@ -966,6 +974,7 @@ export class PlayScene extends Phaser.Scene {
     else this.joystick.hide();
     const active = run.over ? null : run.activePower;
     view.power = active?.power ?? null;
+    view.decoy = run.over ? null : run.decoy;
     view.edgeInset = run.over && run.death?.cause !== 'edge' ? 0 : run.edgeInset;
     this.powerButton.setVisible(steering && this.powersOn);
     if (steering) this.powerButton.draw({ held: run.heldPower, streak: run.streak, active }, this.time.now);

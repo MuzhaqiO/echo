@@ -3,7 +3,12 @@ import { DOT_RADIUS, GHOST_PHASE_IN_TICKS, SPEED_CAP } from '../../src/logic/con
 import { chaseStep, chaseTarget, chaserSpeed, inSight, pickChaser } from '../../src/logic/chaser';
 import { reviveCandidates } from '../../src/logic/safeSpot';
 import { FIELD_ORDER, fieldStart, insideField } from '../../src/logic/fields';
+import { pickPower } from '../../src/logic/powers';
 import { createRun, step, type Run, type RunOptions } from '../../src/logic/sim';
+
+const play = (run: Run, log: readonly Vec[]): void => {
+  for (const input of log) step(run, input);
+};
 import { distanceSq, type Vec } from '../../src/logic/vec';
 
 describe('chaser rules', () => {
@@ -109,6 +114,24 @@ describe('a run with a chaser', () => {
       const moved = distanceSq(run.ghostPosition(chaser, t - 1), run.ghostPosition(chaser, t));
       expect(moved).toBeLessThanOrEqual(chaserSpeed(5) ** 2);
     }
+  });
+
+  it('goes for the decoy while it lasts, then for the player again', () => {
+    const seed = Array.from({ length: 400 }, (_, k) => k).find((k) => pickPower(k, 0) === 'decoy') ?? -1;
+    const run = withGhosts(5, seed);
+    expect(run.heldPower).toBe('decoy');
+    const decoy = run.dot;
+    expect(run.usePower()).toBe(true);
+    expect(run.decoy).toEqual(decoy);
+    const chaser = run.chaser ?? -1;
+    play(run, times(RIGHT, 50));
+    play(run, times({ x: 0, y: 0 }, 100));
+    expect(run.alive).toBe(true);
+    const hunter = run.ghostPosition(chaser, run.tick - 1);
+    // Closer to the decoy than to the player, who ran off.
+    expect(distanceSq(hunter, decoy)).toBeLessThan(distanceSq(hunter, run.dot));
+    play(run, times({ x: 0, y: 0 }, 40));
+    expect(run.decoy).toBeNull();
   });
 
   it('carries on from where it is through a catch', () => {

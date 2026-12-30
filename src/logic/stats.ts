@@ -15,6 +15,8 @@ export const COUNT_KEYS = [
   'phaseUsed',
   'slowUsed',
   'magnetUsed',
+  'dashUsed',
+  'decoyUsed',
   'playTicks',
   'dailiesPlayed',
 ] as const;
@@ -76,12 +78,14 @@ export function formatPlayTime(ticks: number, ticksPerSecond: number): string {
 }
 
 /** The power used most, or null before any. */
-export function favouritePower(stats: Stats): 'freeze' | 'phase' | 'slow' | 'magnet' | null {
+export function favouritePower(stats: Stats): 'freeze' | 'phase' | 'slow' | 'magnet' | 'dash' | 'decoy' | null {
   const uses = [
     ['freeze', stats.freezeUsed],
     ['phase', stats.phaseUsed],
     ['slow', stats.slowUsed],
     ['magnet', stats.magnetUsed],
+    ['dash', stats.dashUsed],
+    ['decoy', stats.decoyUsed],
   ] as const;
   let top: (typeof uses)[number] | null = null;
   for (const entry of uses) if (entry[1] > 0 && (top === null || entry[1] > top[1])) top = entry;

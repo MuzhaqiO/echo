@@ -135,10 +135,12 @@ export const BANNER_SKIP_AFTER_MS = 250;
 export const POWER_STREAK = 5;
 /** Share squares: a catch within this many ticks of its loop is yellow, slower is orange (4 s). */
 export const SHARE_STEADY_TICKS = 240;
-/** How long each power lasts, in ticks, in the order of POWERS: freeze, ghost walk, slow-mo, magnet. */
-export const POWER_TICKS: readonly number[] = [180, 180, 300, 300];
-/** Each upgrade level adds this many ticks, per power in POWERS order (0.6 s, 0.6 s, 1 s, 1 s). */
-export const POWER_LEVEL_TICKS: readonly number[] = [36, 36, 60, 60];
+/** How long each power lasts, in ticks, in the order of POWERS: freeze, ghost walk, slow-mo, magnet, dash, decoy. */
+export const POWER_TICKS: readonly number[] = [180, 180, 300, 300, 30, 180];
+/** Each upgrade level adds this many ticks, per power in POWERS order (0.6 s, 0.6 s, 1 s, 1 s, 1/6 s, 0.6 s). */
+export const POWER_LEVEL_TICKS: readonly number[] = [36, 36, 60, 60, 10, 36];
+/** Dash: the dot moves this many units a tick (2.2x the speed cap) the way it is steered, or last went. */
+export const DASH_SPEED = 308;
 export const POWER_MAX_LEVEL = 3;
 /** The price of upgrade level 1, 2 and 3. */
 export const POWER_UPGRADE_PRICES: readonly number[] = [60, 120, 200];

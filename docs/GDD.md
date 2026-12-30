@@ -50,7 +50,8 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - Rounds 1 to 4 (goal under 5) leave powers out (no button, no start charge) until the player has cleared a round from 5 on (`powersShown`); then early rounds show them too. The daily always shows them.
 - It waits on a button (bottom middle in portrait, right side in landscape; Space on a keyboard) until the player uses it; only one runs at a time.
 - **Freeze** (3 s): every ghost, the hunter too, stands still; the timer keeps running. **Ghost walk** (3 s): ghosts pass through you. **Slow-mo** (5 s): ghosts move every other tick. **Magnet** (5 s): the star is caught from 3 times as far.
-- Shop, Powers tab: each power has 3 upgrade levels (60, 120, 200 coins) adding 0.6 s (freeze, ghost walk) or 1 s (slow-mo, magnet) each. A power charge (50 coins, hold 3) makes a round attempt start holding a random power; the charge is spent only when that power is used. Upgrades and charges apply to rounds only: the daily is the same for everyone.
+- **Dash** (0.5 s): you move at 2.2x top speed the way you steer, or the way you last went. **Decoy** (3 s): the hunter chases a blinking copy of you left where you used it. Never a power charge's start power. New powers go at the end of POWERS, so old replays keep their meaning.
+- Shop, Powers tab: each power has 3 upgrade levels (60, 120, 200 coins) adding 0.6 s (freeze, ghost walk, decoy), 1 s (slow-mo, magnet) or 1/6 s (dash) each. A power charge (50 coins, hold 3) makes a round attempt start holding a random power; the charge is spent only when that power is used. Upgrades and charges apply to rounds only: the daily is the same for everyone.
 - Rules: ghosts live on "ghost time", run time minus the ticks a freeze or slow-mo held them, so replays, ages, phase-in and the hunter all pause together and carry on without a jump. Power uses are kept as input indexes, like revives, so a run replays exactly.
 
 ## Stats

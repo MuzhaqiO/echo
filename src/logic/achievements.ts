@@ -20,7 +20,7 @@ export interface Badge {
 }
 
 const roundsCleared = (f: BadgeFacts): number => f.progress.stars.length;
-const powersUsed = (f: BadgeFacts): number => f.stats.freezeUsed + f.stats.phaseUsed + f.stats.slowUsed + f.stats.magnetUsed;
+const powersUsed = (f: BadgeFacts): number => f.stats.freezeUsed + f.stats.phaseUsed + f.stats.slowUsed + f.stats.magnetUsed + f.stats.dashUsed + f.stats.decoyUsed;
 
 export const BADGES: readonly Badge[] = [
   { id: 'first-star', name: 'First light', text: 'Catch your first star', target: 1, coins: 5, value: (f) => f.stats.catches },
@@ -58,9 +58,9 @@ export const BADGES: readonly Badge[] = [
     id: 'all-powers',
     name: 'Full kit',
     text: 'Use every superpower once',
-    target: 4,
+    target: 6,
     coins: 25,
-    value: (f) => [f.stats.freezeUsed, f.stats.phaseUsed, f.stats.slowUsed, f.stats.magnetUsed].filter((n) => n > 0).length,
+    value: (f) => [f.stats.freezeUsed, f.stats.phaseUsed, f.stats.slowUsed, f.stats.magnetUsed, f.stats.dashUsed, f.stats.decoyUsed].filter((n) => n > 0).length,
   },
   { id: 'shield-1', name: 'Second chance', text: 'Save a run with a shield', target: 1, coins: 10, value: (f) => f.stats.shieldsUsed },
   { id: 'hour', name: 'Devoted', text: 'Play for an hour', target: 60 * 60 * 60, coins: 40, value: (f) => f.stats.playTicks },

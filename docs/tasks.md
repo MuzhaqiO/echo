@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T52: Dash and Decoy powers
+Status: done
+Files: src/logic/powers.ts, src/logic/config.ts, src/logic/sim.ts, src/logic/save.ts, src/logic/stats.ts, src/logic/achievements.ts, src/objects/Arena.ts, src/objects/PowerButton.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/*
+Depends: T50
+Acceptance:
+- Dash moves the dot at DASH_SPEED for 30 ticks (steered, or the last way); replays match.
+- Decoy: for 180 ticks the hunter chases where the decoy was left; it is drawn as a blinking copy.
+- Both have Shop rows, icons, colours and stats; Full kit needs all six. A power charge never starts with Decoy.
+
 ## T51: Quiet intros, time-tier stars
 Status: done
 Files: src/logic/progress.ts, src/logic/config.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/progress.test.ts

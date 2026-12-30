@@ -1,8 +1,11 @@
 // Superpowers: earned by catches in a row, held one at a time, used when the player chooses.
 import { POWER_LEVEL_TICKS, POWER_MAX_LEVEL, POWER_STREAK, POWER_TICKS } from './config';
 
-export type Power = 'freeze' | 'phase' | 'slow' | 'magnet';
-export const POWERS: readonly Power[] = ['freeze', 'phase', 'slow', 'magnet'];
+export type Power = 'freeze' | 'phase' | 'slow' | 'magnet' | 'dash' | 'decoy';
+/** New powers go at the end: replays and saves refer to them by index. */
+export const POWERS: readonly Power[] = ['freeze', 'phase', 'slow', 'magnet', 'dash', 'decoy'];
+/** Powers a run may start holding (a power charge): not the decoy, as there is no hunter at the start. */
+export const START_POWERS: readonly Power[] = POWERS.filter((p) => p !== 'decoy');
 
 /**
  * Whether round `round` shows superpowers: it has room for a streak (its goal of `round` catches
@@ -22,7 +25,7 @@ export interface PowerWindow {
 
 /** Shop upgrade level of each power, 0 to POWER_MAX_LEVEL. */
 export type PowerLevels = Readonly<Record<Power, number>>;
-export const NO_LEVELS: PowerLevels = { freeze: 0, phase: 0, slow: 0, magnet: 0 };
+export const NO_LEVELS: PowerLevels = { freeze: 0, phase: 0, slow: 0, magnet: 0, dash: 0, decoy: 0 };
 
 /** How long a power lasts at an upgrade level. */
 export function powerTicks(power: Power, level = 0): number {

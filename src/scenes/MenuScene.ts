@@ -39,6 +39,9 @@ const SHOP_TILE_W = 120;
 const SHOP_TILE_H = 104;
 const SHOP_GAP_PX = 10;
 
+/** Shop powers tab: the height of a power's row. */
+const POWER_ROW_PX = 54;
+
 export class MenuScene extends Phaser.Scene {
   private store!: SaveStore; // set in create()
   private backdrop!: Backdrop;
@@ -441,7 +444,7 @@ export class MenuScene extends Phaser.Scene {
     const { stats, progress, daily } = this.store.save;
     const roundStars = progress.stars.reduce((sum, n) => sum + n, 0);
     const deaths = stats.deathsByEcho + stats.deathsByHunter + stats.missedStars + stats.deathsByEdge;
-    const powers = stats.freezeUsed + stats.phaseUsed + stats.slowUsed + stats.magnetUsed;
+    const powers = stats.freezeUsed + stats.phaseUsed + stats.slowUsed + stats.magnetUsed + stats.dashUsed + stats.decoyUsed;
     const favourite = favouritePower(stats);
     const rows: [string, string][] = [
       ['Stars caught', `${stats.catches}`],
@@ -548,7 +551,7 @@ export class MenuScene extends Phaser.Scene {
 
   private buildShop(): void {
     const { width } = this.scale;
-    const panelHeight = this.shopTab === 'powers' ? 560 : 450;
+    const panelHeight = this.shopTab === 'powers' ? 636 : 450;
     const { top } = this.frame('Shop', panelHeight);
     const tabs: [ShopTab, string][] = [
       ['shields', 'Shields'],
@@ -592,7 +595,7 @@ export class MenuScene extends Phaser.Scene {
     const seconds = (ticks: number): string => (ticks / TICKS_PER_SECOND).toFixed(1);
     const small = { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3 };
     POWERS.forEach((power, i) => {
-      const y = rowTop + i * 62;
+      const y = rowTop + i * POWER_ROW_PX;
       const level = progress.powerLevels[power];
       const price = upgradePrice(progress, power);
       const now = powerTicks(power, level);
@@ -608,7 +611,7 @@ export class MenuScene extends Phaser.Scene {
       if (price !== null) buy.add(this.add.image(30, -1, COIN_TEXTURE).setDisplaySize(18, 18));
       this.panelObjects.push(g, name, length, buy);
     });
-    const y = rowTop + POWERS.length * 62 + 12;
+    const y = rowTop + POWERS.length * POWER_ROW_PX + 12;
     const name = this.add
       .text(left, y - 10, `Power charge  (${progress.charges} / ${MAX_CHARGES})`, { ...TEXT, fontSize: '17px', strokeThickness: 3 })
       .setOrigin(0, 0.5);

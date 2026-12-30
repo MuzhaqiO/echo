@@ -30,3 +30,6 @@ One line per decision: date, decision, reason.
 - 2026-12-30: Fields became data (polygon or corridor) in a wide 34 000 x 20 000 box. Distances to edges use plain float math on integer points: IEEE results are the same every run, so replays stay exact. The circle's exact projection rule went with the circle; every field now slides.
 - 2026-12-30: Wiggly field shapes are generated once (scripts/gen-fields.mjs) into committed integer tables rather than computed with sin at load: Math.sin may differ in the last bit between browsers, and rules must give every player the same field.
 - 2026-12-30: The power streak counts any catch (5 in a row), as asked; a powerStreak run option keeps the 3-catch power tests' hand-placed paths. Powers stay out of rounds 1 to 4 (which cannot hold 5 catches) until a round from 5 on is cleared.
+
+## 2026-12-30 New powers append to POWERS
+Dash and Decoy go at the end of POWERS so saved power uses, picks by index and the checksum keep their meaning. Decoy is not a start power: at a round's start there is no hunter to fool.

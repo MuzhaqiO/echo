@@ -15,7 +15,7 @@ describe('badges', () => {
     expect(newBadges([], fresh)).toEqual([]);
   });
   it('earns a badge once its target is reached, and only once', () => {
-    const facts = { ...fresh, stats: { ...NO_STATS, catches: 100, freezeUsed: 1, magnetUsed: 1, slowUsed: 1, phaseUsed: 1 } };
+    const facts = { ...fresh, stats: { ...NO_STATS, catches: 100, freezeUsed: 1, magnetUsed: 1, slowUsed: 1, phaseUsed: 1, dashUsed: 1, decoyUsed: 1 } };
     const ids = newBadges([], facts).map((b) => b.id);
     expect(ids).toEqual(['first-star', 'stars-100', 'power-1', 'all-powers']);
     expect(newBadges(ids, facts)).toEqual([]);
