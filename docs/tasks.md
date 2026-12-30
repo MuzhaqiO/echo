@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T47: Clears wait for the player
+Status: done
+Files: src/scenes/PlayScene.ts, src/logic/config.ts
+Depends: T45
+Acceptance:
+- A cleared round's banner stays up with Next round, Menu and Watch replay until one is chosen (Enter/Space: next, Esc: menu), after the usual 250 ms input lock.
+- The next field fades in once Next round is chosen; a replay from the clear returns to the banner and its stars.
+- The buttons fit at 960x540, 360x640 (stacked) and 844x390 (replay joins the row when it would fall off the bottom).
+Notes: Player feedback (2026-12-30).
+
 ## T46: Pads push one way
 Status: done
 Files: src/logic/hazards.ts, src/logic/sim.ts, src/logic/config.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/hazards.test.ts, tests/unit/sim.test.ts

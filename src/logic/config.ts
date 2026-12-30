@@ -58,7 +58,8 @@ export const HUD_BAND_PX = 56;
 export const ARENA_SCREEN_FRACTION = 0.92;
 /** Banners, in ms of real time; no ticks run while one shows. */
 export const ROUND_INTRO_MS = 1_400;
-export const ROUND_CLEAR_MS = 1_800;
+/** The next round's field fades in this long once the player goes on from a clear. */
+export const ROUND_FADE_MS = 600;
 /** Ghost opacity once solid, and while phasing in (harmless). */
 export const GHOST_SOLID_ALPHA = 0.85;
 export const GHOST_PHASE_IN_ALPHA = 0.35;

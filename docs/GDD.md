@@ -35,7 +35,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - On a touch phone held upright, Play pauses and a "Rotate your phone" cover shows; turned sideways the cover goes and Resume carries on (Resume is refused while upright). The Menu works either way; a desktop window of any shape is never covered. The installed app (manifest) opens in landscape.
 
 ## Watch replay
-- After a death (once any shield offer is answered) and during a round-clear banner, "Watch replay" plays the attempt again at 2x: the rules are deterministic, so a fresh run from the same seed and options is fed the recorded inputs, revives and power uses. No sounds but the catches, no rewards, stats or missions. A tap or a key ends it; it holds 0.9 s on the end. From a death it returns to the choice (killer still ringed); from a clear it goes on to the next round.
+- After a death (once any shield offer is answered) and on a round-clear banner, "Watch replay" plays the attempt again at 2x: the rules are deterministic, so a fresh run from the same seed and options is fed the recorded inputs, revives and power uses. No sounds but the catches, no rewards, stats or missions. A tap or a key ends it; it holds 0.9 s on the end. From a death it returns to the choice (killer still ringed); from a clear it returns to the clear banner with its stars.
 
 ## Boss rounds
 - Every 10th round is a boss round with one twist, in turn (src/logic/boss.ts): 10, 40, 70: the star drifts (26 units a tick, bouncing off the walls; on the hexagon); 20, 50, 80: the walls close in (a deadly red band grows from the edge from 1 s into each loop to 2,600 units by its end; stars sit inside its last line; on the square); 30, 60, 90: rush (echoes replay 1.5x faster; on the cross). Their fields repeat because shapes cycle every 6 rounds.
@@ -118,7 +118,7 @@ All live in `src/logic/config.ts`.
 | Timer warning | last 120 ticks, if spark not collected | Ring turns red |
 | Round goal | N ghosts in round N | One more catch each round |
 | Round intro banner | 1 400 ms | Time to read the goal and the 3-star time; no ticks run |
-| Round clear banner | 1 200 ms | Backdrop crossfades meanwhile |
+| Round clear banner | until a choice | Next round (Enter/Space), Menu (Esc) or Watch replay; ignores input for 250 ms; the next field fades in over 600 ms |
 | Death banner | until a choice | Use shield (if held), Retry or Menu; ignores input for 250 ms |
 | Arena on screen | diameter 92 % of min(width, height minus 56 px HUD band) | Fits any screen, no scrolling |
 | Game-over input lock | 400 ms | No accidental retry |
