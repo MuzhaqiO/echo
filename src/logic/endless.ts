@@ -1,6 +1,7 @@
 // Endless mode: no goal, every catch adds an echo until you die. The difficulty tunes the loop,
 // the echoes and the hunter (docs/GDD.md "Endless").
 import { CHASER_MIN_GHOSTS, ENDLESS_COINS_PER_CATCH, ROUND_TICKS } from './config';
+import { isWinding, type FieldShape } from './fields';
 import type { Hazard } from './hazards';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -55,10 +56,10 @@ export function endlessRound(pick: number): number {
   return 21 + ((Math.trunc(pick) % 9) + 9) % 9;
 }
 
-/** The hazards a difficulty keeps, from a layout that has every kind. */
-export function endlessHazards(difficulty: Difficulty, hazards: readonly Hazard[]): Hazard[] {
+/** The hazards a difficulty keeps, from a layout that has every kind. A winding field keeps its portals: they shorten it. */
+export function endlessHazards(difficulty: Difficulty, hazards: readonly Hazard[], shape: FieldShape): Hazard[] {
   const kinds = TUNES[difficulty].hazards;
-  return hazards.filter((h) => kinds.includes(h.kind));
+  return hazards.filter((h) => kinds.includes(h.kind) || (h.kind === 'portal' && isWinding(shape)));
 }
 
 export function isDifficulty(value: unknown): value is Difficulty {

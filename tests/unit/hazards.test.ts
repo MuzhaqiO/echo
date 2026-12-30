@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { DOT_RADIUS, PAD_MAX_SPEED, PAD_PUSH, SPEED_CAP } from '../../src/logic/config';
-import { FIELD_ORDER, fieldStart, insideField } from '../../src/logic/fields';
+import { FIELD_ORDER, fieldStart, insideField, type FieldShape } from '../../src/logic/fields';
 import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, hazardsFor, PAD_PUSHES, padPush } from '../../src/logic/hazards';
 
 describe('hazardsFor', () => {
+  it('gives the winding fields their portals from the first round: 3 pairs on the serpentine, 1 on the snake', () => {
+    const portals = (round: number, shape: FieldShape): number => hazardsFor(round, shape).filter((h) => h.kind === 'portal').length;
+    expect(portals(9, 'serpentine')).toBe(6);
+    expect(portals(6, 'snake')).toBe(2);
+    expect([...new Set(hazardsFor(9, 'serpentine').map((h) => h.kind))].sort()).toEqual(['pad', 'portal']);
+    expect(portals(8, 'ripple')).toBe(0);
+    expect(portals(19, 'ripple')).toBe(2);
+  });
+
   it('has none before round 7, then pads, then mud from 13 and portals from 19', () => {
     const kinds = (round: number): string[] => [...new Set(hazardsFor(round, 'oval').map((h) => h.kind))];
     expect(kinds(6)).toEqual([]);

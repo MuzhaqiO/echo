@@ -49,3 +49,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T55 Hints for new things
 2026-12-30 T56 Accessibility options
 2026-12-30 T57 Trails and badge rewards
+2026-12-30 T58 Portals on the long winding fields

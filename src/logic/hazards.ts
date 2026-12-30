@@ -1,6 +1,6 @@
 // Field hazards from later rounds: speed pads, mud and portal pairs, placed by hand per shape.
 import { HAZARDS_FROM, MUD_RADIUS, MUD_SPEED, PAD_MAX_SPEED, PAD_PUSH, PAD_RADIUS, PORTAL_RADIUS } from './config';
-import type { FieldShape } from './fields';
+import { isWinding, type FieldShape } from './fields';
 import { limitLength, type Vec } from './vec';
 
 export type Hazard =
@@ -43,11 +43,16 @@ const LAYOUTS: Record<FieldShape, Layout> = {
     mud: [v(-3_500, -3_220), v(3_500, 3_220)],
     portals: [[v(-13_000, 1_312), v(13_000, -1_312)]],
   },
-  // On the top and bottom lanes (the middle one, where you start, is clear); the portals cut the lanes short.
+  // On the top and bottom lanes (the middle one, where you start, has only portals). The path is
+  // long, so it has three portal pairs: end to end, and the middle lane to each of the others.
   serpentine: {
     pads: [v(-4_500, -6_400), v(4_500, 6_400)],
     mud: [v(5_500, -6_400), v(-5_500, 6_400)],
-    portals: [[v(-10_500, -6_400), v(10_500, 6_400)]],
+    portals: [
+      [v(-10_500, -6_400), v(10_500, 6_400)],
+      [v(-8_000, 0), v(1_000, -6_400)],
+      [v(8_000, 0), v(-1_000, 6_400)],
+    ],
   },
   // Along the arms.
   cross: {
@@ -88,14 +93,17 @@ export function padPush(round: number, index: number): Vec {
   return PAD_PUSHES[h % PAD_PUSHES.length] ?? { x: PAD_PUSH, y: 0 };
 }
 
-/** The hazards of a round on its field: pads from HAZARDS_FROM[0], mud from [1], portals from [2]. */
+/**
+ * The hazards of a round on its field: pads from HAZARDS_FROM[0], mud from [1], portals from [2].
+ * Winding fields are long to walk, so they have their portals from the first round.
+ */
 export function hazardsFor(round: number, shape: FieldShape): Hazard[] {
   const layout = LAYOUTS[shape];
   const [padsFrom = Infinity, mudFrom = Infinity, portalsFrom = Infinity] = HAZARDS_FROM;
   const out: Hazard[] = [];
   if (round >= padsFrom) layout.pads.forEach((p, i) => out.push({ kind: 'pad', x: p.x, y: p.y, r: PAD_RADIUS, push: padPush(round, i) }));
   if (round >= mudFrom) for (const p of layout.mud) out.push({ kind: 'mud', x: p.x, y: p.y, r: MUD_RADIUS });
-  if (round >= portalsFrom) {
+  if (round >= portalsFrom || isWinding(shape)) {
     layout.portals.forEach(([a, b], pair) => {
       out.push({ kind: 'portal', x: a.x, y: a.y, r: PORTAL_RADIUS, to: b, pair });
       out.push({ kind: 'portal', x: b.x, y: b.y, r: PORTAL_RADIUS, to: a, pair });

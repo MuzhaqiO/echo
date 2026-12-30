@@ -646,7 +646,7 @@ export class PlayScene extends Phaser.Scene {
     this.powersOn = true;
     const round = endlessRound(Phaser.Math.RND.between(0, 8));
     const shape = fieldFor(round);
-    const hazards = endlessHazards(this.difficulty, hazardsFor(round, shape));
+    const hazards = endlessHazards(this.difficulty, hazardsFor(round, shape), shape);
     const seed = Phaser.Math.RND.between(0, 0x7fffffff);
     const { powerLevels } = this.store.save.progress;
     this.run = this.newRun(seed, { field: shape, hazards, powerLevels, difficulty: this.difficulty });

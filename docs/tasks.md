@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T58: Portals on the long winding fields
+Status: done
+Files: src/logic/hazards.ts, src/logic/endless.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/hazards.test.ts, tests/unit/endless.test.ts
+Depends: T57
+Acceptance:
+- The snake (round 6) and serpentine (round 9) have portals from their first round; the serpentine has 3 pairs, each its own colour.
+- Endless keeps a winding field's portals on every difficulty.
+Notes: Player feedback (2026-12-30): crossing round 9 took too long.
+
 ## T57: Trails and badge rewards
 Status: done
 Files: src/logic/cosmetics.ts, src/logic/progress.ts, src/logic/save.ts, src/objects/trails.ts, src/objects/Arena.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/cosmetics.test.ts, tests/unit/storage.test.ts

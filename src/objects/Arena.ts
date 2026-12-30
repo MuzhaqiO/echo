@@ -64,7 +64,8 @@ const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
   [0.15, -0.45, 0.12],
   [-0.1, 0.45, 0.14],
 ];
-const PORTAL_COLORS = [0xb05cff, 0xff8a3d];
+/** One colour per portal pair: violet, orange, sky blue (told apart in the colour-blind palette too). */
+const PORTAL_COLORS = [0xb05cff, 0xff8a3d, 0x2fb7ff];
 const EDGE_COLOR = 0xff2d55;
 const DASH_COLOR = 0xff8a3d;
 /** Trail: up to this many points, one each time the player has moved this many px; a longer jump starts it again. */
