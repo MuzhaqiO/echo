@@ -8,6 +8,7 @@ import {
   POWER_STREAK,
   REVIVE_GRACE_TICKS,
   REVIVE_LOOK_AHEAD_TICKS,
+  COIN_RADIUS,
   DASH_SPEED,
   HIT_PERCENT,
   RUSH_SPEED,
@@ -16,6 +17,7 @@ import {
   SPEED_CAP,
 } from './config';
 import { chaseStep, chaserSpeed, pickChaser } from './chaser';
+import { placeCoin } from './coins';
 import { DIFFICULTIES, NORMAL_TUNE, TUNES, type Difficulty, type DifficultyTune } from './endless';
 import { pingPongFrame } from './ghostTime';
 import {
@@ -84,6 +86,8 @@ export interface RunOptions {
   readonly difficulty?: Difficulty;
   /** The dot's and every ghost's radius (rounds: by their goal, src/logic/rounds.ts); DOT_RADIUS by default. */
   readonly radius?: number;
+  /** A coin a loop on the field to pick up (src/logic/coins.ts); none by default. */
+  readonly fieldCoins?: boolean;
 }
 
 export interface StepResult {
@@ -107,6 +111,8 @@ export interface StepResult {
   readonly earned: Power | null;
   /** The dot went through a portal this tick. */
   readonly teleported: boolean;
+  /** A field coin was picked up this tick. */
+  readonly coin: boolean;
 }
 
 
@@ -166,6 +172,11 @@ export class Run {
   readonly #hazards: readonly Hazard[];
   readonly #boss: Boss | null;
   readonly #difficulty: Difficulty | null;
+  /** Field coins: on or off, this loop's coin (null once picked up) and how many were picked up. */
+  readonly #coinsOn: boolean;
+  readonly #coinSq: number;
+  #coin: Vec | null = null;
+  #coinsPicked = 0;
   /** The dot's and the ghosts' radius. */
   readonly #radius: number;
   readonly #radiusSet: boolean;
@@ -221,6 +232,9 @@ export class Run {
       this.#sparkFor = (loop) => pullInside(field, placed(loop), SHRINK_MAX + SPARK_RADIUS + this.#radius);
     }
     this.#spark = this.#sparkFor(1);
+    this.#coinsOn = options.fieldCoins === true && this.#boss !== 'shrink';
+    this.#coinSq = (this.#radius + COIN_RADIUS) ** 2;
+    this.#coin = this.#placeCoin(1);
     this.#drift = driftFor(seed, 1);
     this.#goal = options.goal ?? null;
     this.#powerLevels = options.powerLevels ?? NO_LEVELS;
@@ -388,6 +402,23 @@ export class Run {
     return this.#difficulty;
   }
 
+  /** This loop's field coin, until it is picked up. */
+  get coin(): Vec | null {
+    return this.#coin;
+  }
+
+  /** Field coins picked up in the whole run. */
+  get coinsPicked(): number {
+    return this.#coinsPicked;
+  }
+
+  /** The loop's coin, where the dot starts it (only with field coins on). */
+  #placeCoin(loop: number): Vec | null {
+    if (!this.#coinsOn) return null;
+    const hazards = this.#hazards;
+    return placeCoin(this.#field, this.seed, loop, this.#dot, this.#spark, (p) => hazards.length === 0 || hazardAt(hazards, p) === null);
+  }
+
   /** The dot's and the ghosts' radius. */
   get radius(): number {
     return this.#radius;
@@ -476,6 +507,11 @@ export class Run {
     this.#path[tick * 2] = this.#dot.x;
     this.#path[tick * 2 + 1] = this.#dot.y;
     this.#moveChaser(tick);
+    const coin = this.#coin !== null && distanceSq(this.#dot, this.#coin) <= this.#coinSq;
+    if (coin) {
+      this.#coin = null;
+      this.#coinsPicked += 1;
+    }
 
     let pickedSpark = false;
     let earned: Power | null = null;
@@ -506,7 +542,7 @@ export class Run {
     } else {
       this.#death = { cause: 'missed-spark', loop, tick, ghost: null };
     }
-    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned, teleported };
+    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned, teleported, coin };
   }
 
   /** A catch builds the streak (a death ends it, in revive); its last catch earns a power. Held: it waits. */
@@ -591,6 +627,12 @@ export class Run {
       add(this.#chaserPos.y);
     }
     add(this.#loopStart);
+    // Likewise runs without field coins.
+    if (this.#coinsOn) {
+      add(this.#coinsPicked);
+      add(this.#coin === null ? -1 : this.#coin.x);
+      add(this.#coin === null ? -1 : this.#coin.y);
+    }
     // Likewise runs at the default size.
     if (this.#radiusSet) add(this.#radius);
     // Likewise runs outside endless mode.
@@ -680,6 +722,7 @@ export class Run {
     this.#loop += 1;
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
+    this.#coin = this.#placeCoin(this.#loop);
     this.#drift = driftFor(this.seed, this.#loop);
     if (this.#chaser === null && this.#chaserAllowed && this.#ghosts.length >= this.#tune.chaserFrom) {
       const chaser = pickChaser(this.seed, this.#tune.chaserFrom);

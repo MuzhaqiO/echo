@@ -42,7 +42,7 @@ describe('loops and ghosts', () => {
     play(run, TO_FIRST.slice(0, -1));
     expect([run.loop, run.tick, run.ghostCount]).toEqual([1, 33, 0]);
     const result = step(run, RIGHT);
-    expect(result).toEqual({ loop: 1, tick: 33, pickedSpark: true, cleared: false, death: null, nearMiss: false, earned: null, teleported: false });
+    expect(result).toEqual({ loop: 1, tick: 33, pickedSpark: true, cleared: false, death: null, nearMiss: false, earned: null, teleported: false, coin: false });
     expect([run.loop, run.tick, run.ghostCount, run.loopsSurvived, run.sparkTicks]).toEqual([2, 0, 1, 1, 33]);
     expect(run.dot).toEqual({ x: 3_740, y: 0 });
     expect(run.spark).toEqual({ x: 4_400, y: 4_400 });
@@ -288,7 +288,7 @@ describe('goal', () => {
     play(run, TO_FIRST);
     expect([run.cleared, run.over, run.loop, run.ghostCount]).toEqual([false, false, 2, 1]);
     const results = TO_SECOND.map((input) => step(run, input));
-    expect(results.at(-1)).toEqual({ loop: 2, tick: 36, pickedSpark: true, cleared: true, death: null, nearMiss: false, earned: null, teleported: false });
+    expect(results.at(-1)).toEqual({ loop: 2, tick: 36, pickedSpark: true, cleared: true, death: null, nearMiss: false, earned: null, teleported: false, coin: false });
     expect(results.slice(0, -1).some((r) => r?.cleared)).toBe(false);
     expect([run.cleared, run.over, run.alive, run.loopsSurvived, run.ghostCount]).toEqual([true, true, true, 2, 1]);
     expect(run.spark).toEqual({ x: 4_400, y: 4_400 });

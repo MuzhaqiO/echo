@@ -58,6 +58,10 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - The save keeps lifetime counters (stars caught, Quick! catches, Close! calls, clears, deaths by echo, by the hunter and by time, shields and each power used, play time, dailies played) and bests (most echoes at once, most stars in one run, longest daily streak). Play batches them and saves at a clear, a death, a pause and on leaving. The Menu's Stats button (under Settings) lists them, in two columns on short wide screens. Reset progress clears them.
 - Menu panels taller than the screen (a phone held sideways) are shrunk around the middle to fit.
 
+## Field coins
+- Each loop puts one coin on the field (src/logic/coins.ts `placeCoin`, its own seed stream, so the stars never move): 2 500 to 7 000 from the star, 2 000 from where the loop starts, off hazards and the edge, a short walk from the star. Optional: a small detour for 2 coins (FIELD_COIN_VALUE), paid with the pops when the attempt ends; practice pays nothing. None on the closing-walls boss.
+- Rounds, the daily and Endless have them (`RunOptions.fieldCoins`); they replay with the run. Counted in the stats (`fieldCoins`).
+
 ## Race your best
 - The daily's best try of the day (the scored one, or a practice try that catches more) is saved as its inputs and power uses (`save.race`, src/logic/race.ts: 3 characters an input). Another day's is replaced by the next try.
 - Every later try that day replays it beside you as a gold ghost: harmless, a tick for each of yours, fading out where it died. The HUD reads "Catches N · best M ▲/▼" (its catches at the same tick); beating it says so on the end banner.

@@ -81,6 +81,12 @@ export class Sfx {
     this.tone(1_040, 'square', 0, 0.06, 0.25);
   }
 
+  /** A field coin: two bright blips, the second higher. */
+  coin(): void {
+    this.tone(988, 'square', 0, 0.06, 0.22);
+    this.tone(1_319, 'square', 0.06, 0.16, 0.22);
+  }
+
   /** A soft pluck for "Quick!" and "Close!" pops. */
   pop(): void {
     this.tone(1_320, 'sine', 0, 0.07, 0.35);

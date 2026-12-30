@@ -15,6 +15,7 @@ import {
   HUNTER_TICKS_FLUSH,
   POP_COINS,
   ROUND_FADE_MS,
+  FIELD_COIN_VALUE,
   ROUND_INTRO_MS,
   ROUND_QUIET_INTRO_MS,
   SPARK_RADIUS,
@@ -234,6 +235,7 @@ export class PlayScene extends Phaser.Scene {
     killedMs: 0,
     power: null as Power | null,
     decoy: null as Vec | null,
+    coin: null as Vec | null,
     rival: null as (Vec & { alpha: number }) | null,
     edgeInset: 0,
   };
@@ -378,6 +380,14 @@ export class PlayScene extends Phaser.Scene {
     const pop = this.mode === 'practice' ? 0 : POP_COINS;
     const popText = pop > 0 ? ` +${pop}` : '';
     this.stat('playTicks');
+    if (result.coin) {
+      // Practice pays nothing, as for pops.
+      const value = this.mode === 'practice' ? 0 : FIELD_COIN_VALUE;
+      this.bonusCoins += value;
+      this.sfx.coin();
+      this.popAtPlayer(value > 0 ? `+${value}` : 'Coin!', QUICK_COLOR);
+      this.stat('fieldCoins');
+    }
     if (result.teleported) {
       this.sfx.pop();
       this.arena.popPlayer(this.time.now);
@@ -608,7 +618,7 @@ export class PlayScene extends Phaser.Scene {
     const field = (seed % 8) + 1;
     const shape = fieldFor(field);
     const hazards = hazardsFor(field, shape);
-    this.run = this.newRun(seed, { field: shape, hazards });
+    this.run = this.newRun(seed, { field: shape, hazards, fieldCoins: true });
     // Race today's best try, if there is one.
     const best = this.store.save.race;
     const inputs = best && best.day === today ? unpackInputs(best.inputs) : null;
@@ -649,7 +659,7 @@ export class PlayScene extends Phaser.Scene {
     const hazards = endlessHazards(this.difficulty, hazardsFor(round, shape), shape);
     const seed = Phaser.Math.RND.between(0, 0x7fffffff);
     const { powerLevels } = this.store.save.progress;
-    this.run = this.newRun(seed, { field: shape, hazards, powerLevels, difficulty: this.difficulty });
+    this.run = this.newRun(seed, { field: shape, hazards, powerLevels, difficulty: this.difficulty, fieldCoins: true });
     this.rival = null;
     this.stat('endlessRuns');
     this.arena.setField(shape);
@@ -728,7 +738,7 @@ export class PlayScene extends Phaser.Scene {
     const startPower = this.powersOn && charges > 0 ? Phaser.Math.RND.pick([...START_POWERS]) : null;
     const hazards = hazardsFor(this.round, field);
     const boss = bossFor(this.round);
-    this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss, radius: radiusFor(this.round) });
+    this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss, radius: radiusFor(this.round), fieldCoins: true });
     this.rival = null;
     this.arena.setField(field);
     this.arena.setHazards(hazards);
@@ -1084,6 +1094,7 @@ export class PlayScene extends Phaser.Scene {
     const active = run.over ? null : run.activePower;
     view.power = active?.power ?? null;
     view.decoy = run.over ? null : run.decoy;
+    view.coin = run.over ? null : run.coin;
     const rival = this.phase === 'replay' ? null : this.rival;
     view.rival = rival ? { x: rival.run.dot.x, y: rival.run.dot.y, alpha: Math.max(0, 1 - rival.goneTicks / RIVAL_FADE_TICKS) } : null;
     view.edgeInset = run.over && run.death?.cause !== 'edge' ? 0 : run.edgeInset;
@@ -1286,6 +1297,8 @@ export class PlayScene extends Phaser.Scene {
       difficulty: this.mode === 'endless' ? this.difficulty : null,
       loopTicks: run.loopTicks,
       intro: this.introBanner,
+      coin: run.coin ? { x: run.coin.x, y: run.coin.y } : null,
+      coinsPicked: run.coinsPicked,
       race: this.rival ? { catches: this.rival.run.loopsSurvived, index: this.rival.index, alive: this.rival.run.alive } : null,
       seed: run.seed,
       round: this.round,

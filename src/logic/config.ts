@@ -32,6 +32,14 @@ export const GHOST_LOOK_AHEAD_TICKS = 20;
 /** A solid ghost passing this close (centre to centre) without a hit is a near miss. */
 export const NEAR_MISS_DISTANCE = 1_250;
 export const SPARK_EDGE_MARGIN = 1_200;
+/** Field coins (src/logic/coins.ts): one a loop, this far from the star (a short detour), off the start and the edge. */
+export const COIN_RADIUS = 380;
+export const COIN_MIN_FROM_STAR = 2_500;
+export const COIN_MAX_FROM_STAR = 7_000;
+export const COIN_MIN_FROM_START = 2_000;
+export const COIN_EDGE_MARGIN = 1_200;
+/** Coins a field coin is worth. */
+export const FIELD_COIN_VALUE = 2;
 /** When this many ghosts are on the field, one of them (picked by the seed) starts to chase you. */
 export const CHASER_MIN_GHOSTS = 5;
 /** Chaser speed in percent of SPEED_CAP: from 5 ghosts, from 10, and from 15 on. */

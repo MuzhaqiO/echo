@@ -7,6 +7,9 @@ interface PlayState {
   mode: 'rounds' | 'daily' | 'practice' | 'endless';
   /** Endless mode's difficulty, else null. */
   difficulty: 'easy' | 'normal' | 'hard' | null;
+  /** This loop's field coin (arena units), null once picked up; coins picked up this run. */
+  coin: { x: number; y: number } | null;
+  coinsPicked: number;
   /** Ticks to catch each star in this run. */
   loopTicks: number;
   /** Race your best (daily): the best try's catches so far, its next input and whether it lives. */
