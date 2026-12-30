@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T69: Field coins stay put
+Status: done
+Files: src/logic/sim.ts, tests/unit/coins.test.ts
+Depends: T68
+Acceptance:
+- Catching a star leaves an unpicked coin where it is; after a pickup, the next loop places a new coin.
+Notes: Player feedback (2026-12-30): "if you pick a star, the coin moves too. dont move the coin."
+
 ## T68: New sounds
 Status: done
 Files: src/objects/Sfx.ts, src/logic/sim.ts, src/scenes/PlayScene.ts, tests/unit/bars.test.ts, tests/unit/sim.test.ts

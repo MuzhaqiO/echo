@@ -51,4 +51,34 @@ describe('field coins', () => {
     expect(distanceSq(run.dot, coin)).toBeLessThanOrEqual((DOT_RADIUS + COIN_RADIUS) ** 2);
     expect(simulate(4, run.inputLog, { fieldCoins: true })).toMatchObject({ valid: true, checksum: run.checksum() });
   });
+
+  it('stays put when a star is caught, and a new one comes the loop after it is picked up', () => {
+    const star = { x: 4_400, y: 0 };
+    const run = createRun(4, { fieldCoins: true, noChaser: true, sparkFor: (loop) => (loop === 1 ? star : { x: -9_000, y: 0 }) });
+    const coin = run.coin;
+    expect(coin).not.toBeNull();
+    for (let i = 0; i < 60 && run.loop === 1; i++) step(run, { x: SPEED_CAP, y: 0 });
+    expect(run.loop).toBe(2);
+    expect(run.coinsPicked).toBe(0);
+    expect(run.coin).toEqual(coin);
+    // Picked up: none until the next loop, then a new one.
+    const fresh = createRun(4, { fieldCoins: true, noChaser: true, sparkFor: (loop) => (loop === 1 ? { x: 12_000, y: 0 } : { x: -9_000, y: 0 }) });
+    const target = fresh.coin;
+    if (!target) return;
+    for (let i = 0; i < 400 && fresh.coin !== null; i++) {
+      const dx = target.x - fresh.dot.x;
+      const dy = target.y - fresh.dot.y;
+      const length = Math.hypot(dx, dy) || 1;
+      step(fresh, { x: Math.round((dx / length) * SPEED_CAP), y: Math.round((dy / length) * SPEED_CAP) });
+    }
+    expect([fresh.coin, fresh.loop, fresh.coinsPicked]).toEqual([null, 1, 1]);
+    for (let i = 0; i < 400 && fresh.loop === 1 && fresh.alive; i++) {
+      const dx = 12_000 - fresh.dot.x;
+      const dy = -fresh.dot.y;
+      const length = Math.hypot(dx, dy) || 1;
+      step(fresh, { x: Math.round((dx / length) * SPEED_CAP), y: Math.round((dy / length) * SPEED_CAP) });
+    }
+    expect(fresh.loop).toBe(2);
+    expect(fresh.coin).not.toBeNull();
+  });
 });

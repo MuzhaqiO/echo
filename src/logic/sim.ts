@@ -178,7 +178,7 @@ export class Run {
   readonly #hazards: readonly Hazard[];
   readonly #boss: Boss | null;
   readonly #difficulty: Difficulty | null;
-  /** Field coins: on or off, this loop's coin (null once picked up) and how many were picked up. */
+  /** Field coins: on or off, the coin on the field (null once picked up, until the next loop) and how many were picked up. */
   readonly #coinsOn: boolean;
   /** Endless modifiers. */
   readonly #mirror: boolean;
@@ -762,7 +762,8 @@ export class Run {
     this.#loop += 1;
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
-    this.#coin = this.#placeCoin(this.#loop);
+    // A coin not yet picked up stays where it is; once picked up, the next loop brings a new one.
+    if (this.#coin === null) this.#coin = this.#placeCoin(this.#loop);
     this.#drift = driftFor(this.seed, this.#loop);
     if (this.#chaser === null && this.#chaserAllowed && this.#ghosts.length >= this.#tune.chaserFrom) {
       const chaser = pickChaser(this.seed, this.#tune.chaserFrom);

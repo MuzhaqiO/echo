@@ -60,7 +60,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - Menu panels taller than the screen (a phone held sideways) are shrunk around the middle to fit.
 
 ## Field coins
-- Each loop puts one coin on the field (src/logic/coins.ts `placeCoin`, its own seed stream, so the stars never move): 2 500 to 7 000 from the star, 2 000 from where the loop starts, off hazards and the edge, a short walk from the star. Optional: a small detour for 2 coins (FIELD_COIN_VALUE), paid with the pops when the attempt ends; practice pays nothing. None on the closing-walls boss.
+- A coin waits on the field until it is picked up (catching a star does not move it); the loop after a pickup brings a new one. Each new coin is placed by src/logic/coins.ts `placeCoin` (its own seed stream, so the stars never move): 2 500 to 7 000 from the star, 2 000 from where the loop starts, off hazards and the edge, a short walk from the star. Optional: a small detour for 2 coins (FIELD_COIN_VALUE), paid with the pops when the attempt ends; practice pays nothing. None on the closing-walls boss.
 - Rounds, the daily and Endless have them (`RunOptions.fieldCoins`); they replay with the run. Counted in the stats (`fieldCoins`).
 
 ## Race your best
