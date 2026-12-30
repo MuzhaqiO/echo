@@ -8,6 +8,7 @@ import {
   parTicks,
   spendShield,
   starsFor,
+  starTimes,
   totalStars,
   type Progress,
 } from '../../src/logic/progress';
@@ -15,15 +16,18 @@ import {
 const withStars = (stars: number[], extra: Partial<Progress> = {}): Progress => ({ ...freshProgress(), stars, ...extra });
 
 describe('progress', () => {
-  it('gives 1 star with a shield, 2 without, 3 within par', () => {
+  it('gives stars by time: 1 for a clear, 2 within 1.5x par, 3 within par; 1 with a shield', () => {
     expect(parTicks(4)).toBe(1_200);
+    expect(starTimes(4)).toEqual([null, 1_800, 1_200]);
     expect(starsFor({ round: 4, sparkTicks: 100, shieldsUsed: 1 })).toBe(1);
+    expect(starsFor({ round: 4, sparkTicks: 1_801, shieldsUsed: 0 })).toBe(1);
+    expect(starsFor({ round: 4, sparkTicks: 1_800, shieldsUsed: 0 })).toBe(2);
     expect(starsFor({ round: 4, sparkTicks: 1_201, shieldsUsed: 0 })).toBe(2);
     expect(starsFor({ round: 4, sparkTicks: 1_200, shieldsUsed: 0 })).toBe(3);
   });
 
   it('pays a first clear, a replay and new stars', () => {
-    const first = applyClear(freshProgress(), { round: 3, sparkTicks: 10_000, shieldsUsed: 0 });
+    const first = applyClear(freshProgress(), { round: 3, sparkTicks: 1_400, shieldsUsed: 0 });
     expect(first).toMatchObject({ stars: 2, newStars: 2, firstClear: true, coins: 10 + 6 + 10, shieldAwarded: false });
     expect(first.progress.stars).toEqual([0, 0, 2]);
     expect(first.progress.coins).toBe(26);

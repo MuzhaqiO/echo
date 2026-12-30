@@ -3,7 +3,6 @@ import Phaser from 'phaser';
 import {
   BANNER_SKIP_AFTER_MS,
   CAMPAIGN_SEED,
-  CHASER_MIN_GHOSTS,
   GHOST_PHASE_IN_TICKS,
   HINT_EVERY,
   HINT_TICKS,
@@ -17,6 +16,7 @@ import {
   POP_COINS,
   ROUND_FADE_MS,
   ROUND_INTRO_MS,
+  ROUND_QUIET_INTRO_MS,
   SPARK_RADIUS,
   SPEED_CAP,
   TICKS_PER_SECOND,
@@ -25,7 +25,7 @@ import {
 } from '../logic/config';
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
-import { addCoins, applyClear, nextUnplayedRound, parTicks, spendShield } from '../logic/progress';
+import { addCoins, applyClear, nextUnplayedRound, spendShield, starTimes } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { fieldFor } from '../logic/fields';
@@ -94,12 +94,12 @@ const BOSS_LINES: Record<Boss, string> = {
 };
 
 /** The intro line announcing a hazard on the first round it appears. */
-function newHazardLine(round: number): string {
+function newHazardLine(round: number): string[] {
   const [pads, mud, portals] = HAZARDS_FROM;
-  if (round === pads) return 'New: pads push you the way their arrows point\n';
-  if (round === mud) return 'New: mud slows you down\n';
-  if (round === portals) return 'New: portals send you to their twin\n';
-  return '';
+  if (round === pads) return ['New: pads push you the way their arrows point'];
+  if (round === mud) return ['New: mud slows you down'];
+  if (round === portals) return ['New: portals send you to their twin'];
+  return [];
 }
 
 /** A 0xRRGGBB colour as the '#rrggbb' text styles take. */
@@ -158,6 +158,7 @@ export class PlayScene extends Phaser.Scene {
   private nextButton!: Button;
   /** The stars of the round just cleared, to show again after a replay. */
   private clearedStars = 0;
+  private clearedStarLabels: readonly string[] = [];
   private replayLabel!: Phaser.GameObjects.Text;
   /** How the current run was made, to replay it. */
   private runSeed = 0;
@@ -403,17 +404,15 @@ export class PlayScene extends Phaser.Scene {
       this.enter('cleared', 0);
       const shield = reward.shieldAwarded ? '  +1 shield' : '';
       const time = `Time ${seconds(this.run.sparkTicks)}`;
-      const why =
-        this.shieldsUsed > 0
-          ? 'A shield was used: 1 star'
-          : reward.stars < 3
-            ? `${time}  ·  3 stars under ${seconds(parTicks(this.round))}`
-            : time;
+      const why = this.shieldsUsed > 0 ? `${time}  ·  a shield was used: 1 star` : time;
       const coinLine = bossExtra > 0 ? `${coinText(reward.coins + bossExtra)} (boss x${BOSS_COIN_MULTIPLIER})` : coinText(reward.coins);
       this.shownBanner = [this.run.boss ? `Boss round ${this.round} beaten!` : `Round ${this.round} cleared!`, `${why}\n${coinLine}${shield}`];
       this.hud.banner(...this.shownBanner);
       this.clearedStars = reward.stars;
-      this.hud.showStars(reward.stars);
+      // What each star takes, above it: the time to beat for the ones still missing.
+      const [, two, three] = starTimes(this.round);
+      this.clearedStarLabels = ['Clear', `< ${seconds(two)}`, `< ${seconds(three)}`];
+      this.hud.showStars(reward.stars, this.clearedStarLabels);
       this.placeButtons();
       this.showChoice(true);
       this.stat('clears');
@@ -637,13 +636,10 @@ export class PlayScene extends Phaser.Scene {
     // Already showing after a clear, which crossfades it in; at once on the first round.
     this.backdrop.show(this.round, 0, field);
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
-    this.enter('intro', ROUND_INTRO_MS);
-    this.introBanner = [
-      boss ? `Round ${this.round} · Boss!` : `Round ${this.round}`,
-      `${boss ? `${BOSS_LINES[boss]}\nBeat it for ${BOSS_COIN_MULTIPLIER}x coins\n` : ''}Catch a star while ${goal} ${goal === 1 ? 'echo replays' : 'echoes replay'} your moves\n${
-        goal >= CHASER_MIN_GHOSTS ? `From ${CHASER_MIN_GHOSTS} echoes, the one with no ring hunts you\n` : ''
-      }${newHazardLine(this.round)}3 stars: finish in under ${seconds(parTicks(this.round))}`,
-    ];
+    // Just the round, unless something is new: a boss twist, or a hazard's first round.
+    const news = [...(boss ? [BOSS_LINES[boss], `Beat it for ${BOSS_COIN_MULTIPLIER}x coins`] : []), ...newHazardLine(this.round)];
+    this.introBanner = [boss ? `Round ${this.round} · Boss!` : `Round ${this.round}`, news.join('\n')];
+    this.enter('intro', news.length > 0 ? ROUND_INTRO_MS : ROUND_QUIET_INTRO_MS);
     this.hud.banner(...this.introBanner);
     this.publishState();
   }
@@ -743,7 +739,7 @@ export class PlayScene extends Phaser.Scene {
     this.enter(replay.from, 0);
     // Its buttons answer at once: the wait was had before the replay.
     this.phaseSpentMs = BANNER_SKIP_AFTER_MS;
-    if (replay.from === 'cleared') this.hud.showStars(this.clearedStars);
+    if (replay.from === 'cleared') this.hud.showStars(this.clearedStars, this.clearedStarLabels);
     this.placeButtons();
     this.showChoice(true);
     this.publishState();
@@ -1134,6 +1130,7 @@ export class PlayScene extends Phaser.Scene {
     window.__GAME_STATE__ = {
       scene: 'Play',
       mode: this.mode,
+      intro: this.introBanner,
       seed: run.seed,
       round: this.round,
       loop: run.loop,

@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T51: Quiet intros, time-tier stars
+Status: done
+Files: src/logic/progress.ts, src/logic/config.ts, src/objects/Hud.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/progress.test.ts
+Depends: T50
+Acceptance:
+- The intro is "Round N" alone unless a boss twist or a new hazard has something to say; no goal or 3-star line.
+- Stars by time: 1 for a clear, 2 within 1.5x par, 3 within par; a shield caps at 1; saved bests stay.
+- The clear banner shows "Clear", "< X s", "< Y s" above the three stars, at 960x540 and 360x640.
+Notes: Player feedback (2026-12-30).
+
 ## T50: Powers from 5 catches, hidden early
 Status: done
 Files: src/logic/sim.ts, src/logic/powers.ts, src/logic/config.ts, src/logic/share.ts, src/logic/tutorial.ts, src/objects/PowerButton.ts, src/scenes/PlayScene.ts, tests/unit/sim.test.ts, tests/unit/powers.test.ts

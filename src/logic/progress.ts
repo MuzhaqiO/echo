@@ -50,10 +50,17 @@ export function parTicks(round: number): number {
   return PAR_TICKS_PER_CATCH * (round + 1);
 }
 
-/** 1 for a clear, 2 without a shield, 3 without a shield and within par. */
+/** Most spark ticks for each star of a round: none for the first (any clear), 1.5x par for the second, par for the third. */
+export function starTimes(round: number): readonly [null, number, number] {
+  const par = parTicks(round);
+  return [null, Math.floor((par * 3) / 2), par];
+}
+
+/** Stars by time: 1 for a clear, 2 within 1.5x par, 3 within par. A shield used caps it at 1. */
 export function starsFor(clear: Clear): number {
   if (clear.shieldsUsed > 0) return 1;
-  return clear.sparkTicks <= parTicks(clear.round) ? 3 : 2;
+  const [, two, three] = starTimes(clear.round);
+  return clear.sparkTicks <= three ? 3 : clear.sparkTicks <= two ? 2 : 1;
 }
 
 export function starsOf(progress: Progress, round: number): number {

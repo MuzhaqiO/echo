@@ -13,6 +13,8 @@ interface PlayState {
   /** Ghosts to survive with to clear the round. */
   goal: number;
   phase: 'intro' | 'playing' | 'cleared' | 'dead' | 'choice' | 'paused' | 'replay';
+  /** The current round's intro banner: title, then its lines (empty when there is nothing new). */
+  intro: readonly [string, string];
   /** Background music: making notes now, and which layers. */
   music: { running: boolean; layers: string };
   /** The "Rotate your phone" cover shows (a phone held upright). */

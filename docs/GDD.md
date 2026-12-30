@@ -42,7 +42,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - The intro says "Round N · Boss!" and the twist; beating it pays double coins ("Boss round N beaten!"). A death by the walls reads "The walls closed in" and counts in the stats. Revive grace also holds off the walls.
 
 ## Field hazards
-- Placed by hand per shape (src/logic/hazards.ts): pads from round 7 (each pushes one way, 130 units a tick, picked per round and pad from 8 directions and drawn as sliding arrows: more than top speed, so walking against one is pushed back slowly and running with it reaches 200; the hunter is carried too), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first round of each says so in its intro. The daily's field gets the hazards of its field round (7 and 8 have pads).
+- Placed by hand per shape (src/logic/hazards.ts): pads from round 7 (each pushes one way, 165 units a tick, picked per round and pad from 8 directions and drawn as sliding arrows: more than top speed, so walking against one is pushed back slowly and running with it reaches 250; the hunter is carried too), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first round of each says so in its intro. The daily's field gets the hazards of its field round (7 and 8 have pads).
 - Echoes replay through them as recorded. The hunter is sped up and slowed too, but walks past portals. A portal jump makes the replaying echo harmless around it, like a revive's. Stars are kept clear of portals so they can always be reached.
 
 ## Superpowers
@@ -80,7 +80,8 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - A dashed ring marks where the next echo will appear (the start of this loop's path); there is none when that echo will be the hunter, or in the goal loop. The killer of a death is reported (`death.ghost`): it gets a red ring and its whole path flashes for 1.6 s; the title says "Caught by the hunter" when it was the hunter. While playing, faint dots show where each replaying ghost will be over the next second (every 6 ticks); the hunter has none. The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
 
 ## Progress and economy (numbers in config.ts)
-- **Stars:** 1 for a clear, 2 for a clear without a shield, 3 for that plus spark ticks <= 240 x (N + 1) in round N (4 s per catch). A round keeps its best. The intro shows the 3-star time, the clear banner your time against it.
+- **Stars:** by time (`starsFor`, `starTimes`): 1 for a clear, 2 for spark ticks <= 1.5x par, 3 for <= par, where par is 240 x (N + 1) in round N (4 s per catch). Using a shield caps it at 1. A round keeps its best. The clear banner shows your time, and above each star what it takes ("Clear", "< 18.0 s", "< 12.0 s"), earned ones in gold.
+- **Intro:** just "Round N" (0.9 s), unless something is new: a boss round's twist, or a hazard's first round (1.4 s). Goals, the hunter and the like are explained once by the tutorial tips instead.
 - **Coins:** first clear of round N gives 10 + 2N, a replay clear 3; each newly earned star 5; each "Quick!" catch (under 90 ticks) and each "Close!" near miss 1. Daily: 1 per catch + 5 x min(streak, 7).
 - **Shields:** a free one on the first clear of rounds 5, 10, 15...; 60 coins in the shop; at most 9 held; not usable in the daily.
 - **Saved** in localStorage key `echo.v1`; corrupt data gives a fresh save and never an error.
@@ -118,7 +119,7 @@ All live in `src/logic/config.ts`.
 | Ghost opacity | 90 % newest, minus 3 % per round of age, minimum 35 % | Old ghosts fade but stay visible |
 | Timer warning | last 120 ticks, if spark not collected | Ring turns red |
 | Round goal | N ghosts in round N | One more catch each round |
-| Round intro banner | 1 400 ms | Time to read the goal and the 3-star time; no ticks run |
+| Round intro banner | 900 ms, or 1 400 ms with news | Just the round number unless something is new; no ticks run |
 | Round clear banner | until a choice | Next round (Enter/Space), Menu (Esc) or Watch replay; ignores input for 250 ms; the next field fades in over 600 ms |
 | Death banner | until a choice | Use shield (if held), Retry or Menu; ignores input for 250 ms |
 | Arena on screen | diameter 92 % of min(width, height minus 56 px HUD band) | Fits any screen, no scrolling |

@@ -9,6 +9,8 @@ const MARGIN_PX = 16;
 const ICON_PX = 26;
 /** Star icons on the clear banner, in px, and the delay between their pops in ms. */
 const STAR_PX = 54;
+/** Room above the stars for their time labels. */
+const STAR_LABEL_PX = 22;
 const STAR_POP_MS = 220;
 const UNEARNED_STAR_ALPHA = 0.25;
 
@@ -22,6 +24,9 @@ export class Hud {
   private readonly title: Phaser.GameObjects.Text;
   private readonly subtitle: Phaser.GameObjects.Text;
   private readonly stars: Phaser.GameObjects.Image[];
+  private readonly starLabels: Phaser.GameObjects.Text[];
+  /** The stars show their time labels (and sit lower to make room). */
+  private labelled = false;
   private width = 0;
   private height = 0;
   // Last values shown: Text redraws its canvas on every change, so only change it when needed.
@@ -49,6 +54,9 @@ export class Hud {
       .setOrigin(0.5, 0)
       .setDepth(10);
     this.stars = [0, 1, 2].map(() => scene.add.image(0, 0, SPARK_TEXTURE).setDepth(10).setVisible(false));
+    this.starLabels = [0, 1, 2].map(() =>
+      scene.add.text(0, 0, '', { ...band, fontSize: '16px', strokeThickness: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(10).setVisible(false),
+    );
     this.hideBanner();
   }
 
@@ -70,12 +78,21 @@ export class Hud {
     this.title.setPosition(width / 2, middle - 4).setWordWrapWidth(width - 2 * MARGIN_PX);
     this.subtitle.setPosition(width / 2, middle + 4).setWordWrapWidth(width - 2 * MARGIN_PX);
     this.starsY = middle + 4 + this.subtitle.height + STAR_PX * 0.7;
-    this.stars.forEach((star, i) => star.setPosition(width / 2 + (i - 1) * STAR_PX * 1.15, this.starsY));
+    this.placeStars();
+  }
+
+  /** The stars in a row, spread wider and lower with their labels above. */
+  private placeStars(): void {
+    const labelled = this.labelled;
+    const y = this.rowY;
+    const gap = STAR_PX * (labelled ? 1.75 : 1.15);
+    this.stars.forEach((star, i) => star.setPosition(this.width / 2 + (i - 1) * gap, y));
+    this.starLabels.forEach((label, i) => label.setPosition(this.width / 2 + (i - 1) * gap, y - STAR_PX / 2 - 2));
   }
 
   /** Screen y of the row under the banner, where the stars and buttons go. */
   get rowY(): number {
-    return this.starsY;
+    return this.starsY + (this.labelled ? STAR_LABEL_PX : 0);
   }
 
   /** Round label (or another mode's label), and the echoes so far against the goal. */
@@ -110,8 +127,17 @@ export class Hud {
     this.layout(this.width, this.height);
   }
 
-  /** Shows 3 stars under the banner; the earned ones pop in one after another. */
-  showStars(earned: number): void {
+  /**
+   * Shows 3 stars under the banner; the earned ones pop in one after another. `labels`, if given,
+   * go above them: what each star took (earned ones bright, the rest dim).
+   */
+  showStars(earned: number, labels: readonly string[] = []): void {
+    this.labelled = labels.length > 0;
+    this.placeStars();
+    this.starLabels.forEach((label, i) => {
+      label.setText(labels[i] ?? '').setVisible(this.labelled);
+      label.setColor(i < earned ? '#ffe36b' : '#ffffff').setAlpha(i < earned ? 1 : 0.75);
+    });
     this.stars.forEach((star, i) => {
       this.scene.tweens.killTweensOf(star);
       star.setVisible(true).setDisplaySize(STAR_PX, STAR_PX);
@@ -132,6 +158,8 @@ export class Hud {
   }
 
   private hideStars(): void {
+    this.labelled = false;
+    for (const label of this.starLabels) label.setVisible(false);
     for (const star of this.stars) {
       this.scene.tweens.killTweensOf(star);
       star.setVisible(false);
