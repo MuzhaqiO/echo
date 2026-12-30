@@ -58,6 +58,10 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - The save keeps lifetime counters (stars caught, Quick! catches, Close! calls, clears, deaths by echo, by the hunter and by time, shields and each power used, play time, dailies played) and bests (most echoes at once, most stars in one run, longest daily streak). Play batches them and saves at a clear, a death, a pause and on leaving. The Menu's Stats button (under Settings) lists them, in two columns on short wide screens. Reset progress clears them.
 - Menu panels taller than the screen (a phone held sideways) are shrunk around the middle to fit.
 
+## Race your best
+- The daily's best try of the day (the scored one, or a practice try that catches more) is saved as its inputs and power uses (`save.race`, src/logic/race.ts: 3 characters an input). Another day's is replaced by the next try.
+- Every later try that day replays it beside you as a gold ghost: harmless, a tick for each of yours, fading out where it died. The HUD reads "Catches N · best M ▲/▼" (its catches at the same tick); beating it says so on the end banner.
+
 ## Sharing the daily
 - After a scored daily ends, the choice adds a Share button. It shares (the phone's share sheet, else the clipboard with a "Copied!" pop) a short text: "Echo daily · 29 Dec 2026", the catches, the streak and powers used, one square per catch (green under the Quick! time, yellow under 4 s, orange slower) ending in 💀 (echo), 👹 (hunter) or ⏰ (time), and the game's link. Same seed for everyone, so friends can try the same day.
 

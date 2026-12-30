@@ -9,6 +9,8 @@ interface PlayState {
   difficulty: 'easy' | 'normal' | 'hard' | null;
   /** Ticks to catch each star in this run. */
   loopTicks: number;
+  /** Race your best (daily): the best try's catches so far, its next input and whether it lives. */
+  race: { catches: number; index: number; alive: boolean } | null;
   seed: number;
   /** Game round (level), from 1. */
   round: number;

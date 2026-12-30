@@ -1,5 +1,6 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
 import { FRESH_ENDLESS, parseEndless, type EndlessState } from './endless';
+import { parseBestRun, type BestRun } from './race';
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
 import { DEFAULT_MUSIC_VOLUME, MAX_CHARGES, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP, POWER_MAX_LEVEL } from './config';
 import type { Power, PowerLevels } from './powers';
@@ -33,6 +34,8 @@ export interface Save {
   readonly version: typeof SAVE_VERSION;
   readonly progress: Progress;
   readonly daily: DailyState;
+  /** Race your best: today's best daily try (scored or practice), to race. */
+  readonly race: BestRun | null;
   /** Endless mode: the last difficulty and the best per difficulty. */
   readonly endless: EndlessState;
   readonly settings: Settings;
@@ -50,6 +53,7 @@ export function freshSave(): Save {
     progress: freshProgress(),
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
     endless: FRESH_ENDLESS,
+    race: null,
     settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true },
     seen: [],
     missions: NO_MISSIONS,
@@ -166,6 +170,7 @@ export function parseSave(text: string | null): Save {
       best: count(daily.best, 0),
     },
     endless: parseEndless(raw.endless),
+    race: parseBestRun(raw.race),
     settings: {
       sound: flag(settings.sound, fresh.settings.sound),
       music: flag(settings.music, fresh.settings.music),

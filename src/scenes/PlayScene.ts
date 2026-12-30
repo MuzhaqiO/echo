@@ -28,6 +28,7 @@ import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starTimes } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
+import { beatsBest, packInputs, raceLead, unpackInputs } from '../logic/race';
 import { endlessCoins, endlessHazards, endlessRound, isDifficulty, recordEndless, type Difficulty } from '../logic/endless';
 import { fieldFor } from '../logic/fields';
 import { createRun, step, type Run, type RunOptions, type StepResult } from '../logic/sim';
@@ -79,6 +80,21 @@ export interface PlayData {
 type Mode = 'rounds' | 'daily' | 'practice' | 'endless';
 
 const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+/** The best try's ghost fades out over this many ticks where it died. */
+const RIVAL_FADE_TICKS = 60;
+
+/** Race your best: today's best daily try, played again beside the player. */
+interface Rival {
+  readonly run: Run;
+  readonly inputs: readonly Vec[];
+  readonly powerAt: ReadonlySet<number>;
+  /** The next input to play. */
+  index: number;
+  /** Ticks since it died (or ran out of inputs). */
+  goneTicks: number;
+  /** Its catches in all. */
+  readonly catches: number;
+}
 
 const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
@@ -169,6 +185,8 @@ export class PlayScene extends Phaser.Scene {
   private powersOn = true;
   /** Endless mode's difficulty. */
   private difficulty: Difficulty = 'normal';
+  /** Race your best: today's best daily try, re-simulated a tick for each of the player's. */
+  private rival: Rival | null = null;
   private nextButton!: Button;
   /** The stars of the round just cleared, to show again after a replay. */
   private clearedStars = 0;
@@ -222,6 +240,7 @@ export class PlayScene extends Phaser.Scene {
     killedMs: 0,
     power: null as Power | null,
     decoy: null as Vec | null,
+    rival: null as (Vec & { alpha: number }) | null,
     edgeInset: 0,
   };
   /** Scene time of the last death by a ghost, in ms. */
@@ -336,10 +355,24 @@ export class PlayScene extends Phaser.Scene {
       // A pickup moves the run on to the next spark: keep the one that may be caught.
       const spark = this.run.spark;
       const result = step(this.run, input);
+      this.stepRival();
       if (result) this.react(result, spark);
       this.publishState();
       if (this.phase !== 'playing') break;
     }
+  }
+
+  /** The best try's next tick, with its power uses where they were. */
+  private stepRival(): void {
+    const rival = this.rival;
+    if (!rival) return;
+    if (rival.run.over || rival.index >= rival.inputs.length) {
+      rival.goneTicks += 1;
+      return;
+    }
+    if (rival.powerAt.has(rival.index)) rival.run.usePower();
+    rival.run.step(rival.inputs[rival.index] ?? { x: 0, y: 0 });
+    rival.index += 1;
   }
 
   /** Sound, effects, rewards and phase changes for one simulated tick. */
@@ -580,6 +613,11 @@ export class PlayScene extends Phaser.Scene {
     const shape = fieldFor(field);
     const hazards = hazardsFor(field, shape);
     this.run = this.newRun(seed, { field: shape, hazards });
+    // Race today's best try, if there is one.
+    const best = this.store.save.race;
+    const inputs = best && best.day === today ? unpackInputs(best.inputs) : null;
+    this.rival =
+      best && inputs ? { run: createRun(seed, this.runOptions), inputs, powerAt: new Set(best.powerUses), index: 0, goneTicks: 0, catches: best.catches } : null;
     this.arena.setField(shape);
     this.arena.setHazards(hazards);
     this.previousDot = this.run.dot;
@@ -616,6 +654,7 @@ export class PlayScene extends Phaser.Scene {
     const seed = Phaser.Math.RND.between(0, 0x7fffffff);
     const { powerLevels } = this.store.save.progress;
     this.run = this.newRun(seed, { field: shape, hazards, powerLevels, difficulty: this.difficulty });
+    this.rival = null;
     this.stat('endlessRuns');
     this.arena.setField(shape);
     this.arena.setHazards(hazards);
@@ -655,9 +694,17 @@ export class PlayScene extends Phaser.Scene {
   private endDaily(end: DailyEnd | null): string {
     const catches = this.run.loopsSurvived;
     const plural = catches === 1 ? 'catch' : 'catches';
+    // Any try of the day, practice too, that catches more becomes the one to race.
+    const day = dayKey(new Date());
+    const beaten = this.rival !== null && catches > this.rival.catches;
+    if (beatsBest(catches, day, this.store.save.race)) {
+      const race = { day, inputs: packInputs(this.run.inputLog), powerUses: [...this.run.powerUses], catches };
+      this.store.update((save) => ({ ...save, race }));
+    }
+    const raced = beaten ? '  ·  you beat your best try!' : '';
     if (this.mode === 'practice') {
       this.bonusCoins = 0;
-      return `${catches} ${plural} (practice)`;
+      return `${catches} ${plural} (practice)${raced}`;
     }
     const today = dayKey(new Date());
     const streak = currentStreak(this.store.save.daily, today);
@@ -686,6 +733,7 @@ export class PlayScene extends Phaser.Scene {
     const hazards = hazardsFor(this.round, field);
     const boss = bossFor(this.round);
     this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss });
+    this.rival = null;
     this.arena.setField(field);
     this.arena.setHazards(hazards);
     this.previousDot = this.run.dot;
@@ -1038,6 +1086,8 @@ export class PlayScene extends Phaser.Scene {
     const active = run.over ? null : run.activePower;
     view.power = active?.power ?? null;
     view.decoy = run.over ? null : run.decoy;
+    const rival = this.phase === 'replay' ? null : this.rival;
+    view.rival = rival ? { x: rival.run.dot.x, y: rival.run.dot.y, alpha: Math.max(0, 1 - rival.goneTicks / RIVAL_FADE_TICKS) } : null;
     view.edgeInset = run.over && run.death?.cause !== 'edge' ? 0 : run.edgeInset;
     this.powerButton.setVisible(steering && this.powersOn);
     if (steering) this.powerButton.draw({ held: run.heldPower, streak: run.streak, active }, this.time.now);
@@ -1067,7 +1117,13 @@ export class PlayScene extends Phaser.Scene {
       // Narrow screens drop the word, to keep clear of the title.
       const catches = best > 0 && this.scale.width < 520 ? `${run.loopsSurvived}` : `Catches ${run.loopsSurvived}`;
       this.hud.show(`Endless · ${DIFFICULTY_NAMES[this.difficulty]}`, best > 0 ? `${catches}  ·  best ${best}` : catches);
-    } else this.hud.show(this.mode === 'daily' ? 'Daily' : 'Practice', `Catches ${run.loopsSurvived}`);
+    } else {
+      // Racing: the best try's catches at this tick, and whether you're ahead.
+      const rival = this.rival;
+      const lead = rival ? raceLead(run.loopsSurvived, rival.run.loopsSurvived) : 0;
+      const race = rival ? `  ·  best ${rival.run.loopsSurvived}${lead > 0 ? ' ▲' : lead < 0 ? ' ▼' : ''}` : '';
+      this.hud.show(this.mode === 'daily' ? 'Daily' : 'Practice', `Catches ${run.loopsSurvived}${race}`);
+    }
     const { progress } = this.store.save;
     // Pop coins count at once, though they are saved when the attempt ends.
     this.hud.wallet(progress.coins + this.bonusCoins, progress.shields);
@@ -1210,6 +1266,7 @@ export class PlayScene extends Phaser.Scene {
       difficulty: this.mode === 'endless' ? this.difficulty : null,
       loopTicks: run.loopTicks,
       intro: this.introBanner,
+      race: this.rival ? { catches: this.rival.run.loopsSurvived, index: this.rival.index, alive: this.rival.run.alive } : null,
       seed: run.seed,
       round: this.round,
       loop: run.loop,

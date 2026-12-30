@@ -65,6 +65,8 @@ const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
 const PORTAL_COLORS = [0xb05cff, 0xff8a3d];
 const EDGE_COLOR = 0xff2d55;
 const DASH_COLOR = 0xff8a3d;
+const RIVAL_COLOR = 0xffd54a;
+const RIVAL_ALPHA = 0.55;
 /** Frames of the dash streak. */
 const DASH_TRAIL = 8;
 const CHASER_RING_COLOR = 0xff3b5c;
@@ -110,6 +112,8 @@ export interface ArenaView {
   readonly power: Power | null;
   /** Decoy: the fake the hunter chases, while it lasts. */
   readonly decoy: Vec | null;
+  /** Race your best: where today's best try is at this tick, and how much of it shows (it fades out where it died). */
+  readonly rival: (Vec & { readonly alpha: number }) | null;
   /** Closing walls (boss): how far the deadly edge has come in, in units. */
   readonly edgeInset: number;
 }
@@ -120,6 +124,8 @@ export class Arena {
   private radius = 0;
   private readonly spark: Phaser.GameObjects.Image;
   private readonly player: PlayerLook;
+  /** Race your best: a gold ghost of the best try, harmless. */
+  private readonly rival: Phaser.GameObjects.Image;
   /** The decoy: a blinking copy of the player. */
   private readonly decoyLook: PlayerLook;
   /** Dash: the player's last few screen positions, for its streak. */
@@ -153,6 +159,7 @@ export class Arena {
     this.marks = scene.add.graphics().setDepth(-1);
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
+    this.rival = scene.add.image(0, 0, GHOST_TEXTURE).setTint(RIVAL_COLOR).setDepth(0.8).setVisible(false);
     this.decoyLook = new PlayerLook(scene, look, 0.9);
     this.decoyLook.setVisible(false);
     this.player = new PlayerLook(scene, look, 1);
@@ -184,6 +191,7 @@ export class Arena {
     this.playerPx = this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE);
     const ghostPx = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
     for (const ghost of this.ghosts) ghost.setDisplaySize(ghostPx, ghostPx);
+    this.rival.setDisplaySize(this.playerPx, this.playerPx);
     this.layoutTimer();
     this.killerPathOf = null;
   }
@@ -301,6 +309,8 @@ export class Arena {
     // Ghost walk: the player shimmers, half there.
     const alpha = view.power === 'phase' ? 0.42 + 0.14 * Math.sin(timeMs * 0.02) : blinkAlpha;
     this.player.place(x, this.placeY(view.dot), this.playerPx * swell, this.player.body.flipX, alpha);
+    this.rival.setVisible(view.rival !== null && view.rival.alpha > 0);
+    if (view.rival) this.rival.setPosition(this.placeX(view.rival), this.placeY(view.rival)).setAlpha(RIVAL_ALPHA * view.rival.alpha);
     this.decoyLook.setVisible(view.decoy !== null);
     if (view.decoy) {
       const blink = 0.45 + 0.25 * Math.sin(timeMs * 0.015);

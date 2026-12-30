@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T54: Race your best (daily)
+Status: done
+Files: src/logic/race.ts, src/logic/save.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/race.test.ts
+Depends: T53
+Acceptance:
+- Inputs pack to 3 characters each and back; a packed try re-simulates to the same checksum.
+- The day's best try is saved (more catches replace it; another day's is replaced) and repaired when broken.
+- A practice try shows a gold ghost following the best try, with "best M ▲/▼" in the HUD.
+
 ## T53: Endless mode with difficulty
 Status: done
 Files: src/logic/endless.ts, src/logic/sim.ts, src/logic/feel.ts, src/logic/save.ts, src/logic/stats.ts, src/logic/achievements.ts, src/logic/config.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/endless.test.ts, tests/unit/feel.test.ts
