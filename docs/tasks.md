@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T85: End-of-round buttons on short screens
+Status: done
+Files: src/objects/Hud.ts, src/scenes/PlayScene.ts
+Depends: T84
+Acceptance:
+- On a phone held sideways in a browser (as short as 568x260), the clear and death banners' buttons (Next round or Retry, Menu, Watch replay) are all on screen; the banner moves up and turns compact to make room.
+- 960x540 and larger look as before.
+
 ## T84: Deploy to Firebase Hosting
 Status: done
 Files: .github/workflows/deploy.yml, .firebaserc, src/online/firebaseConfig.ts, src/online/sync.ts, src/logic/account.ts, CLAUDE.md, tests/unit/sync.test.ts, tests/unit/account.test.ts

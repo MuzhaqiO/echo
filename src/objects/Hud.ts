@@ -13,6 +13,10 @@ const STAR_PX = 54;
 /** Room above the stars for their time labels. */
 const STAR_LABEL_PX = 22;
 const STAR_POP_MS = 220;
+/** Space kept free at the bottom of the screen, under the banner's buttons. */
+const BOTTOM_PX = 8;
+/** Under this height the banner is compact: a smaller title and its lines joined into one. */
+export const COMPACT_HEIGHT_PX = 360;
 const UNEARNED_STAR_ALPHA = 0.25;
 
 export class Hud {
@@ -36,6 +40,8 @@ export class Hud {
   private shownCoins = -1;
   private shownShields = -1;
   private starsY = 0;
+  /** Px the buttons need under the row (PlayScene sets it): the banner moves up to leave them room. */
+  private roomBelow = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
     const band = { fontFamily: FONT, fontSize: `${textPx(24)}px`, fontStyle: 'bold', color: '#ffffff', stroke: STROKE, strokeThickness: 5 };
@@ -74,12 +80,34 @@ export class Hud {
     this.coins.setPosition(iconX + ICON_PX / 2 + 6, coinY);
     this.shieldIcon.setPosition(iconX, shieldY);
     this.shields.setPosition(iconX + ICON_PX / 2 + 6, shieldY);
-    // A third of the way down the play area, clear of the player, who starts in the middle.
-    const middle = HUD_BAND_PX + (height - HUD_BAND_PX) * 0.3;
-    this.title.setPosition(width / 2, middle - 4).setWordWrapWidth(width - 2 * MARGIN_PX);
-    this.subtitle.setPosition(width / 2, middle + 4).setWordWrapWidth(width - 2 * MARGIN_PX);
-    this.starsY = middle + 4 + this.subtitle.height + STAR_PX * 0.7;
+    this.title.setWordWrapWidth(width - 2 * MARGIN_PX);
+    this.subtitle.setWordWrapWidth(width - 2 * MARGIN_PX);
+    // A third of the way down the play area, clear of the player, who starts in the middle; higher
+    // when the buttons under it would not fit (a phone held sideways with the browser's bars showing),
+    // up to the top band's free middle.
+    const natural = HUD_BAND_PX + (height - HUD_BAND_PX) * 0.3;
+    const overflow = this.rowAt(natural) + this.roomBelow - (height - BOTTOM_PX);
+    const middle = overflow > 0 ? Math.max(this.title.height + 4, natural - overflow) : natural;
+    this.title.setPosition(width / 2, middle - 4);
+    this.subtitle.setPosition(width / 2, middle + 4);
+    this.starsY = this.starsAt(middle);
     this.placeStars();
+  }
+
+  private starsAt(middle: number): number {
+    const subtitle = this.subtitle.visible ? this.subtitle.height : 0;
+    return middle + 4 + subtitle + STAR_PX * 0.7;
+  }
+
+  private rowAt(middle: number): number {
+    return this.starsAt(middle) + (this.labelled ? STAR_LABEL_PX : 0);
+  }
+
+  /** The buttons need `px` under the row: the banner moves up if they would not fit. */
+  setRoomBelow(px: number): void {
+    if (px === this.roomBelow) return;
+    this.roomBelow = px;
+    this.layout(this.width, this.height);
   }
 
   /** The stars in a row, spread wider and lower with their labels above. */
@@ -120,11 +148,14 @@ export class Hud {
   }
 
   banner(title: string, subtitle: string): void {
-    // Narrow phone screens get a smaller title.
-    this.title.setFontSize(`${textPx(this.width < 480 ? 34 : 44)}px`);
+    // Narrow phone screens get a smaller title; short ones (sideways, browser bars showing) a
+    // smaller one still, and the lines under it on one line, so the buttons fit below.
+    const compact = this.height < COMPACT_HEIGHT_PX;
+    this.title.setFontSize(`${textPx(compact ? 32 : this.width < 480 ? 34 : 44)}px`);
     this.title.setText(title).setVisible(true);
-    this.subtitle.setText(subtitle).setVisible(subtitle !== '');
+    this.subtitle.setText(compact ? subtitle.replace(/\n/g, '  ·  ') : subtitle).setVisible(subtitle !== '');
     this.hideStars();
+    this.roomBelow = 0;
     this.layout(this.width, this.height);
   }
 
@@ -134,7 +165,7 @@ export class Hud {
    */
   showStars(earned: number, labels: readonly string[] = []): void {
     this.labelled = labels.length > 0;
-    this.placeStars();
+    this.layout(this.width, this.height);
     this.starLabels.forEach((label, i) => {
       label.setText(labels[i] ?? '').setVisible(this.labelled);
       label.setColor(i < earned ? '#ffe36b' : '#ffffff').setAlpha(i < earned ? 1 : 0.75);

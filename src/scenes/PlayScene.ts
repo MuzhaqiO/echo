@@ -60,7 +60,7 @@ import { Backdrop, themeFor } from '../objects/Backdrop';
 import { Button } from '../objects/Button';
 import { Controls } from '../objects/Controls';
 import { Effects } from '../objects/Effects';
-import { FONT, Hud, STROKE } from '../objects/Hud';
+import { COMPACT_HEIGHT_PX, FONT, Hud, STROKE } from '../objects/Hud';
 import { Sfx } from '../objects/Sfx';
 import { SPARK_STAR_RADIUS_PX, SPARK_TEXTURE } from '../objects/textures';
 import { storage, type SaveStore } from '../storage';
@@ -106,6 +106,10 @@ interface Rival {
 }
 
 const QUICK_COLOR = '#ffe36b';
+/** Half the height of the banner's buttons. */
+const BUTTON_HALF_PX = 28;
+/** Under this height "Watch replay" joins the button row when there is room across. */
+const SHORT_SCREEN_PX = 480;
 const CLOSE_COLOR = '#9ff0ff';
 const HUNTER_COLOR = '#ff8a8a';
 const MISSION_COLOR = '#ffe36b';
@@ -1236,13 +1240,25 @@ export class PlayScene extends Phaser.Scene {
   /** Side by side under the banner; stacked on narrow screens. */
   private placeButtons(): void {
     const { width, height } = this.scale;
-    // After a clear, under its stars.
-    const y = this.hud.rowY + (this.phase === 'cleared' ? 70 : 0);
     const shown = this.choiceButtons();
-    const step = 200 + 16;
+    // Short screens get narrower buttons, so "Watch replay" fits in their row.
+    const buttonWidth = height < COMPACT_HEIGHT_PX ? 160 : 200;
+    for (const button of [this.nextButton, this.shieldButton, this.shareButton, this.resumeButton, this.retryButton, this.homeButton]) {
+      if (button.width !== buttonWidth) button.restyle({ width: buttonWidth });
+    }
+    const step = buttonWidth + 16;
     const stacked = width < shown.length * step + 16;
+    // After a clear, under its stars (half a star, half a button and a gap).
+    const offset = this.phase === 'cleared' ? 27 + BUTTON_HALF_PX + 10 : 0;
     // "Watch replay" goes under the row, or at its end on a short screen with room across.
-    const replayInRow = !stacked && y + 64 + 26 > height && width >= (shown.length + 1) * step + 16;
+    const replayInRow = !stacked && height < SHORT_SCREEN_PX && width >= (shown.length + 1) * step + 16;
+    // (It may show only after this: room is kept whenever a finished attempt could offer it.)
+    const replayBelow = (this.phase === 'choice' || this.phase === 'cleared') && !replayInRow;
+    // Room the buttons take under the row; the banner moves up so they stay on screen.
+    const rows = stacked ? shown.length : shown.length > 0 ? 1 : 0;
+    const below = rows === 0 ? 0 : offset + (rows - 1) * 66 + BUTTON_HALF_PX + (replayBelow ? 64 : 0);
+    this.hud.setRoomBelow(below);
+    const y = this.hud.rowY + offset;
     const row = replayInRow ? [...shown, this.replayButton] : shown;
     row.forEach((button, i) => {
       if (stacked) button.setPosition(width / 2, y + i * 66);
