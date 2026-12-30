@@ -36,3 +36,6 @@ Dash and Decoy go at the end of POWERS so saved power uses, picks by index and t
 
 ## 2026-12-30 Difficulty is for Endless only
 The player asked that the difficulty choice not touch the campaign. Rounds and the daily leave `RunOptions.difficulty` out, so their loop length, echoes, hunter and checksums stay exactly as before. Endless borrows rounds 21-29 for its fields: one of each shape, none a boss.
+
+## 2026-12-30 Rounds get harder slowly
+Round N needing N echoes made round 9 too hard for the player. Goals now rise to 25 at round 50 and stop; later rounds get harder through hazards and bosses. The bodies shrink as the goal grows, so a crowded field still leaves room, and hits need a real overlap (85 %). The daily and Endless keep radius 370 so their scores stay comparable.

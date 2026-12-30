@@ -26,7 +26,7 @@ import {
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starTimes } from '../logic/progress';
-import { goalFor, nextRound, roundSeed } from '../logic/rounds';
+import { goalFor, nextRound, radiusFor, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { beatsBest, packInputs, raceLead, unpackInputs } from '../logic/race';
 import { badgeReward, withBadgeRewards } from '../logic/cosmetics';
@@ -728,7 +728,7 @@ export class PlayScene extends Phaser.Scene {
     const startPower = this.powersOn && charges > 0 ? Phaser.Math.RND.pick([...START_POWERS]) : null;
     const hazards = hazardsFor(this.round, field);
     const boss = bossFor(this.round);
-    this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss });
+    this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss, radius: radiusFor(this.round) });
     this.rival = null;
     this.arena.setField(field);
     this.arena.setHazards(hazards);
@@ -777,7 +777,9 @@ export class PlayScene extends Phaser.Scene {
   private newRun(seed: number, options: RunOptions): Run {
     this.runSeed = seed;
     this.runOptions = options;
-    return createRun(seed, options);
+    const run = createRun(seed, options);
+    this.arena.setBodyRadius(run.radius);
+    return run;
   }
 
   /** Replays the attempt just played from its inputs (the rules are deterministic), at REPLAY_SPEED. */

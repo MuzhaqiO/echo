@@ -9,7 +9,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## Core loop
 - **Controls:** touch: a floating joystick appears under the thumb wherever it lands (faint resting sticks in both bottom corners show where), so the finger never covers the arena; its push sets the speed up to the cap (a small dead zone), and the base follows a thumb that slides past the rim. Mouse: relative drag, the dot copies the motion. Arrows/WASD move at the cap. Lifting stops the dot. Only the first finger counts; a press on a button is not a move.
-- **Rounds and loops:** a *loop* lasts from its start until you catch its spark (at most 480 ticks, 8 s) and leaves one ghost. A *round* is a level: round N starts from 0 (dot at (0, 0), no ghosts) and is cleared by catching the spark of the loop with N ghosts, so it takes N + 1 catches. Each round has its own sparks and its own field background.
+- **Rounds and loops:** a *loop* lasts from its start until you catch its spark (at most 480 ticks, 8 s) and leaves one ghost. A *round* is a level: round N starts from 0 (dot at (0, 0), no ghosts) and is cleared by catching the spark of the loop with its goal of ghosts, so it takes goal + 1 catches. Goals (`goalFor`): 1 to 5 in rounds 1 to 5, then slowly more, up to 25 at round 50 and no higher (6 in round 9, 10 in 17, 15 in 28, 20 in 39). The player and the ghosts share a radius by the goal (`radiusFor`, GOAL_RADII): very big (700) with 1 echo, 400 at 10, 345 at 15, 306 at 20, 278 at 25. A ghost hits only when the bodies overlap: closer than 85 % of the two radii (HIT_PERCENT); the daily and Endless keep radius 370. Each round has its own sparks and its own field background.
 - **Goal each loop:** catch this loop's spark within 480 ticks, and never touch a solid ghost.
 - **Fail state:** touching a solid ghost, or 480 ticks passing without the spark. A death retries the same round from 0 ghosts, unless the player spends a shield to revive on the spot (keeping every ghost).
 - **Score:** rounds keep their best stars (1 cleared, 2 cleared without a shield, 3 also within par spark ticks). Spark ticks: the sum over completed loops of the tick index (0 to 479) at which the spark was collected; lower is faster. The daily scores catches (loops survived).
@@ -25,7 +25,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - A run is seed + input log (one capped vector per tick). Replays and a future server re-simulate the same log. Rules use only integer `+ - * /`, `Math.floor`/`Math.trunc`, `Math.sqrt` and 32-bit integer ops; never `Math.random`, `Math.sin` or `Math.cos`.
 
 ## MVP features (at most 5)
-1. **Core loop:** circular arena, relative drag + keyboard control, mandatory spark per loop, ghosts replaying past loops, rounds cleared by surviving N ghosts, death retries the round, deterministic tick simulation.
+1. **Core loop:** circular arena, relative drag + keyboard control, mandatory spark per loop, ghosts replaying past loops, rounds cleared by surviving their goal of ghosts, death retries the round, deterministic tick simulation.
 2. **Progress and economy:** every round saved with its best stars, coins per clear, shields (free every 5 rounds, or bought) that revive on the spot, round select to replay any cleared round.
 3. **Game feel:** generated sounds, star-burst particles, "Quick!" and "Close!" pops, timer ring, hit-stop, shake and vibration on death.
 4. **Daily challenge:** one scored endless run a day on the UTC daily seed, no shields, a day streak; unscored practice on the same seed.
@@ -86,7 +86,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - A dashed ring marks where the next echo will appear (the start of this loop's path); there is none when that echo will be the hunter, or in the goal loop. The killer of a death is reported (`death.ghost`): it gets a red ring and its whole path flashes for 1.6 s; the title says "Caught by the hunter" when it was the hunter. While playing, faint dots show where each replaying ghost will be over the next second (every 6 ticks); the hunter has none. The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
 
 ## Progress and economy (numbers in config.ts)
-- **Stars:** by time (`starsFor`, `starTimes`): 1 for a clear, 2 for spark ticks <= 1.5x par, 3 for <= par, where par is 240 x (N + 1) in round N (4 s per catch). Using a shield caps it at 1. A round keeps its best. The clear banner shows your time, and above each star what it takes ("Clear", "< 18.0 s", "< 12.0 s"), earned ones in gold.
+- **Stars:** by time (`starsFor`, `starTimes`): 1 for a clear, 2 for spark ticks <= 1.5x par, 3 for <= par, where par is 240 x (goal + 1) (4 s per catch). Using a shield caps it at 1. A round keeps its best. The clear banner shows your time, and above each star what it takes ("Clear", "< 18.0 s", "< 12.0 s"), earned ones in gold.
 - **Intro:** just "Round N" (0.9 s), unless it is a boss round: its twist and the double coins (1.4 s). Anything else new is a one-time hint. Goals, the hunter and the like are explained once by the tutorial tips instead.
 - **Coins:** first clear of round N gives 10 + 2N, a replay clear 3; each newly earned star 5; each "Quick!" catch (under 90 ticks) and each "Close!" near miss 1. Daily: 1 per catch + 5 x min(streak, 7).
 - **Shields:** a free one on the first clear of rounds 5, 10, 15...; 60 coins in the shop; at most 9 held; not usable in the daily.
@@ -144,7 +144,7 @@ All live in `src/logic/config.ts`.
 | Trail length | 12 ticks | Shows direction without clutter |
 | Ghost opacity | 90 % newest, minus 3 % per round of age, minimum 35 % | Old ghosts fade but stay visible |
 | Timer warning | last 120 ticks, if spark not collected | Ring turns red |
-| Round goal | N ghosts in round N | One more catch each round |
+| Round goal | 1-5, then up to 25 at round 50 | Slow growth keeps later rounds fair (player feedback: round 9 with 9 echoes was too hard) |
 | Round intro banner | 900 ms, or 1 400 ms with news | Just the round number unless something is new; no ticks run |
 | Round clear banner | until a choice | Next round (Enter/Space), Menu (Esc) or Watch replay; ignores input for 250 ms; the next field fades in over 600 ms |
 | Death banner | until a choice | Use shield (if held), Retry or Menu; ignores input for 250 ms |

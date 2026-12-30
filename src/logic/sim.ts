@@ -9,6 +9,7 @@ import {
   REVIVE_GRACE_TICKS,
   REVIVE_LOOK_AHEAD_TICKS,
   DASH_SPEED,
+  HIT_PERCENT,
   RUSH_SPEED,
   SHRINK_MAX,
   SPARK_RADIUS,
@@ -81,6 +82,8 @@ export interface RunOptions {
   readonly powerStreak?: number;
   /** Endless mode's difficulty: the loop's length, the echoes' and the hunter's pace. Rounds leave it out. */
   readonly difficulty?: Difficulty;
+  /** The dot's and every ghost's radius (rounds: by their goal, src/logic/rounds.ts); DOT_RADIUS by default. */
+  readonly radius?: number;
 }
 
 export interface StepResult {
@@ -106,9 +109,6 @@ export interface StepResult {
   readonly teleported: boolean;
 }
 
-const GHOST_HIT_SQ = (DOT_RADIUS + GHOST_RADIUS) ** 2;
-const SPARK_PICKUP_SQ = (DOT_RADIUS + SPARK_RADIUS) ** 2;
-const NEAR_MISS_SQ = NEAR_MISS_DISTANCE ** 2;
 
 /** State of one run. Read it through the getters; only `step` changes it. */
 export class Run {
@@ -166,6 +166,13 @@ export class Run {
   readonly #hazards: readonly Hazard[];
   readonly #boss: Boss | null;
   readonly #difficulty: Difficulty | null;
+  /** The dot's and the ghosts' radius. */
+  readonly #radius: number;
+  readonly #radiusSet: boolean;
+  /** A ghost hits closer than this, centre to centre, squared: HIT_PERCENT of the drawn bodies touching. */
+  readonly #hitSq: number;
+  readonly #nearSq: number;
+  readonly #pickupSq: number;
   readonly #tune: DifficultyTune;
   /** Ticks to catch each star: ROUND_TICKS, unless the difficulty changes it. */
   readonly #loopTicks: number;
@@ -184,6 +191,14 @@ export class Run {
     options: RunOptions = {},
   ) {
     this.#difficulty = options.difficulty ?? null;
+    this.#radiusSet = options.radius !== undefined;
+    this.#radius = Math.max(1, Math.trunc(options.radius ?? DOT_RADIUS));
+    const hit = Math.trunc((this.#radius * 2 * HIT_PERCENT) / 100);
+    this.#hitSq = hit * hit;
+    // A near miss keeps the default's margin outside a hit.
+    const near = hit + NEAR_MISS_DISTANCE - DOT_RADIUS - GHOST_RADIUS;
+    this.#nearSq = near * near;
+    this.#pickupSq = (this.#radius + SPARK_RADIUS) ** 2;
     this.#tune = this.#difficulty === null ? NORMAL_TUNE : TUNES[this.#difficulty];
     this.#loopTicks = this.#tune.loopTicks;
     this.#path = new Int32Array(this.#loopTicks * 2);
@@ -196,14 +211,14 @@ export class Run {
     const field = this.#field;
     // A star inside a portal could never be reached.
     this.#sparkFor = this.#hazards.some((h) => h.kind === 'portal')
-      ? (loop) => clearOfPortals(this.#hazards, sparkFor(loop), SPARK_RADIUS + DOT_RADIUS + 300, (p) => insideField(field, p.x, p.y, SPARK_RADIUS))
+      ? (loop) => clearOfPortals(this.#hazards, sparkFor(loop), SPARK_RADIUS + this.#radius + 300, (p) => insideField(field, p.x, p.y, SPARK_RADIUS))
       : sparkFor;
     this.#boss = options.boss ?? null;
     this.#powerStreak = Math.max(1, Math.trunc(options.powerStreak ?? POWER_STREAK));
     if (this.#boss === 'shrink') {
       // Stars sit inside the walls' last line, or they could not be reached late in a loop.
       const placed = this.#sparkFor;
-      this.#sparkFor = (loop) => pullInside(field, placed(loop), SHRINK_MAX + SPARK_RADIUS + DOT_RADIUS);
+      this.#sparkFor = (loop) => pullInside(field, placed(loop), SHRINK_MAX + SPARK_RADIUS + this.#radius);
     }
     this.#spark = this.#sparkFor(1);
     this.#drift = driftFor(seed, 1);
@@ -373,6 +388,11 @@ export class Run {
     return this.#difficulty;
   }
 
+  /** The dot's and the ghosts' radius. */
+  get radius(): number {
+    return this.#radius;
+  }
+
   /** Ticks to catch each star. */
   get loopTicks(): number {
     return this.#loopTicks;
@@ -439,7 +459,7 @@ export class Run {
     if (move.x !== 0 || move.y !== 0) this.#lastMove = move;
     // Dash: full speed and more, the way it is steered (or last went).
     const steer = power === 'dash' ? dashMove(move.x !== 0 || move.y !== 0 ? move : this.#lastMove) : move;
-    const moved = moveInField(this.#field, this.#dot, hazardMove(this.#hazards, this.#dot, steer));
+    const moved = moveInField(this.#field, this.#dot, hazardMove(this.#hazards, this.#dot, steer), this.#radius);
     let teleported = false;
     const zone = this.#hazards.length === 0 ? null : hazardAt(this.#hazards, moved);
     if (zone?.kind === 'portal') {
@@ -464,13 +484,13 @@ export class Run {
     // Ghost walk: ghosts pass through the dot.
     const contact = graced || power === 'phase' ? NONE : this.#touchGhosts(tick);
     const nearMiss = contact === NEAR;
-    const pickup = power === 'magnet' ? SPARK_PICKUP_SQ * MAGNET_REACH * MAGNET_REACH : SPARK_PICKUP_SQ;
+    const pickup = power === 'magnet' ? this.#pickupSq * MAGNET_REACH * MAGNET_REACH : this.#pickupSq;
     if (this.#boss === 'drift') {
-      const drifted = driftStep(this.#field, this.#spark, this.#drift, SPARK_RADIUS + DOT_RADIUS);
+      const drifted = driftStep(this.#field, this.#spark, this.#drift, SPARK_RADIUS + this.#radius);
       this.#spark = drifted.at;
       this.#drift = drifted.drift;
     }
-    const caughtByEdge = this.#boss === 'shrink' && !graced && !insideField(this.#field, this.#dot.x, this.#dot.y, DOT_RADIUS + shrinkInset(tick));
+    const caughtByEdge = this.#boss === 'shrink' && !graced && !insideField(this.#field, this.#dot.x, this.#dot.y, this.#radius + shrinkInset(tick));
     if (contact >= 0) {
       this.#death = { cause: 'ghost', loop, tick, ghost: contact };
     } else if (caughtByEdge) {
@@ -571,6 +591,8 @@ export class Run {
       add(this.#chaserPos.y);
     }
     add(this.#loopStart);
+    // Likewise runs at the default size.
+    if (this.#radiusSet) add(this.#radius);
     // Likewise runs outside endless mode.
     if (this.#difficulty !== null) add(DIFFICULTIES.indexOf(this.#difficulty) + 1);
     // Likewise ordinary rounds.
@@ -634,8 +656,8 @@ export class Run {
       const dx = x - gx;
       const dy = y - gy;
       const distSq = dx * dx + dy * dy;
-      if (distSq < GHOST_HIT_SQ) return i;
-      if (distSq < NEAR_MISS_SQ && this.#nearMissed[i] === 0) {
+      if (distSq < this.#hitSq) return i;
+      if (distSq < this.#nearSq && this.#nearMissed[i] === 0) {
         this.#nearMissed[i] = 1;
         near = true;
       }
@@ -686,10 +708,10 @@ export class Run {
     const still = this.#windows.length > 0 && ghostsStill(this.#windows, this.#loopStart + tick);
     if (!still && this.ghostSolid(chaser, tick)) {
       const speed = hazardSpeed(this.#hazards, this.#chaserPos, Math.trunc((chaserSpeed(this.#ghosts.length) * this.#tune.chaserPercent) / 100));
-      this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#chaseGoal(tick), speed);
+      this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#chaseGoal(tick), speed, this.#radius);
       // A pad carries the hunter its way too.
       const push = padPushAt(this.#hazards, this.#chaserPos);
-      if (push) this.#chaserPos = moveInField(this.#field, this.#chaserPos, push, DOT_RADIUS);
+      if (push) this.#chaserPos = moveInField(this.#field, this.#chaserPos, push, this.#radius);
     }
     this.#trail[tick * 2] = this.#chaserPos.x;
     this.#trail[tick * 2 + 1] = this.#chaserPos.y;

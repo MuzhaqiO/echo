@@ -69,13 +69,13 @@ export function chaseTarget(shape: FieldShape, from: Vec, target: Vec): Vec {
  * edges. When the edge blocks it fully, it tries a quarter turn left, then right, so it does not
  * stick on a wall.
  */
-export function chaseStep(shape: FieldShape, from: Vec, target: Vec, speed: number): Vec {
+export function chaseStep(shape: FieldShape, from: Vec, target: Vec, speed: number, inset: number = DOT_RADIUS): Vec {
   const aim = chaseTarget(shape, from, target);
   const toward = limitLength({ x: aim.x - from.x, y: aim.y - from.y }, speed);
-  const moved = moveInField(shape, from, toward, DOT_RADIUS);
+  const moved = moveInField(shape, from, toward, inset);
   if (moved.x !== from.x || moved.y !== from.y || (toward.x === 0 && toward.y === 0)) return moved;
   for (const turn of [{ x: -toward.y, y: toward.x }, { x: toward.y, y: -toward.x }]) {
-    const sideways = moveInField(shape, from, turn, DOT_RADIUS);
+    const sideways = moveInField(shape, from, turn, inset);
     if (sideways.x !== from.x || sideways.y !== from.y) return sideways;
   }
   return from;

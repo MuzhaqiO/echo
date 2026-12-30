@@ -130,11 +130,11 @@ describe('death and pickup', () => {
         const result = step(run, input);
         return result?.nearMiss ? [result.tick] : [];
       });
-    // 770 from the ghost: within 1 250 from tick 20 on, when it turns solid; once only.
+    // 770 from the ghost: within 1 139 (a hit at 629, plus the near-miss margin) from tick 20 on, when it turns solid; once only.
     expect(near(repeat(STILL, 21))).toEqual([20]);
     // Away while it walks right to its path end (tick 46: a new pass), then back with it as it
-    // walks home: 1 320 apart until it stands at the origin (tick 53), within 1 250 at tick 54.
-    expect(near([...repeat(RIGHT, 12), ...repeat(STILL, 14), ...repeat(LEFT, 10), ...repeat(STILL, 11)])).toEqual([54]);
+    // walks home: 1 320 apart until it stands at the origin (tick 53), within 1 139 at tick 55.
+    expect(near([...repeat(RIGHT, 12), ...repeat(STILL, 14), ...repeat(LEFT, 10), ...repeat(STILL, 11)])).toEqual([55]);
     expect(run.alive).toBe(true);
     // Walking into it is a hit, not a near miss.
     const hit = withGhostAtOrigin();
@@ -222,20 +222,36 @@ describe('death and pickup', () => {
     expect(simulate(1, [STILL, STILL], undefined, [1])).toMatchObject({ valid: false, reason: 'revive while alive' });
   });
 
-  it('uses a strict 740 radius for ghosts', () => {
+  it('hits at 85 % of the two 370 radii: closer than 629', () => {
     const at = (x: number): boolean => {
       const run = withGhostAtOrigin();
       play(run, [LEFT, { x: x - 660, y: 0 }, ...repeat(STILL, 20)]);
       return run.alive;
     };
-    expect(at(740)).toBe(true);
-    expect(at(739)).toBe(false);
+    expect(at(629)).toBe(true);
+    expect(at(628)).toBe(false);
+  });
+
+  it("scales the hit with the run's radius, and counts it in the checksum", () => {
+    const at = (x: number): Run => {
+      const run = createRun(1, { ...sparks({ x: 2_500, y: 0 }, { x: -8_000, y: 0 }), radius: 700 });
+      play(run, [...repeat(STILL, 40), ...repeat(RIGHT, 13)]);
+      expect([run.loop, run.dot.x, run.radius]).toEqual([2, 1_430, 700]);
+      play(run, [LEFT, { x: x - 1_320, y: 0 }, ...repeat(STILL, 20)]);
+      return run;
+    };
+    // 85 % of 700 + 700.
+    expect(at(1_190).alive).toBe(true);
+    expect(at(1_189).alive).toBe(false);
+    const plain = createRun(1);
+    const sized = createRun(1, { radius: DOT_RADIUS });
+    expect(sized.checksum()).not.toBe(plain.checksum());
   });
 
   it('checks ghosts before the spark', () => {
-    // The loop 2 spark sits on the ghost: in reach (791 to 681) only on tick 20, when the ghost turns solid.
-    const run = withGhostAtOrigin(sparks({ x: 1_500, y: 0 }, ORIGIN));
-    play(run, [{ x: 21, y: 0 }, ...repeat(STILL, 19), LEFT]);
+    // The loop 2 spark sits by the ghost: in reach (900 to 760) only on tick 20, when the ghost turns solid (560 away).
+    const run = withGhostAtOrigin(sparks({ x: 1_500, y: 0 }, { x: -200, y: 0 }));
+    play(run, [{ x: -100, y: 0 }, ...repeat(STILL, 19), LEFT]);
     expect(run.death).toEqual({ cause: 'ghost', loop: 2, tick: 20, ghost: 0 });
     expect(run.ghostCount).toBe(1);
   });

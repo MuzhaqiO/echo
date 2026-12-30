@@ -12,6 +12,16 @@ export const START_X = 0;
 export const START_Y = 0;
 export const DOT_RADIUS = 370;
 export const GHOST_RADIUS = 370;
+/** Round goals: round N needs N echoes up to this round, then they rise slowly to GOAL_MAX at GOAL_MAX_ROUND. */
+export const GOAL_EASY_ROUNDS = 5;
+export const GOAL_MAX = 25;
+export const GOAL_MAX_ROUND = 50;
+/** A round's body radius by its goal (index goal - 1): very big at first, smaller as the echoes grow in number. */
+export const GOAL_RADII: readonly number[] = [
+  700, 640, 590, 550, 515, 485, 460, 440, 420, 400, 388, 376, 365, 355, 345, 336, 328, 320, 313, 306, 300, 294, 288, 283, 278,
+];
+/** A ghost hits when the bodies overlap: closer than this share of the two radii, centre to centre (a little forgiving). */
+export const HIT_PERCENT = 85;
 export const SPARK_RADIUS = 420;
 /** Longest input vector per tick, in units. */
 export const SPEED_CAP = 140;

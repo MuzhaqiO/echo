@@ -1,4 +1,5 @@
 // Saved round progress: best stars per round, coins and shields (docs/GDD.md "Progress and economy").
+import { goalFor } from './rounds';
 import {
   COINS_PER_NEW_STAR,
   FIRST_CLEAR_COINS,
@@ -47,9 +48,9 @@ export interface Clear {
   readonly bonusCoins?: number;
 }
 
-/** Most spark ticks for 3 stars in a round: round N takes N + 1 catches. */
+/** Most spark ticks for 3 stars in a round: PAR_TICKS_PER_CATCH for each of its goal + 1 catches. */
 export function parTicks(round: number): number {
-  return PAR_TICKS_PER_CATCH * (round + 1);
+  return PAR_TICKS_PER_CATCH * (goalFor(round) + 1);
 }
 
 /** Most spark ticks for each star of a round: none for the first (any clear), 1.5x par for the second, par for the third. */

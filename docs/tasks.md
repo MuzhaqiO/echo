@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T59: Gentler rounds: slower goals, sizes by goal, forgiving hits
+Status: done
+Files: src/logic/rounds.ts, src/logic/config.ts, src/logic/sim.ts, src/logic/chaser.ts, src/logic/progress.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/rounds.test.ts, tests/unit/sim.test.ts
+Depends: T58
+Acceptance:
+- Goals: rounds 1-5 need 1-5 echoes, then +1 about every 2 rounds to 25 at round 50, capped there.
+- The player and the ghosts are very big in the first rounds and shrink as the goal grows (10, 15, 20, 25 echoes each smaller).
+- A hit needs the bodies to overlap (85 % of the radii); the 3-star time follows the goal.
+Notes: Player feedback (2026-12-30): "I can barely pass level 9 myself."
+
 ## T58: Portals on the long winding fields
 Status: done
 Files: src/logic/hazards.ts, src/logic/endless.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/hazards.test.ts, tests/unit/endless.test.ts

@@ -9,7 +9,6 @@ import {
   GHOST_BOB_FRACTION,
   GHOST_DRAW_SCALE,
   GHOST_PHASE_IN_ALPHA,
-  GHOST_RADIUS,
   GHOST_SOLID_ALPHA,
   HINT_ALPHA,
   HUD_BAND_PX,
@@ -144,6 +143,10 @@ export class Arena {
   private centerY = 0;
   private radius = 0;
   private readonly spark: Phaser.GameObjects.Image;
+  /** The dot's and the ghosts' radius in arena units (the run's: smaller in rounds with many echoes). */
+  private bodyRadius = DOT_RADIUS;
+  private lastWidth = 0;
+  private lastHeight = 0;
   private readonly player: PlayerLook;
   /** The worn trail (a trail cosmetic's id), or none. */
   private readonly trail: string | null;
@@ -209,13 +212,15 @@ export class Arena {
 
   /** Fits the arena into the screen below the HUD band. */
   layout(width: number, height: number): void {
+    this.lastWidth = width;
+    this.lastHeight = height;
     const free = Math.max(0, height - HUD_BAND_PX);
     // The wide field box fills the height, unless the width runs out first.
     this.radius = (Math.min((width * ARENA_RADIUS) / FIELD_HALF_W, free) * ARENA_SCREEN_FRACTION) / 2;
     this.centerX = width / 2;
     this.centerY = HUD_BAND_PX + free / 2;
-    this.playerPx = this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE);
-    const ghostPx = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
+    this.playerPx = this.ghostSizePx(this.bodyRadius * DOT_DRAW_SCALE);
+    const ghostPx = this.ghostSizePx(this.bodyRadius * GHOST_DRAW_SCALE);
     for (const ghost of this.ghosts) ghost.setDisplaySize(ghostPx, ghostPx);
     this.rival.setDisplaySize(this.playerPx, this.playerPx);
     this.layoutTimer();
@@ -313,6 +318,13 @@ export class Arena {
     this.poppedAt = timeMs;
   }
 
+  /** The run's body radius: the player and the ghosts are drawn at it. */
+  setBodyRadius(radius: number): void {
+    if (radius === this.bodyRadius) return;
+    this.bodyRadius = radius;
+    this.layout(this.lastWidth, this.lastHeight);
+  }
+
   /** Screen position of a point in arena units. */
   screenX(at: Vec): number {
     return this.placeX(at);
@@ -357,7 +369,7 @@ export class Arena {
     }
 
     while (this.ghosts.length < view.ghosts.length) {
-      const size = this.ghostSizePx(GHOST_RADIUS * GHOST_DRAW_SCALE);
+      const size = this.ghostSizePx(this.bodyRadius * GHOST_DRAW_SCALE);
       this.ghosts.push(this.scene.add.image(0, 0, GHOST_TEXTURE).setDisplaySize(size, size).setTint(this.ghostTint));
     }
     this.drawSpawns(view.spawns);
@@ -368,7 +380,7 @@ export class Arena {
     this.drawDash(view.power === 'dash', x, this.placeY(view.dot));
     const powerTint = view.power === 'freeze' ? FREEZE_TINT : view.power === 'slow' ? SLOW_TINT : null;
     // Frozen ghosts don't even bob.
-    const bobPx = view.power === 'freeze' ? 0 : this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
+    const bobPx = view.power === 'freeze' ? 0 : this.toPx(this.bodyRadius * GHOST_DRAW_SCALE) * GHOST_BOB_FRACTION;
     for (let i = 0; i < this.ghosts.length; i++) {
       const image = this.ghosts[i]!; // i is below the length
       const position = view.ghosts[i];
@@ -443,14 +455,14 @@ export class Arena {
 
   /** The magnet's reach around the player: stars inside it are caught. */
   private drawMagnet(dot: Vec, timeMs: number): void {
-    const radius = this.toPx((DOT_RADIUS + SPARK_RADIUS) * MAGNET_REACH);
+    const radius = this.toPx((this.bodyRadius + SPARK_RADIUS) * MAGNET_REACH);
     const pulse = 0.3 + 0.15 * Math.sin(timeMs * 0.01);
     this.marks.fillStyle(MAGNET_COLOR, pulse * 0.35).fillCircle(this.placeX(dot), this.placeY(dot), radius);
     this.marks.lineStyle(2.5, MAGNET_COLOR, pulse + 0.3).strokeCircle(this.placeX(dot), this.placeY(dot), radius);
   }
 
   private drawHints(dots: readonly HintDot[], count: number): void {
-    const radius = Math.max(2, this.toPx(GHOST_RADIUS) * 0.28);
+    const radius = Math.max(2, this.toPx(this.bodyRadius) * 0.28);
     for (let i = 0; i < count; i++) {
       const dot = dots[i];
       if (!dot) break;
@@ -467,7 +479,7 @@ export class Arena {
     }
     const fade = 1 - killedMs / KILLER_PATH_MS;
     this.marks.lineJoin('round');
-    const width = Math.max(3, this.toPx(GHOST_RADIUS) * 0.45);
+    const width = Math.max(3, this.toPx(this.bodyRadius) * 0.45);
     this.marks.lineStyle(width * 1.8, KILLER_EDGE_COLOR, 0.5 * fade).strokePoints(this.killerLine, false, false);
     this.marks.lineStyle(width, colour(KILLER_COLOR), 0.9 * fade).strokePoints(this.killerLine, false, false);
     this.marks.lineJoin();
@@ -475,7 +487,7 @@ export class Arena {
 
   /** A bright ring around the ghost that caught the player. */
   private drawKillerRing(x: number, y: number, timeMs: number): void {
-    const radius = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * 1.3;
+    const radius = this.toPx(this.bodyRadius * GHOST_DRAW_SCALE) * 1.3;
     const beat = 0.5 + 0.5 * Math.abs(Math.sin(timeMs * 0.01));
     const width = Math.max(3, radius * 0.22);
     this.marks.lineStyle(width * 1.8, KILLER_EDGE_COLOR, 0.8).strokeCircle(x, y, radius * (1 + 0.2 * beat));
@@ -484,7 +496,7 @@ export class Arena {
 
   /** A red ring under the chaser, pulsing while it can kill. */
   private drawHunterRing(x: number, y: number, solid: boolean, timeMs: number): void {
-    const radius = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * 0.8;
+    const radius = this.toPx(this.bodyRadius * GHOST_DRAW_SCALE) * 0.8;
     const beat = solid ? 0.5 + 0.5 * Math.abs(Math.sin(timeMs * 0.008)) : 0.3;
     const ring = radius * (1 + 0.15 * beat);
     this.marks.lineStyle(Math.max(2, radius * 0.22), colour(CHASER_RING_COLOR), 0.35 + 0.45 * beat).strokeCircle(x, y, ring);
@@ -500,7 +512,7 @@ export class Arena {
   /** A dashed ring where each replaying ghost starts its path. */
   private drawSpawns(spawns: readonly Vec[]): void {
     const g = this.marks.clear();
-    const radius = this.toPx(GHOST_RADIUS * GHOST_DRAW_SCALE) * 0.75;
+    const radius = this.toPx(this.bodyRadius * GHOST_DRAW_SCALE) * 0.75;
     const dash = Math.PI / SPAWN_MARK_DASHES;
     g.lineStyle(Math.max(1.5, radius * 0.14), SPAWN_MARK_COLOR, SPAWN_MARK_ALPHA);
     for (const spawn of spawns) {

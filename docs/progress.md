@@ -50,3 +50,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T56 Accessibility options
 2026-12-30 T57 Trails and badge rewards
 2026-12-30 T58 Portals on the long winding fields
+2026-12-30 T59 Gentler rounds: slower goals, sizes by goal, forgiving hits
