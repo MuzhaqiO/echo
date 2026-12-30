@@ -1,5 +1,6 @@
-// The floating touch joystick: where its base sits and the move a stick offset gives.
-import { SPEED_CAP, STICK_DEAD_PERCENT } from './config';
+// The touch joystick: fixed in a bottom corner, steered by a thumb on its half of the screen,
+// and the move a stick offset gives.
+import { SPEED_CAP, STICK_CORNER_GAP_PX, STICK_DEAD_PERCENT } from './config';
 import { capInput, type Vec } from './vec';
 
 /**
@@ -13,6 +14,17 @@ export function stickVector(offsetPx: Vec, radiusPx: number): Vec {
   const push = Math.min(1, (length - dead) / (radiusPx - dead));
   const scale = (push * SPEED_CAP) / length;
   return capInput({ x: Math.round(offsetPx.x * scale) + 0, y: Math.round(offsetPx.y * scale) + 0 });
+}
+
+/** Where the fixed stick's centre sits: the bottom left corner, or the bottom right with `onRight`. */
+export function stickBase(width: number, height: number, radiusPx: number, onRight: boolean): Vec {
+  const inset = radiusPx + STICK_CORNER_GAP_PX;
+  return { x: onRight ? Math.max(inset, width - inset) : inset, y: Math.max(inset, height - inset) };
+}
+
+/** A touch at screen x steers the stick: it is on the stick's half of the screen. */
+export function onStickSide(x: number, width: number, onRight: boolean): boolean {
+  return onRight ? x >= width / 2 : x < width / 2;
 }
 
 /** The base after the finger moves to `finger`: it is dragged along when the finger goes past the rim. */

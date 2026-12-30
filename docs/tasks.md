@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T86: Fixed joystick, powers on the other side
+Status: done
+Files: src/logic/stick.ts, src/logic/config.ts, src/objects/Controls.ts, src/objects/Joystick.ts, src/objects/PowerButton.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/logic/tutorial.ts, tests/unit/stick.test.ts
+Depends: T85
+Acceptance:
+- On touch screens the joystick is fixed in the bottom left corner and steered from the left half; the power button is on the right; a touch on the right half doesn't steer.
+- Settings' "Joystick on right" swaps them; it fits at 844x390 and 360x640, and the power button clears the pause button on short screens.
+
 ## T85: End-of-round buttons on short screens
 Status: done
 Files: src/objects/Hud.ts, src/scenes/PlayScene.ts

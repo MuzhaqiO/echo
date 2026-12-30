@@ -1,7 +1,8 @@
-// Reads the arrows/WASD, a floating joystick under the first finger, and mouse drags: one input vector per tick.
+// Reads the arrows/WASD, the fixed touch joystick (a thumb on its half of the screen) and mouse drags:
+// one input vector per tick.
 import Phaser from 'phaser';
 import { STICK_RADIUS_PX } from '../logic/config';
-import { followBase, stickVector } from '../logic/stick';
+import { onStickSide, stickBase, stickVector } from '../logic/stick';
 import { keyVector, splitDrag } from '../logic/ticker';
 import type { MutableVec, Vec } from '../logic/vec';
 
@@ -30,7 +31,11 @@ export class Controls {
   private readonly scene: Phaser.Scene;
 
   // The input and keyboard plugins drop these listeners and keys when the scene shuts down.
-  constructor(scene: Phaser.Scene) {
+  constructor(
+    scene: Phaser.Scene,
+    /** The joystick sits on the right (Settings: "Joystick on right"); else on the left. */
+    private readonly stickOnRight = false,
+  ) {
     this.scene = scene;
     const keyboard = scene.input.keyboard;
     if (keyboard) {
@@ -76,17 +81,19 @@ export class Controls {
   private onDown(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]): void {
     // A press on a button (the pause button) is not a move.
     if (this.pointerId !== null || over.length > 0) return;
+    const { width, height } = this.scene.scale;
+    // A thumb on the other half (the power button's) doesn't steer.
+    if (pointer.wasTouch && !onStickSide(pointer.x, width, this.stickOnRight)) return;
     this.pointerId = pointer.id;
     this.released = false;
     this.lastX = pointer.x;
     this.lastY = pointer.y;
     if (pointer.wasTouch) {
-      // The base appears under the thumb, kept whole on the screen.
-      const { width, height } = this.scene.scale;
-      const r = STICK_RADIUS_PX;
+      // The stick stays in its corner: the thumb's offset from it steers.
+      const base = stickBase(width, height, STICK_RADIUS_PX, this.stickOnRight);
       this.stick.active = true;
-      this.stick.base.x = Phaser.Math.Clamp(pointer.x, r, Math.max(r, width - r));
-      this.stick.base.y = Phaser.Math.Clamp(pointer.y, r, Math.max(r, height - r));
+      this.stick.base.x = base.x;
+      this.stick.base.y = base.y;
       this.stick.knob.x = pointer.x;
       this.stick.knob.y = pointer.y;
     }
@@ -100,9 +107,6 @@ export class Controls {
       return;
     }
     if (this.stick.active) {
-      const base = followBase(this.stick.base, pointer, STICK_RADIUS_PX);
-      this.stick.base.x = base.x;
-      this.stick.base.y = base.y;
       this.stick.knob.x = pointer.x;
       this.stick.knob.y = pointer.y;
       return;

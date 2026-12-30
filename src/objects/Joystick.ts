@@ -1,11 +1,11 @@
-// Draws the floating touch joystick, and faint resting sticks in both bottom corners on touch screens.
+// Draws the touch joystick, fixed in its bottom corner: faint while no thumb is on it.
 import Phaser from 'phaser';
 import { STICK_RADIUS_PX } from '../logic/config';
+import { stickBase } from '../logic/stick';
 import type { StickView } from './Controls';
 
 const DEPTH = 40;
 const KNOB_RADIUS = 26;
-const CORNER_GAP = 26;
 
 export class Joystick {
   private readonly g: Phaser.GameObjects.Graphics;
@@ -14,8 +14,8 @@ export class Joystick {
     this.g = scene.add.graphics().setDepth(DEPTH).setScrollFactor(0);
   }
 
-  /** `resting`: show where a thumb can go (touch screens, while playing, no stick held). */
-  draw(stick: StickView, resting: boolean, width: number, height: number): void {
+  /** `resting`: show where the stick is (touch screens, while playing, no thumb on it). */
+  draw(stick: StickView, resting: boolean, width: number, height: number, onRight: boolean): void {
     const g = this.g;
     g.clear();
     if (stick.active) {
@@ -28,11 +28,9 @@ export class Joystick {
       return;
     }
     if (!resting) return;
-    const y = height - STICK_RADIUS_PX - CORNER_GAP;
-    for (const x of [STICK_RADIUS_PX + CORNER_GAP, width - STICK_RADIUS_PX - CORNER_GAP]) {
-      this.ring(x, y, 0.2);
-      this.knob(x, y, 0.22);
-    }
+    const base = stickBase(width, height, STICK_RADIUS_PX, onRight);
+    this.ring(base.x, base.y, 0.3);
+    this.knob(base.x, base.y, 0.32);
   }
 
   private ring(x: number, y: number, alpha: number): void {

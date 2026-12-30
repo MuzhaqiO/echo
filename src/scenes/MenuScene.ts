@@ -67,7 +67,7 @@ type HelpIcon = 'player' | 'star' | 'echo' | 'clock' | 'hunter' | 'power' | 'shi
 const HELP_ROWS = 4;
 const HELP_PAGES: readonly (readonly { readonly icon: HelpIcon; readonly text: string }[])[] = [
   [
-    { icon: 'player', text: 'This is you. Hold anywhere and drag to steer, or use the arrow keys.' },
+    { icon: 'player', text: 'This is you. Steer with the joystick in the bottom corner, the arrow keys or a mouse drag.' },
     { icon: 'star', text: 'Catch the star. Each catch starts a new loop.' },
     { icon: 'echo', text: 'Each loop leaves an echo that replays your path. Never touch an echo!' },
     { icon: 'clock', text: 'The ring round the field is your time. Clear the round by surviving its goal of echoes.' },
@@ -524,7 +524,7 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.panelObjects.push(down, up, volume);
     toggle('vibration', 'Vibration', 3);
-    toggle('leftHanded', 'Left-handed', 4);
+    toggle('leftHanded', 'Joystick on right', 4);
     toggle('colourBlind', 'Colour-blind', 5);
     toggle('reducedMotion', 'Reduced motion', 6);
     toggle('bigText', 'Bigger text', 7);

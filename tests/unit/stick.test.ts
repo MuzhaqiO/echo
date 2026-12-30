@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPEED_CAP } from '../../src/logic/config';
-import { followBase, stickVector } from '../../src/logic/stick';
+import { followBase, onStickSide, stickBase, stickVector } from '../../src/logic/stick';
 
 describe('stickVector', () => {
   it('is still inside the dead zone', () => {
@@ -28,5 +28,21 @@ describe('followBase', () => {
   });
   it('is pulled so the finger sits on the rim', () => {
     expect(followBase({ x: 100, y: 100 }, { x: 300, y: 100 }, 64)).toEqual({ x: 236, y: 100 });
+  });
+});
+
+describe('fixed stick', () => {
+  it('sits in the bottom corner of its side', () => {
+    expect(stickBase(800, 400, 62, false)).toEqual({ x: 88, y: 312 });
+    expect(stickBase(800, 400, 62, true)).toEqual({ x: 712, y: 312 });
+    // A tiny screen keeps it whole.
+    expect(stickBase(100, 100, 62, true)).toEqual({ x: 88, y: 88 });
+  });
+  it('is steered from its half of the screen only', () => {
+    expect(onStickSide(10, 800, false)).toBe(true);
+    expect(onStickSide(399, 800, false)).toBe(true);
+    expect(onStickSide(400, 800, false)).toBe(false);
+    expect(onStickSide(400, 800, true)).toBe(true);
+    expect(onStickSide(10, 800, true)).toBe(false);
   });
 });

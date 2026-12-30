@@ -283,7 +283,8 @@ export class PlayScene extends Phaser.Scene {
     this.ticker = new Ticker();
     this.backdrop = new Backdrop(this);
     this.arena = new Arena(this, this.store.save.progress.equipped);
-    this.controls = new Controls(this);
+    // Settings: "Joystick on right" (saved as leftHanded) puts the stick on the right and the power button on the left.
+    this.controls = new Controls(this, this.store.save.settings.leftHanded);
     this.joystick = new Joystick(this);
     this.powerButton = new PowerButton(this, this.sys.game.device.input.touch, () => this.usePower());
     this.hud = new Hud(this);
@@ -1285,7 +1286,7 @@ export class PlayScene extends Phaser.Scene {
     view.killedMs = this.time.now - this.killedAt;
     this.fillHints(last);
     const steering = this.phase === 'playing' || this.phase === 'intro';
-    if (steering) this.joystick.draw(this.controls.stick, this.sys.game.device.input.touch, this.scale.width, this.scale.height);
+    if (steering) this.joystick.draw(this.controls.stick, this.sys.game.device.input.touch, this.scale.width, this.scale.height, this.store.save.settings.leftHanded);
     else this.joystick.hide();
     const active = run.over ? null : run.activePower;
     view.power = active?.power ?? null;

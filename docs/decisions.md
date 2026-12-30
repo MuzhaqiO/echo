@@ -42,3 +42,6 @@ Round N needing N echoes made round 9 too hard for the player. Goals now rise to
 
 ## 2026-12-30 Accounts on Firebase, local first
 Echo moves to Firebase: Hosting serves it, Authentication signs players in (anonymous guests now; email later links to the same account, keeping its id and progress) and Firestore keeps one private document per player, users/{uid}. The device's save stays the one played: the account's copy is read once at start, the newer copy wins (never an empty one over progress), and changes are written 4 s after the last one and when the page is hidden. The save is stored as a JSON string because Firestore forbids nested arrays. Profiles are private for now: rules let each player read and write only their own. Firebase loads lazily, and without a project configured the game saves on the device only, as before.
+
+## 2026-12-30 A fixed joystick on one side
+The floating joystick (under the thumb anywhere) becomes a fixed one in a bottom corner, steered from its half of the screen, with the power button on the other side. Reason: user request after playing on a phone; fixed controls are easier to find by feel. "Left-handed" becomes "Joystick on right", which swaps the sides; it keeps the saved key, so players who had it on keep the power button on the left.

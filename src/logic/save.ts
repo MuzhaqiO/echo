@@ -44,7 +44,7 @@ export interface Settings {
   readonly reducedMotion: boolean;
   /** HUD, banner and button text 1.25x. */
   readonly bigText: boolean;
-  /** The power button on the left in landscape, for the left thumb. */
+  /** Settings' "Joystick on right": the stick on the right and the power button on the left (the old name stays in saves). */
   readonly leftHanded: boolean;
 }
 

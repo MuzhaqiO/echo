@@ -1,14 +1,12 @@
 // The superpower button: streak pips while earning, the held power ready to tap, and the time left while it runs.
 import Phaser from 'phaser';
-import { POWER_STREAK, STICK_RADIUS_PX } from '../logic/config';
+import { POWER_STREAK } from '../logic/config';
 import type { Power } from '../logic/powers';
 import { FONT, STROKE } from './Hud';
 
 const DEPTH = 30;
 const RADIUS = 34;
 const PIP_GAP = 12;
-/** The resting joystick's top above the bottom edge: its diameter plus its gap (Joystick.ts). */
-const CORNER_CLEARANCE = STICK_RADIUS_PX * 2 + 26 + 8;
 
 export const POWER_NAMES: Record<Power, string> = { freeze: 'Freeze', phase: 'Ghost walk', slow: 'Slow-mo', magnet: 'Magnet', dash: 'Dash', decoy: 'Decoy' };
 export const POWER_COLORS: Record<Power, number> = { freeze: 0x5fd4ff, phase: 0xb98cff, slow: 0x7c8cff, magnet: 0xffc93c, dash: 0xff8a3d, decoy: 0x7dff9a };
@@ -44,16 +42,18 @@ export class PowerButton {
     this.hit.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPress);
   }
 
-  /** Bottom middle in portrait, right side in landscape (left with `leftHanded`): clear of the arena and the thumb corners. */
-  layout(width: number, height: number, fieldHalfWidthPx: number, leftHanded = false): void {
+  /** On the side away from the joystick: the right, or the left with `onLeft` (Settings: "Joystick on right"). */
+  layout(width: number, height: number, fieldHalfWidthPx: number, onLeft = false): void {
     const landscape = width > height;
     const side = (width - fieldHalfWidthPx * 2) / 2;
     // Beside the field when it fits there; else in the bottom right corner, where fields curve away.
     const beside = side >= RADIUS * 2 + 24;
     const fromEdge = beside ? side / 2 : RADIUS + 14;
-    this.x = !landscape ? width / 2 : leftHanded ? fromEdge : width - fromEdge;
-    // In landscape, above the resting stick in the corner (its top is CORNER_CLEARANCE up), label included.
-    this.y = !landscape ? height - RADIUS - 46 : beside ? Math.min(height / 2 + 40, height - CORNER_CLEARANCE - RADIUS - 30) : height - RADIUS - 28;
+    // Upright, in the bottom corner across from the stick.
+    const edge = landscape ? fromEdge : RADIUS + 14;
+    this.x = onLeft ? edge : width - edge;
+    // The stick is across the screen, so this side's corner is free: low, within thumb reach, label included.
+    this.y = !landscape ? height - RADIUS - 46 : beside ? Math.min(height / 2 + 40, height - RADIUS - 30) : height - RADIUS - 28;
     this.hit.setPosition(this.x, this.y);
     this.label.setPosition(this.x, this.y + RADIUS + 6);
   }
