@@ -42,7 +42,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - The intro says "Round N · Boss!" and the twist; beating it pays double coins ("Boss round N beaten!"). A death by the walls reads "The walls closed in" and counts in the stats. Revive grace also holds off the walls.
 
 ## Field hazards
-- Placed by hand per shape (src/logic/hazards.ts): speed pads from round 7 (move x1.6), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first round of each says so in its intro. The daily's field gets the hazards of its field round (7 and 8 have pads).
+- Placed by hand per shape (src/logic/hazards.ts): pads from round 7 (each pushes one way, 130 units a tick, picked per round and pad from 8 directions and drawn as sliding arrows: more than top speed, so walking against one is pushed back slowly and running with it reaches 200; the hunter is carried too), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first round of each says so in its intro. The daily's field gets the hazards of its field round (7 and 8 have pads).
 - Echoes replay through them as recorded. The hunter is sped up and slowed too, but walks past portals. A portal jump makes the replaying echo harmless around it, like a revive's. Stars are kept clear of portals so they can always be reached.
 
 ## Superpowers

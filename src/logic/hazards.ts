@@ -1,10 +1,12 @@
 // Field hazards from later rounds: speed pads, mud and portal pairs, placed by hand per shape.
-import { HAZARDS_FROM, MUD_SPEED, PAD_SPEED, PORTAL_RADIUS, PAD_RADIUS, MUD_RADIUS } from './config';
+import { HAZARDS_FROM, MUD_RADIUS, MUD_SPEED, PAD_MAX_SPEED, PAD_PUSH, PAD_RADIUS, PORTAL_RADIUS } from './config';
 import type { FieldShape } from './fields';
-import type { Vec } from './vec';
+import { limitLength, type Vec } from './vec';
 
 export type Hazard =
-  | { readonly kind: 'pad' | 'mud'; readonly x: number; readonly y: number; readonly r: number }
+  /** A pad pushes by `push` (units a tick) whatever is on it. */
+  | { readonly kind: 'pad'; readonly x: number; readonly y: number; readonly r: number; readonly push: Vec }
+  | { readonly kind: 'mud'; readonly x: number; readonly y: number; readonly r: number }
   /** One end of a portal pair: stepping in comes out at `to`. `pair` tells the pairs apart. */
   | { readonly kind: 'portal'; readonly x: number; readonly y: number; readonly r: number; readonly to: Vec; readonly pair: number };
 
@@ -72,6 +74,27 @@ const LAYOUTS: Record<FieldShape, Layout> = {
   },
 };
 
+const DIAGONAL = Math.round(PAD_PUSH * 0.7071);
+/** The eight ways a pad can push, as integers. */
+export const PAD_PUSHES: readonly Vec[] = [
+  { x: PAD_PUSH, y: 0 },
+  { x: DIAGONAL, y: DIAGONAL },
+  { x: 0, y: PAD_PUSH },
+  { x: -DIAGONAL, y: DIAGONAL },
+  { x: -PAD_PUSH, y: 0 },
+  { x: -DIAGONAL, y: -DIAGONAL },
+  { x: 0, y: -PAD_PUSH },
+  { x: DIAGONAL, y: -DIAGONAL },
+];
+
+/** The way a round's `index`-th pad pushes: a hash of both, so it looks random but is the same every try. */
+export function padPush(round: number, index: number): Vec {
+  let h = Math.imul(round ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(index + 1, 0x85ebca77);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h = (h ^ (h >>> 16)) >>> 0;
+  return PAD_PUSHES[h % PAD_PUSHES.length] ?? { x: PAD_PUSH, y: 0 };
+}
+
 /** The layout turned by `quarters` quarter turns (exact on integers). */
 function turn(layout: Layout, quarters: number): Layout {
   const rotate = (v: Vec): Vec => {
@@ -91,7 +114,7 @@ export function hazardsFor(round: number, shape: FieldShape): Hazard[] {
   const layout = LAYOUTS[shape];
   const [padsFrom = Infinity, mudFrom = Infinity, portalsFrom = Infinity] = HAZARDS_FROM;
   const out: Hazard[] = [];
-  if (round >= padsFrom) for (const p of layout.pads) out.push({ kind: 'pad', x: p.x, y: p.y, r: PAD_RADIUS });
+  if (round >= padsFrom) layout.pads.forEach((p, i) => out.push({ kind: 'pad', x: p.x, y: p.y, r: PAD_RADIUS, push: padPush(round, i) }));
   if (round >= mudFrom) for (const p of layout.mud) out.push({ kind: 'mud', x: p.x, y: p.y, r: MUD_RADIUS });
   if (round >= portalsFrom) {
     layout.portals.forEach(([a, b], pair) => {
@@ -112,20 +135,30 @@ export function hazardAt(hazards: readonly Hazard[], p: Vec): Hazard | null {
   return null;
 }
 
-/** One tick of movement `move` started at `at`: faster on a pad, slower in mud. Integer math. */
+/**
+ * One tick of movement `move` started at `at`: a pad adds its push (so going against it is pushed
+ * back, going with it is fast, up to PAD_MAX_SPEED); mud slows it. Integer math.
+ */
 export function hazardMove(hazards: readonly Hazard[], at: Vec, move: Vec): Vec {
   const h = hazards.length === 0 ? null : hazardAt(hazards, at);
   if (!h || h.kind === 'portal') return move;
-  const [num, den] = h.kind === 'pad' ? PAD_SPEED : MUD_SPEED;
+  if (h.kind === 'pad') return limitLength({ x: move.x + h.push.x, y: move.y + h.push.y }, PAD_MAX_SPEED);
+  const [num, den] = MUD_SPEED;
   return { x: Math.trunc((move.x * num) / den) + 0, y: Math.trunc((move.y * num) / den) + 0 };
 }
 
-/** A speed scaled like hazardMove, for the hunter. */
+/** The hunter's speed at `at`: slower in mud (pads push it instead, with hazardMove). */
 export function hazardSpeed(hazards: readonly Hazard[], at: Vec, speed: number): number {
   const h = hazards.length === 0 ? null : hazardAt(hazards, at);
-  if (!h || h.kind === 'portal') return speed;
-  const [num, den] = h.kind === 'pad' ? PAD_SPEED : MUD_SPEED;
+  if (h?.kind !== 'mud') return speed;
+  const [num, den] = MUD_SPEED;
   return Math.trunc((speed * num) / den);
+}
+
+/** The push of the pad under `at`, if any. */
+export function padPushAt(hazards: readonly Hazard[], at: Vec): Vec | null {
+  const h = hazards.length === 0 ? null : hazardAt(hazards, at);
+  return h?.kind === 'pad' ? h.push : null;
 }
 
 /**

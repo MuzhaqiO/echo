@@ -145,7 +145,10 @@ export const PAD_RADIUS = 1_100;
 export const MUD_RADIUS = 1_400;
 export const PORTAL_RADIUS = 800;
 /** Movement on a pad and in mud, as a fraction [numerator, denominator]. */
-export const PAD_SPEED: readonly [number, number] = [8, 5];
+/** A pad pushes everything on it this many units a tick its way: more than SPEED_CAP, so walking against it loses ground. */
+export const PAD_PUSH = 130;
+/** The fastest anything moves on a pad, running with the push. */
+export const PAD_MAX_SPEED = 200;
 export const MUD_SPEED: readonly [number, number] = [1, 2];
 
 /** Every this many rounds is a boss round (src/logic/boss.ts), cleared for BOSS_COIN_MULTIPLIER times the coins. */

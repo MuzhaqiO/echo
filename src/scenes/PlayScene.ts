@@ -96,7 +96,7 @@ const BOSS_LINES: Record<Boss, string> = {
 /** The intro line announcing a hazard on the first round it appears. */
 function newHazardLine(round: number): string {
   const [pads, mud, portals] = HAZARDS_FROM;
-  if (round === pads) return 'New: speed pads make you faster\n';
+  if (round === pads) return 'New: pads push you the way their arrows point\n';
   if (round === mud) return 'New: mud slows you down\n';
   if (round === portals) return 'New: portals send you to their twin\n';
   return '';

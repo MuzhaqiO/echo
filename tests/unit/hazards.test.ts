@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_RADIUS } from '../../src/logic/config';
+import { DOT_RADIUS, PAD_MAX_SPEED } from '../../src/logic/config';
 import { FIELD_ORDER, fieldStart, insideField } from '../../src/logic/fields';
-import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, hazardsFor } from '../../src/logic/hazards';
+import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, hazardsFor, PAD_PUSHES, padPush } from '../../src/logic/hazards';
 
 describe('hazardsFor', () => {
   it('has none before round 7, then pads, then mud from 13 and portals from 19', () => {
@@ -32,16 +32,36 @@ describe('hazardsFor', () => {
   });
 });
 
+describe('pad directions', () => {
+  it('are the same every try and spread over all eight ways across rounds', () => {
+    expect(padPush(7, 0)).toEqual(padPush(7, 0));
+    const seen = new Set<string>();
+    for (let round = 7; round < 60; round++) for (const i of [0, 1]) seen.add(JSON.stringify(padPush(round, i)));
+    expect(seen.size).toBe(PAD_PUSHES.length);
+  });
+  it('point each pad of a round on its own, not all one way', () => {
+    const differ = Array.from({ length: 40 }, (_, k) => k + 7).filter((r) => JSON.stringify(padPush(r, 0)) !== JSON.stringify(padPush(r, 1)));
+    expect(differ.length).toBeGreaterThan(25);
+  });
+});
+
 describe('hazard effects', () => {
   const hazards = hazardsFor(19, 'circle');
   const pad = hazards.find((h) => h.kind === 'pad');
   const mud = hazards.find((h) => h.kind === 'mud');
-  it('speeds a move up on a pad and slows it in mud', () => {
-    if (!pad || !mud) throw new Error('missing hazards');
-    expect(hazardMove(hazards, pad, { x: 110, y: 0 })).toEqual({ x: 176, y: 0 });
+  it('pushes a move its own way on a pad and slows it in mud', () => {
+    if (!pad || !mud || pad.kind !== 'pad') throw new Error('missing hazards');
+    const { push } = pad;
+    // Standing still: carried at the push. Against it: pushed back. With it: fast, but capped.
+    expect(hazardMove(hazards, pad, { x: 0, y: 0 })).toEqual(push);
+    const against = hazardMove(hazards, pad, { x: -Math.trunc((push.x * 110) / 130), y: -Math.trunc((push.y * 110) / 130) });
+    expect(against.x * push.x + against.y * push.y).toBeGreaterThan(0);
+    const along = hazardMove(hazards, pad, { x: Math.trunc((push.x * 110) / 130), y: Math.trunc((push.y * 110) / 130) });
+    expect(Math.hypot(along.x, along.y)).toBeLessThanOrEqual(PAD_MAX_SPEED);
+    expect(Math.hypot(along.x, along.y)).toBeGreaterThan(190);
     expect(hazardMove(hazards, mud, { x: -110, y: 55 })).toEqual({ x: -55, y: 27 });
     expect(hazardMove(hazards, { x: 0, y: 0 }, { x: 110, y: 0 })).toEqual({ x: 110, y: 0 });
-    expect([hazardSpeed(hazards, pad, 77), hazardSpeed(hazards, mud, 77)]).toEqual([123, 38]);
+    expect([hazardSpeed(hazards, pad, 77), hazardSpeed(hazards, mud, 77)]).toEqual([77, 38]);
     expect(hazardAt(hazards, { x: 0, y: 0 })).toBeNull();
   });
   it('pushes a star out of a portal, staying in the field', () => {

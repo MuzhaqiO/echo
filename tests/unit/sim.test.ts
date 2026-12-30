@@ -466,10 +466,17 @@ describe('hazards', () => {
     { kind: 'portal', x: -5_000, y: 0, r: 800, to: { x: 2_000, y: 0 }, pair: 0 },
   ];
 
-  it('speeds the dot up on a pad and slows it in mud', () => {
-    const run = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [{ kind: 'pad', x: 0, y: 0, r: 1_000 }] });
+  it('pushes the dot its way on a pad, back against it, and slows it in mud', () => {
+    const pad = { kind: 'pad', x: 0, y: 0, r: 1_000, push: { x: 130, y: 0 } } as const;
+    const run = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [pad] });
     step(run, RIGHT);
-    expect(run.dot).toEqual({ x: 176, y: 0 });
+    expect(run.dot).toEqual({ x: 200, y: 0 });
+    const back = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [pad] });
+    step(back, { x: -110, y: 0 });
+    expect(back.dot).toEqual({ x: 20, y: 0 });
+    const still = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [pad] });
+    step(still, { x: 0, y: 0 });
+    expect(still.dot).toEqual({ x: 130, y: 0 });
     const slow = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [{ kind: 'mud', x: 0, y: 0, r: 1_000 }] });
     step(slow, RIGHT);
     expect(slow.dot).toEqual({ x: 55, y: 0 });

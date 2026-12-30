@@ -26,3 +26,4 @@ One line per decision: date, decision, reason.
 - 2026-12-29: Phones must play sideways via a cover plus pause, not fullscreen and an orientation lock: browsers allow the lock only in fullscreen (never on iOS), and a surprise fullscreen is jarring. The installed app asks for landscape in its manifest.
 - 2026-12-29: Power upgrades and charges apply to rounds only, so the shared daily stays the same for everyone. A charge is spent only when its power is used, so retries don't waste it.
 - 2026-12-29: The replay re-simulates the attempt from its inputs instead of recording positions: the sim is deterministic, so it costs nothing to keep and is exact.
+- 2026-12-30: Pads push (add a vector) instead of scaling speed: the push (130) beats top speed (110) so going against one is pushed back, as asked; the direction is hashed from round and pad index so retries and replays match.

@@ -186,15 +186,22 @@ export class Arena {
       if (h.kind === 'pad') {
         g.fillStyle(PAD_COLOR, 0.28).fillCircle(x, y, r);
         g.lineStyle(Math.max(2, r * 0.08), PAD_COLOR, 0.85).strokeCircle(x, y, r);
-        // Chevrons sliding outward: faster here.
-        const w = r * 0.32;
+        // Chevrons sliding the way the pad pushes.
+        const length = Math.hypot(h.push.x, h.push.y) || 1;
+        const ux = h.push.x / length;
+        const uy = h.push.y / length;
+        // A point `along` the push and `across` it, from the centre.
+        const px = (along: number, across: number): number => x + ux * along - uy * across;
+        const py = (along: number, across: number): number => y + uy * along + ux * across;
+        const w = r * 0.36;
         for (let k = 0; k < 3; k++) {
           const t = ((timeMs / 700 + k / 3) % 1) * 2 - 1;
-          g.lineStyle(Math.max(2, r * 0.07), 0xffffff, 0.75 * (1 - Math.abs(t)));
+          const c = t * r * 0.5;
+          g.lineStyle(Math.max(3, r * 0.1), 0xffffff, 0.3 + 0.65 * (1 - Math.abs(t)));
           g.beginPath();
-          g.moveTo(x + t * r * 0.55 - w * 0.4, y - w);
-          g.lineTo(x + t * r * 0.55 + w * 0.4, y);
-          g.lineTo(x + t * r * 0.55 - w * 0.4, y + w);
+          g.moveTo(px(c - w * 0.4, -w), py(c - w * 0.4, -w));
+          g.lineTo(px(c + w * 0.4, 0), py(c + w * 0.4, 0));
+          g.lineTo(px(c - w * 0.4, w), py(c - w * 0.4, w));
           g.strokePath();
         }
       } else if (h.kind === 'mud') {

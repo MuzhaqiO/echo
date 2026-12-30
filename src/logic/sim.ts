@@ -33,7 +33,7 @@ import {
 } from './powers';
 import { FIELD_ORDER, fieldStart, insideField, moveInField, type FieldShape } from './fields';
 import { BOSS_ORDER, driftFor, driftStep, pullInside, shrinkInset, type Boss } from './boss';
-import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, type Hazard } from './hazards';
+import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, padPushAt, type Hazard } from './hazards';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
 import { capInput, distanceSq, type MutableVec, type Vec } from './vec';
@@ -547,6 +547,7 @@ export class Run {
     // Likewise runs without hazards.
     if (this.#hazards.length > 0) {
       add(this.#hazards.length);
+      for (const h of this.#hazards) if (h.kind === 'pad') add(h.push.x * 7 + h.push.y);
       add(this.#portalLock ? 1 : 0);
     }
     // Likewise runs that never earned a power.
@@ -640,6 +641,9 @@ export class Run {
     if (!still && this.ghostSolid(chaser, tick)) {
       const speed = hazardSpeed(this.#hazards, this.#chaserPos, chaserSpeed(this.#ghosts.length));
       this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#dot, speed);
+      // A pad carries the hunter its way too.
+      const push = padPushAt(this.#hazards, this.#chaserPos);
+      if (push) this.#chaserPos = moveInField(this.#field, this.#chaserPos, push, DOT_RADIUS);
     }
     this.#trail[tick * 2] = this.#chaserPos.x;
     this.#trail[tick * 2 + 1] = this.#chaserPos.y;

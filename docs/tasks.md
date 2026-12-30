@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T46: Pads push one way
+Status: done
+Files: src/logic/hazards.ts, src/logic/sim.ts, src/logic/config.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/hazards.test.ts, tests/unit/sim.test.ts
+Depends: T43
+Acceptance:
+- Each pad has its own push direction (one of 8), the same on every try of a round, varying across rounds and between a round's pads.
+- On a pad the move gets the push added: standing still is carried at PAD_PUSH, walking against it goes backwards, with it is capped at PAD_MAX_SPEED. The hunter is carried too; mud still slows.
+- The chevrons point and slide the way the pad pushes.
+Notes: Player feedback (2026-12-30): pads pointed right but sped you up in every direction.
+
 ## T45: Replay of your run
 Status: done
 Files: src/scenes/PlayScene.ts, src/logic/config.ts, src/global.d.ts
