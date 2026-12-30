@@ -153,6 +153,21 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T84: Deploy to Firebase Hosting
+Status: todo (needs the Firebase project and its GitHub secret)
+Files: .github/workflows/deploy.yml, .firebaserc, src/online/firebaseConfig.ts, CLAUDE.md
+Depends: T83
+Acceptance:
+- src/online/firebaseConfig.ts holds the project's web config; guests sync online on the dev server.
+- A push to main runs the tests, then deploys dist/ to the project's web.app site; GitHub Pages is turned off.
+
+## T83: Firebase project files
+Status: done
+Files: firebase.json, firestore.rules
+Depends: T82
+Acceptance:
+- firebase.json serves dist/ (index.html, sw.js and the manifest uncached, hashed assets cached a year) and points at firestore.rules, so `firebase deploy` works from the repo.
+
 ## T82: Profile panel
 Status: done
 Files: src/scenes/MenuScene.ts, src/logic/account.ts

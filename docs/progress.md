@@ -74,3 +74,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T80 Guest accounts and cloud save
 2026-12-30 T81 Welcome panel
 2026-12-30 T82 Profile panel
+2026-12-30 T83 Firebase project files
