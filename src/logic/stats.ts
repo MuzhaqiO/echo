@@ -22,9 +22,10 @@ export const COUNT_KEYS = [
   'endlessRuns',
   'fieldCoins',
   'allCoinRounds',
+  'weeklyRuns',
 ] as const;
 /** Bests: each keeps the highest value seen. */
-export const BEST_KEYS = ['mostEchoes', 'bestDailyStreak', 'bestCatchStreak'] as const;
+export const BEST_KEYS = ['mostEchoes', 'bestDailyStreak', 'bestCatchStreak', 'bestWeekly'] as const;
 
 export type CountKey = (typeof COUNT_KEYS)[number];
 export type BestKey = (typeof BEST_KEYS)[number];

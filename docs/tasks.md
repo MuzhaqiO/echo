@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T72: Weekly challenge
+Status: done
+Files: src/logic/weekly.ts, src/logic/config.ts, src/logic/save.ts, src/logic/stats.ts, src/logic/achievements.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/weekly.test.ts, tests/unit/achievements.test.ts
+Depends: T71
+Acceptance:
+- A Weekly button opens a panel with this week's twist, best, tries and time left; Play starts the week's run, the same on every try.
+- The week's best is kept and resets with a new week; a badge for 10 stars in one weekly try.
+- The menu fits at 960x540 and 360x640.
+
 ## T71: Gentle new hazards: ice and wind
 Status: done
 Files: src/logic/hazards.ts, src/logic/config.ts, src/logic/sim.ts, src/logic/tutorial.ts, src/objects/Arena.ts, tests/unit/hazards.test.ts, tests/unit/tutorial.test.ts

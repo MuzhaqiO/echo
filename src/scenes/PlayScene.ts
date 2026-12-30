@@ -33,7 +33,8 @@ import { addCoins, applyClear, nextUnplayedRound, spendShield, starsOf, starTime
 import { claimChapters } from '../logic/chapters';
 import { allCoinsCollected } from '../logic/coins';
 import { goalFor, nextRound, radiusFor, roundSeed } from '../logic/rounds';
-import { dailySeed, dayKey } from '../logic/seed';
+import { dailySeed, dayKey, weekKey } from '../logic/seed';
+import { recordWeekly, weeklyBest, weeklySetup } from '../logic/weekly';
 import { beatsBest, packInputs, raceLead, unpackInputs } from '../logic/race';
 import { badgeReward, withBadgeRewards } from '../logic/cosmetics';
 import { endlessCoins, endlessHazards, endlessRound, isDifficulty, recordEndless, type Difficulty, type Modifier } from '../logic/endless';
@@ -78,13 +79,13 @@ const JUMP_SQ = (SPEED_CAP * 2) ** 2;
 export interface PlayData {
   readonly round?: number;
   /** 'daily' plays today's scored try if it is still to play, otherwise unscored practice. */
-  readonly mode?: 'rounds' | 'daily' | 'endless';
+  readonly mode?: 'rounds' | 'daily' | 'endless' | 'weekly';
   /** Endless mode's difficulty (normal by default). */
   readonly difficulty?: Difficulty;
 }
 
 /** rounds: the campaign; daily: today's scored endless try; practice: the same run, unscored; endless: random fields, no goal. */
-type Mode = 'rounds' | 'daily' | 'practice' | 'endless';
+type Mode = 'rounds' | 'daily' | 'practice' | 'endless' | 'weekly';
 
 const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const MODIFIER_NAMES: Record<Modifier, string> = { mirror: 'Mirror', dark: 'Lights out', rush: 'Rush' };
@@ -189,6 +190,8 @@ export class PlayScene extends Phaser.Scene {
   /** Endless mode's difficulty, and the modifiers of the run under way. */
   private difficulty: Difficulty = 'normal';
   private modifiers: readonly Modifier[] = [];
+  /** The weekly challenge's week ("YYYY-Www"), fixed when the try starts. */
+  private week = '';
   /** Race your best: today's best daily try, re-simulated a tick for each of the player's. */
   private rival: Rival | null = null;
   private nextButton!: Button;
@@ -260,7 +263,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   init(data: PlayData): void {
-    this.mode = data.mode === 'daily' ? 'daily' : data.mode === 'endless' ? 'endless' : 'rounds';
+    this.mode = data.mode === 'daily' ? 'daily' : data.mode === 'endless' ? 'endless' : data.mode === 'weekly' ? 'weekly' : 'rounds';
     this.difficulty = isDifficulty(data.difficulty) ? data.difficulty : 'normal';
     this.askedRound = data.round !== undefined && Number.isInteger(data.round) && data.round >= 1 ? data.round : null;
   }
@@ -303,6 +306,7 @@ export class PlayScene extends Phaser.Scene {
     this.layout(this.scale.width, this.scale.height);
     if (this.mode === 'rounds') this.startRound();
     else if (this.mode === 'endless') this.startEndless();
+    else if (this.mode === 'weekly') this.startWeekly();
     else this.startDaily();
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.askSkip, this);
@@ -518,6 +522,8 @@ export class PlayScene extends Phaser.Scene {
         this.deathBanner = [title, `Round ${this.round}${coins > 0 ? `  ·  ${coinText(coins)}` : ''}`];
       } else if (this.mode === 'endless') {
         this.deathBanner = [title, this.endEndless()];
+      } else if (this.mode === 'weekly') {
+        this.deathBanner = [title, this.endWeekly()];
       } else {
         this.deathBanner = [title, this.endDaily(byHunter ? 'hunter' : caught ? 'echo' : 'time')];
       }
@@ -715,6 +721,55 @@ export class PlayScene extends Phaser.Scene {
     this.enter('intro', ROUND_INTRO_MS);
     this.hud.banner(...this.introBanner);
     this.publishState();
+  }
+
+  /**
+   * The weekly challenge: this week's field, hazards, twist and seed, the same on every try. No
+   * goal, no shields: every star adds an echo until you die; the week's best is kept.
+   */
+  private startWeekly(): void {
+    this.powersOn = true;
+    this.week = weekKey(new Date());
+    const setup = weeklySetup(this.week);
+    const shape = fieldFor(setup.round);
+    const hazards = hazardsFor(setup.round, shape);
+    const { powerLevels } = this.store.save.progress;
+    this.run = this.newRun(setup.seed, { field: shape, hazards, powerLevels, boss: setup.twist, fieldCoins: true });
+    this.rival = null;
+    this.stat('weeklyRuns');
+    this.arena.setField(shape);
+    this.arena.setHazards(hazards);
+    this.previousDot = this.run.dot;
+    this.view.ghosts.length = 0;
+    this.clearKiller();
+    this.hint.hide();
+    this.waitForMove = false;
+    this.bonusCoins = 0;
+    this.shieldsUsed = 0;
+    this.deathBanner = null;
+    this.catchTicks.length = 0;
+    this.dailyResult = null;
+    this.showChoice(false);
+    this.backdrop.show(setup.round, 0, shape);
+    this.arena.setGhostTint(themeFor(setup.round).ghostTint);
+    const best = weeklyBest(this.store.save.weekly, this.week);
+    this.introBanner = ['Weekly challenge', `${BOSS_LINES[setup.twist]}\n${best > 0 ? `Best this week ${best}` : 'Every star adds an echo. Same field all week.'}`];
+    this.enter('intro', ROUND_INTRO_MS);
+    this.hud.banner(...this.introBanner);
+    this.publishState();
+  }
+
+  /** Ends a weekly try: saves the week's best and the coins; returns the banner line. */
+  private endWeekly(): string {
+    const catches = this.run.loopsSurvived;
+    const coins = endlessCoins(catches, 'normal') + this.bonusCoins;
+    this.bonusCoins = 0;
+    const newBest = catches > weeklyBest(this.store.save.weekly, this.week);
+    this.store.update((save) => ({ ...save, weekly: recordWeekly(save.weekly, this.week, catches), progress: addCoins(save.progress, coins) }));
+    this.bestStat('bestWeekly', catches);
+    this.awardBadges();
+    const best = weeklyBest(this.store.save.weekly, this.week);
+    return `${catches} ${catches === 1 ? 'catch' : 'catches'}  ·  best this week ${best}\n${newBest && catches > 0 ? 'New best!  ' : ''}${coinText(coins)}`;
   }
 
   /** Ends an endless run: saves the best and the coins; returns the banner line. */
@@ -946,6 +1001,7 @@ export class PlayScene extends Phaser.Scene {
     // Leaving the scored daily try ends it with the catches so far.
     if (this.mode === 'daily' && this.run.alive) this.endDaily(null);
     else if (this.mode === 'endless' && this.run.alive) this.endEndless();
+    else if (this.mode === 'weekly' && this.run.alive) this.endWeekly();
     else if (this.mode === 'rounds') this.payBonus();
     this.scene.start('Menu');
   }
@@ -976,6 +1032,7 @@ export class PlayScene extends Phaser.Scene {
       const best = this.store.save.endless.best[this.difficulty];
       return `${this.run.loopsSurvived} caught  ·  best ${best}`;
     }
+    if (this.mode === 'weekly') return `${this.run.loopsSurvived} caught  ·  best this week ${weeklyBest(this.store.save.weekly, this.week)}`;
     if (this.mode !== 'rounds') return '';
     const goal = goalFor(this.round);
     const [, two, three] = starTimes(this.round);
@@ -1035,6 +1092,9 @@ export class PlayScene extends Phaser.Scene {
       // A run cut short from the pause still counts.
       if (this.run.alive) this.endEndless();
       this.startEndless();
+    } else if (this.mode === 'weekly') {
+      if (this.run.alive) this.endWeekly();
+      this.startWeekly();
     } else {
       this.mode = 'practice';
       this.startDaily();
@@ -1179,6 +1239,10 @@ export class PlayScene extends Phaser.Scene {
       // Narrow screens drop the word, to keep clear of the title.
       const catches = best > 0 && this.scale.width < 520 ? `${run.loopsSurvived}` : `Catches ${run.loopsSurvived}`;
       this.hud.show(`Endless · ${DIFFICULTY_NAMES[this.difficulty]}`, best > 0 ? `${catches}  ·  best ${best}` : catches);
+    } else if (this.mode === 'weekly') {
+      const best = weeklyBest(this.store.save.weekly, this.week);
+      const catches = best > 0 && this.scale.width < 520 ? `${run.loopsSurvived}` : `Catches ${run.loopsSurvived}`;
+      this.hud.show('Weekly', best > 0 ? `${catches}  ·  best ${best}` : catches);
     } else {
       // Racing: the best try's catches at this tick, and whether you're ahead.
       const rival = this.rival;

@@ -3,11 +3,13 @@ import { setAccess } from '../objects/access';
 import { markSeen, nextHint } from '../logic/tutorial';
 import { DIFFICULTIES, MODIFIERS, toggleModifier, type Difficulty, type Modifier } from '../logic/endless';
 import Phaser from 'phaser';
+import type { Boss } from '../logic/boss';
+import { msUntilNextWeek, weeklyBest, weeklySetup } from '../logic/weekly';
 import { chapterOf, chapterRounds, chapterStars, claimChapters } from '../logic/chapters';
 import { CHAPTER_REWARD, CHAPTER_ROUNDS, CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, MODIFIER_COIN_PERCENT, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
 import { POWERS, powerTicks, type Power } from '../logic/powers';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
-import { dayKey } from '../logic/seed';
+import { dayKey, weekKey } from '../logic/seed';
 import { isUnlocked, nextUnplayedRound, starsOf, totalStars } from '../logic/progress';
 import { badgeReward, buyCosmetic, COSMETICS, equip, isOwned, takeOff, type Cosmetic, type CosmeticKind } from '../logic/cosmetics';
 import { drawTrailPreview } from '../objects/trails';
@@ -28,7 +30,7 @@ import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
-type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly';
 /** What the menu starts with. */
 interface MenuData {
   readonly panel?: Panel;
@@ -54,6 +56,22 @@ const POWER_ROW_PX = 54;
 
 /** The Rounds / Endless / Shop row: each button's width. */
 const ROW3_PX = 100;
+/** The Daily and Weekly buttons, side by side. */
+const DAILY_PX = 182;
+const WEEKLY_PX = 100;
+const WEEKLY_TWIST_NAMES: Record<Boss, string> = {
+  drift: 'the star drifts',
+  shrink: 'the walls close in',
+  rush: 'rushing echoes',
+  dark: 'lights out',
+  reverse: 'echoes in reverse',
+};
+
+/** "3d 5h", or the hours and minutes under a day. */
+function formatDays(ms: number): string {
+  const hours = Math.floor(ms / 3_600_000);
+  return hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : formatWait(ms);
+}
 const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const MODIFIER_NAMES: Record<Modifier, string> = { mirror: 'Mirror', dark: 'Lights out', rush: 'Rush' };
 const MODIFIER_LINE = 'Mirror swaps left and right. Lights out: you see\nonly near you. Rush: echoes move 1.5x faster.';
@@ -79,6 +97,7 @@ export class MenuScene extends Phaser.Scene {
   private rounds!: Button;
   private shop!: Button;
   private daily!: Button;
+  private weekly!: Button;
   private endless!: Button;
   private settingsButton!: Button;
   private statsButton!: Button;
@@ -133,7 +152,8 @@ export class MenuScene extends Phaser.Scene {
     this.rounds = new Button(this, 'Rounds', { width: ROW3_PX, height: 58, color: 0x4caf50, fontPx: 20 }, () => this.open('rounds'));
     this.endless = new Button(this, 'Endless', { width: ROW3_PX, height: 58, color: 0xd6453d, fontPx: 20 }, () => this.open('endless'));
     this.shop = new Button(this, 'Shop', { width: ROW3_PX, height: 58, color: 0x3d8bff, fontPx: 20 }, () => this.open('shop'));
-    this.daily = new Button(this, '', { width: 270, height: 58, color: 0x9c5bd6, fontPx: 20 }, () =>
+    this.weekly = new Button(this, 'Weekly', { width: WEEKLY_PX, height: 58, color: 0x2e9e8f, fontPx: 20 }, () => this.open('weekly'));
+    this.daily = new Button(this, '', { width: DAILY_PX, height: 58, color: 0x9c5bd6, fontPx: 20 }, () =>
       this.scene.start('Play', { mode: 'daily' } satisfies PlayData),
     );
     this.missions = new Button(this, '', { width: 130, height: 50, color: 0xe08a1e, fontPx: 18 }, () => this.open('missions'));
@@ -174,8 +194,8 @@ export class MenuScene extends Phaser.Scene {
     const today = dayKey(now);
     const { daily } = this.store.save;
     const streak = currentStreak(daily, today);
-    if (canPlayScored(daily, today)) return streak > 0 ? `Daily  ·  streak ${streak}` : 'Daily challenge';
-    return `Daily done  ·  next in ${formatWait(msUntilUtcMidnight(now))}`;
+    if (canPlayScored(daily, today)) return streak > 0 ? `Daily  ·  streak ${streak}` : 'Daily';
+    return `Daily done  ·  ${formatWait(msUntilUtcMidnight(now))}`;
   }
 
   private onResize(size: Phaser.Structs.Size): void {
@@ -280,6 +300,32 @@ export class MenuScene extends Phaser.Scene {
     for (const b of toggles) b.matchLabelScale(toggleScale);
     const about2 = this.add.text(width / 2, modsY + 74, MODIFIER_LINE, small).setOrigin(0.5);
     this.panelObjects.push(...toggles, about2);
+  }
+
+  /** The weekly challenge: this week's twist, the best and tries so far, the time left, and Play. */
+  private buildWeekly(): void {
+    const { width } = this.scale;
+    const panelHeight = 380;
+    const { top } = this.frame('Weekly challenge', panelHeight);
+    const now = new Date();
+    const week = weekKey(now);
+    const setup = weeklySetup(week);
+    const { weekly } = this.store.save;
+    const best = weeklyBest(weekly, week);
+    const tries = weekly.week === week ? weekly.tries : 0;
+    const style = { ...TEXT, fontSize: '16px', strokeThickness: 3, align: 'center' };
+    const small = { ...TEXT, fontSize: '14px', fontStyle: 'normal', strokeThickness: 3, align: 'center' };
+    const lines = [
+      this.add.text(width / 2, top + 76, `This week: ${WEEKLY_TWIST_NAMES[setup.twist]}`, { ...style, fontSize: '20px', color: '#ffe36b' }).setOrigin(0.5),
+      this.add.text(width / 2, top + 112, 'Same field and stars all week. Every star\nadds an echo: how many can you catch?', small).setOrigin(0.5),
+      this.add.text(width / 2, top + 158, best > 0 ? `Best this week ${best}  ·  ${tries} ${tries === 1 ? 'try' : 'tries'}` : 'No tries yet this week', style).setOrigin(0.5),
+      this.add.text(width / 2, top + 186, `New challenge in ${formatDays(msUntilNextWeek(now))}`, small).setOrigin(0.5),
+    ];
+    const play = new Button(this, 'Play', { width: 200, height: 54, color: 0x2e9e8f, fontPx: 22 }, () =>
+      this.scene.start('Play', { mode: 'weekly' } satisfies PlayData),
+    );
+    play.setPosition(width / 2, top + 250);
+    this.panelObjects.push(...lines, play);
   }
 
   private buildMissions(): void {
@@ -419,7 +465,10 @@ export class MenuScene extends Phaser.Scene {
     this.rounds.setPosition(cx - ROW3_PX - 8, cy - 30);
     this.endless.setPosition(cx, cy - 30);
     this.shop.setPosition(cx + ROW3_PX + 8, cy - 30);
-    this.daily.setPosition(cx, cy + 44);
+    // Daily and Weekly side by side, centred as a pair.
+    const pair = DAILY_PX + 8 + WEEKLY_PX;
+    this.daily.setPosition(cx - pair / 2 + DAILY_PX / 2, cy + 44);
+    this.weekly.setPosition(cx + pair / 2 - WEEKLY_PX / 2, cy + 44);
     this.missions.setPosition(cx - 72, cy + 110);
     this.badgesButton.setPosition(cx + 72, cy + 110);
     // Panels are built for one screen size.
@@ -449,7 +498,7 @@ export class MenuScene extends Phaser.Scene {
       this.shopTab = 'shields';
     }
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.missions, this.badgesButton, this.settingsButton, this.statsButton];
+    const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.weekly, this.missions, this.badgesButton, this.settingsButton, this.statsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
@@ -458,6 +507,7 @@ export class MenuScene extends Phaser.Scene {
     else if (panel === 'stats') this.buildStats();
     else if (panel === 'badges') this.buildBadges();
     else if (panel === 'endless') this.buildEndless();
+    else if (panel === 'weekly') this.buildWeekly();
     if (panel !== 'none') this.fitPanel();
     this.refresh();
   }

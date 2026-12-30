@@ -63,3 +63,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T69 Field coins stay put
 2026-12-30 T70 Collect-all bonus
 2026-12-30 T71 Gentle new hazards: ice and wind
+2026-12-30 T72 Weekly challenge

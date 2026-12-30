@@ -61,6 +61,8 @@ export const SPARK_MAX_WALK = 32_000;
 export const SPARK_PLACEMENT_ATTEMPTS = 64;
 export const DAILY_ATTEMPTS = 3;
 export const DAILY_SEED_PREFIX = 'echo-v3-';
+/** The weekly challenge's seed text before the week key. */
+export const WEEKLY_SEED_PREFIX = 'echo-week-v1-';
 /** Daily missions per UTC day. */
 export const MISSIONS_PER_DAY = 3;
 /** Hunter ticks are saved in batches of this many, not every tick. */

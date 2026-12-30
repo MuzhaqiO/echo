@@ -4,7 +4,7 @@ export {};
 /** Plain snapshot of the Play scene, updated every tick. */
 interface PlayState {
   scene: 'Play';
-  mode: 'rounds' | 'daily' | 'practice' | 'endless';
+  mode: 'rounds' | 'daily' | 'practice' | 'endless' | 'weekly';
   /** Endless mode's difficulty, else null. */
   difficulty: 'easy' | 'normal' | 'hard' | null;
   /** This loop's field coin (arena units), null once picked up; coins picked up this run. */
@@ -55,7 +55,7 @@ interface MenuState {
   shields: number;
   stars: number;
   /** Panel on show over the menu. */
-  panel: 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless';
+  panel: 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly';
   /** Today's missions: their ids, progress, and how many are done. */
   missions: { ids: string[]; progress: number[]; done: number };
   music: { running: boolean; layers: string };

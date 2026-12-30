@@ -114,6 +114,10 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - Hard: 420 ticks (7 s), echoes at 5/4 speed, hunter from 3 at 120 %, every hazard, 1 1/2 coins.
 - Coins: 2 per catch times the difficulty's share, plus the Close!/Quick! pops. Leaving or retrying from the pause still records the run. Saved: `endless.difficulty` and `endless.best` per difficulty; badges "No end in sight" (25 in a run) and "Hard as nails" (15 on Hard).
 
+## Weekly challenge
+- Menu: Weekly, beside Daily. One setup for the ISO week (UTC, `weekKey`): a borrowed campaign round from 21 to 39 (no boss round) for its field and hazards, a twist (drift, rush, lights out or reverse: never the closing walls) and a seed, all from a hash of the week (src/logic/weekly.ts `weeklySetup`), so every try and every player gets the same field and stars.
+- Played like Endless at Normal: no goal, no shields, every star adds an echo until you die, 2 coins a catch plus pops and field coins. Tries are unlimited; the week's best and tries are saved (`save.weekly`), and a new week starts them again. The panel shows the twist, the best and tries, and the time to the next week. Badge: Week warrior (10 stars in one weekly try).
+
 ## Echo skins
 - Shop, Echoes tab: a skin for every echo (Specs 80, Bow 80, Mask 120, Sleepy 120, Tiny hat 150, Halo at 30 stars), worn as `equipped.echo` (repaired: an owned echo skin or none). Each is the plain ghost with something drawn on, in white and ink, so the field's echo tint and the hunter's dark tint still colour it. The Shop's six tabs sit in two rows of three.
 
