@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POWER_CATCH_TICKS, QUICK_CATCH_TICKS } from '../../src/logic/config';
+import { QUICK_CATCH_TICKS, SHARE_STEADY_TICKS } from '../../src/logic/config';
 import { catchSquare, shareDay, shareText } from '../../src/logic/share';
 
 describe('shareText', () => {
@@ -15,7 +15,7 @@ describe('shareText', () => {
 
 describe('catchSquare and shareDay', () => {
   it('colours by catch time', () => {
-    expect([catchSquare(QUICK_CATCH_TICKS - 1), catchSquare(QUICK_CATCH_TICKS), catchSquare(POWER_CATCH_TICKS)]).toEqual(['🟩', '🟨', '🟧']);
+    expect([catchSquare(QUICK_CATCH_TICKS - 1), catchSquare(QUICK_CATCH_TICKS), catchSquare(SHARE_STEADY_TICKS)]).toEqual(['🟩', '🟨', '🟧']);
   });
   it('formats the day', () => {
     expect(shareDay('2026-02-01')).toBe('1 Feb 2026');

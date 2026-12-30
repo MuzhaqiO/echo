@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_RADIUS, POWER_CATCH_TICKS, REVIVE_GRACE_TICKS, SPARK_RADIUS, STAR_DRIFT_SPEED } from '../../src/logic/config';
+import { DOT_RADIUS, POWER_STREAK, REVIVE_GRACE_TICKS, SPARK_RADIUS, STAR_DRIFT_SPEED } from '../../src/logic/config';
 import { pickPower, powerTicks, type Power } from '../../src/logic/powers';
 import { REVIVE_CANDIDATES } from '../../src/logic/safeSpot';
 import { createRun, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
@@ -307,9 +307,9 @@ describe('simulate', () => {
     const first = simulate(12345, log, THREE);
     expect(simulate(12345, log, THREE)).toEqual(first);
     expect(first).toMatchObject({ valid: true, loop: 4, tick: 100, loopsSurvived: 3, cleared: false, death: null });
-    // Recorded 2026-12-29 when the streak's power joined the checksum (ghosts unchanged from 2_561_011_256).
-    // Earlier: recorded 2026-12-29 when ghosts started walking their paths back and forth in run time.
-    expect(first.valid && first.checksum).toBe(1_403_862_911);
+    // 2026-12-30: three catches no longer earn a power (POWER_STREAK 5), so no power joins the checksum
+    // and it is the ghosts-only value again (recorded 2026-12-29 when ghosts started walking their paths back and forth).
+    expect(first.valid && first.checksum).toBe(2_561_011_256);
   });
 
   it('matches live stepping, and the state checksum sees one changed input', () => {
@@ -352,25 +352,36 @@ function seedFor(power: Power): number {
   return seed;
 }
 
-/** A run that has just earned its first power with THREE's three quick catches: at loop 4 tick 0, dot at (-3740, 4070). */
-function earned(power: Power, options: RunOptions = THREE): Run {
-  const run = createRun(seedFor(power), options);
+/** THREE's catches earn a power in these tests: the streak is 3 long. */
+const STREAK_3: RunOptions = { ...THREE, powerStreak: 3 };
+
+/** A run that has just earned its first power with THREE's three catches: at loop 4 tick 0, dot at (-3740, 4070). */
+function earned(power: Power, options: RunOptions = STREAK_3): Run {
+  const run = createRun(seedFor(power), { powerStreak: 3, ...options });
   play(run, [...TO_FIRST, ...TO_SECOND, ...TO_THIRD]);
   return run;
 }
 
 describe('superpowers', () => {
-  it('three quick catches in a row earn one power; a slow catch ends the streak', () => {
-    const run = createRun(seedFor('slow'), THREE);
+  it('catches in a row earn one power, slow ones too; a death ends the streak', () => {
+    expect(POWER_STREAK).toBe(5);
+    const run = createRun(seedFor('slow'), STREAK_3);
     play(run, [...TO_FIRST, ...TO_SECOND]);
     expect([run.streak, run.heldPower]).toEqual([2, null]);
     const last = TO_THIRD.map((input) => step(run, input)).at(-1);
     expect(last?.earned).toBe('slow');
     expect([run.streak, run.heldPower, run.loop]).toEqual([0, 'slow', 4]);
 
-    const slow = createRun(1, THREE);
-    play(slow, [...repeat(STILL, POWER_CATCH_TICKS), ...TO_FIRST, ...TO_SECOND, ...TO_THIRD]);
-    expect([slow.loop, slow.streak, slow.heldPower]).toEqual([4, 2, null]);
+    const slow = createRun(seedFor('slow'), STREAK_3);
+    play(slow, [...repeat(STILL, 300), ...TO_FIRST, ...TO_SECOND, ...TO_THIRD]);
+    expect([slow.loop, slow.heldPower]).toEqual([4, 'slow']);
+
+    const dies = createRun(1, STREAK_3);
+    play(dies, TO_FIRST);
+    expect(dies.streak).toBe(1);
+    while (dies.alive) step(dies, STILL);
+    dies.revive();
+    expect(dies.streak).toBe(0);
   });
 
   it('is used once, only while held, and lasts its ticks', () => {
@@ -421,7 +432,7 @@ describe('superpowers', () => {
 
   it('magnet catches the star from three times as far', () => {
     const reach = DOT_RADIUS + SPARK_RADIUS;
-    const near = sparks({ x: 4_400, y: 0 }, { x: 4_400, y: 4_400 }, { x: -4_400, y: 4_400 }, { x: -3_740 + 2 * reach, y: 4_070 });
+    const near = sparks({ x: 4_450, y: 0 }, { x: 4_400, y: 4_400 }, { x: -4_400, y: 4_400 }, { x: -3_740 + 2 * reach, y: 4_070 });
     const without = earned('magnet', near);
     expect(step(without, STILL)?.pickedSpark).toBe(false);
     const withIt = earned('magnet', near);
@@ -430,7 +441,7 @@ describe('superpowers', () => {
   });
 
   it('lasts longer with upgrade levels', () => {
-    const run = earned('freeze', { ...THREE, powerLevels: { freeze: 2, phase: 0, slow: 0, magnet: 0 } });
+    const run = earned('freeze', { ...STREAK_3, powerLevels: { freeze: 2, phase: 0, slow: 0, magnet: 0 } });
     run.usePower();
     expect(run.activePower?.ticks).toBe(powerTicks('freeze', 2));
     expect(powerTicks('freeze', 2)).toBeGreaterThan(powerTicks('freeze'));
@@ -446,7 +457,7 @@ describe('superpowers', () => {
     const options = { ...THREE, startPower: 'slow' as const };
     expect(simulate(1, run.inputLog, options, [], run.powerUses)).toMatchObject({ valid: true, checksum: run.checksum() });
     // The streak earns nothing while the start power is still held.
-    const holding = createRun(1, { ...THREE, startPower: 'magnet' });
+    const holding = createRun(1, { ...STREAK_3, startPower: 'magnet' });
     play(holding, [...TO_FIRST, ...TO_SECOND, ...TO_THIRD]);
     expect([holding.heldPower, holding.streak]).toEqual(['magnet', 0]);
   });
@@ -455,9 +466,9 @@ describe('superpowers', () => {
     const run = earned('freeze');
     run.usePower();
     play(run, repeat(STILL, 30));
-    const replay = simulate(run.seed, run.inputLog, THREE, [], run.powerUses);
+    const replay = simulate(run.seed, run.inputLog, STREAK_3, [], run.powerUses);
     expect(replay).toMatchObject({ valid: true, checksum: run.checksum() });
-    expect(simulate(run.seed, run.inputLog, THREE)).not.toMatchObject({ checksum: run.checksum() });
+    expect(simulate(run.seed, run.inputLog, STREAK_3)).not.toMatchObject({ checksum: run.checksum() });
     expect(simulate(1, [STILL, STILL], THREE, [], [1])).toMatchObject({ valid: false, reason: 'power not available' });
   });
 });

@@ -41,3 +41,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T47 Clears wait for the player
 2026-12-30 T48 Wide fields, bigger ghost, no track
 2026-12-30 T49 Wiggly fields
+2026-12-30 T50 Powers from 5 catches, hidden early

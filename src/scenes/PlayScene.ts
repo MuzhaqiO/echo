@@ -35,7 +35,7 @@ import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
 import { recordMission, type MissionEvent } from '../logic/missions';
 import { bossFor, type Boss } from '../logic/boss';
 import { hazardsFor } from '../logic/hazards';
-import { POWERS, type Power } from '../logic/powers';
+import { POWERS, powersShown, type Power } from '../logic/powers';
 import { spendCharge } from '../logic/shop';
 import { newBadges } from '../logic/achievements';
 import { shareText, type DailyEnd, type DailyResult } from '../logic/share';
@@ -153,6 +153,8 @@ export class PlayScene extends Phaser.Scene {
   private shieldOffered = false;
   private shareButton!: Button;
   private replayButton!: Button;
+  /** Superpowers are part of this run (not in rounds too short for a streak, at first). */
+  private powersOn = true;
   private nextButton!: Button;
   /** The stars of the round just cleared, to show again after a replay. */
   private clearedStars = 0;
@@ -544,6 +546,7 @@ export class PlayScene extends Phaser.Scene {
    * once it is used, the same run is unscored practice.
    */
   private startDaily(): void {
+    this.powersOn = true;
     const now = new Date();
     const today = dayKey(now);
     if (this.mode === 'daily' && !canPlayScored(this.store.save.daily, today)) this.mode = 'practice';
@@ -610,9 +613,11 @@ export class PlayScene extends Phaser.Scene {
   private startRound(): void {
     const goal = goalFor(this.round);
     const field = fieldFor(this.round);
-    // Shop upgrades last longer; a power charge starts the attempt holding a power.
-    const { powerLevels, charges } = this.store.save.progress;
-    const startPower = charges > 0 ? Phaser.Math.RND.pick([...POWERS]) : null;
+    // Shop upgrades last longer; a power charge starts the attempt holding a power. Rounds too short
+    // for a streak leave powers out, until the player has met them in a later round.
+    const { powerLevels, charges, stars } = this.store.save.progress;
+    this.powersOn = powersShown(this.round, stars);
+    const startPower = this.powersOn && charges > 0 ? Phaser.Math.RND.pick([...POWERS]) : null;
     const hazards = hazardsFor(this.round, field);
     const boss = bossFor(this.round);
     this.run = this.newRun(roundSeed(CAMPAIGN_SEED, this.round), { goal, field, powerLevels, startPower, hazards, boss });
@@ -966,7 +971,7 @@ export class PlayScene extends Phaser.Scene {
     const active = run.over ? null : run.activePower;
     view.power = active?.power ?? null;
     view.edgeInset = run.over && run.death?.cause !== 'edge' ? 0 : run.edgeInset;
-    this.powerButton.setVisible(steering);
+    this.powerButton.setVisible(steering && this.powersOn);
     if (steering) this.powerButton.draw({ held: run.heldPower, streak: run.streak, active }, this.time.now);
     while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });
     // The next echo's spot moves only when a loop starts or a revive restarts it.
@@ -997,7 +1002,7 @@ export class PlayScene extends Phaser.Scene {
 
   /** Uses the held superpower (the button or Space), only while the clock runs. */
   private usePower(): void {
-    if (this.phase !== 'playing' || this.waitForMove) return;
+    if (this.phase !== 'playing' || this.waitForMove || !this.powersOn) return;
     const power = this.run.heldPower;
     const charged = this.run.heldFromStart;
     if (power === null || !this.run.usePower()) return;

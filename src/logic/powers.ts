@@ -1,8 +1,17 @@
-// Superpowers: earned by quick catches in a row, held one at a time, used when the player chooses.
-import { POWER_LEVEL_TICKS, POWER_MAX_LEVEL, POWER_TICKS } from './config';
+// Superpowers: earned by catches in a row, held one at a time, used when the player chooses.
+import { POWER_LEVEL_TICKS, POWER_MAX_LEVEL, POWER_STREAK, POWER_TICKS } from './config';
 
 export type Power = 'freeze' | 'phase' | 'slow' | 'magnet';
 export const POWERS: readonly Power[] = ['freeze', 'phase', 'slow', 'magnet'];
+
+/**
+ * Whether round `round` shows superpowers: it has room for a streak (its goal of `round` catches
+ * reaches POWER_STREAK), or the player has already cleared such a round (`stars`: best stars per
+ * round, from round 1) and came back to an early one.
+ */
+export function powersShown(round: number, stars: readonly number[]): boolean {
+  return round >= POWER_STREAK || stars.slice(POWER_STREAK - 1).some((s) => s > 0);
+}
 
 /** A power in use: from run time `start` for `ticks` ticks. */
 export interface PowerWindow {

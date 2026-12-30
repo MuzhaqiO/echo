@@ -1,5 +1,5 @@
 // The text a player shares after the daily: the day, the score, and one square per catch.
-import { POWER_CATCH_TICKS, QUICK_CATCH_TICKS } from './config';
+import { QUICK_CATCH_TICKS, SHARE_STEADY_TICKS } from './config';
 
 export type DailyEnd = 'echo' | 'hunter' | 'time';
 
@@ -26,10 +26,10 @@ export function shareDay(day: string): string {
   return `${date ?? ''} ${MONTHS[(month ?? 1) - 1] ?? ''} ${year ?? ''}`;
 }
 
-/** A square per catch: green under the Quick! time, yellow within the power streak time, orange slower. */
+/** A square per catch: green under the Quick! time, yellow within SHARE_STEADY_TICKS, orange slower. */
 export function catchSquare(tick: number): string {
   if (tick < QUICK_CATCH_TICKS) return '🟩';
-  return tick < POWER_CATCH_TICKS ? '🟨' : '🟧';
+  return tick < SHARE_STEADY_TICKS ? '🟨' : '🟧';
 }
 
 export function shareText(result: DailyResult): string {

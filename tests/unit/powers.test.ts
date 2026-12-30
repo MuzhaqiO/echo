@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activePower, ghostsStill, ghostTime, pickPower, POWERS, powerTicks } from '../../src/logic/powers';
+import { activePower, ghostsStill, ghostTime, pickPower, POWERS, powersShown, powerTicks } from '../../src/logic/powers';
 
 describe('pickPower', () => {
   it('is the same for a seed and gives every power across runs', () => {
@@ -48,5 +48,14 @@ describe('powerTicks', () => {
   it('grows with the upgrade level, up to the top level', () => {
     expect([0, 1, 2, 3, 9].map((level) => powerTicks('freeze', level))).toEqual([180, 216, 252, 288, 288]);
     expect(powerTicks('magnet', 2)).toBe(420);
+  });
+});
+
+describe('powersShown', () => {
+  it('hides powers in rounds 1 to 4 until a round from 5 on has been cleared', () => {
+    expect([1, 4, 5, 9].map((r) => powersShown(r, []))).toEqual([false, false, true, true]);
+    expect(powersShown(2, [3, 3, 3, 3])).toBe(false);
+    expect(powersShown(2, [3, 3, 3, 3, 1])).toBe(true);
+    expect(powersShown(1, [0, 0, 0, 0, 0, 0, 2])).toBe(true);
   });
 });

@@ -17,7 +17,7 @@ export const HINTS: readonly Hint[] = [
   { id: 'move', event: 'first-round-start', text: 'Hold anywhere and steer, or use the arrows,\nto catch the star', ms: 0 },
   { id: 'echo', event: 'first-echo', text: "That's your echo: it replays your last run.\nDon't touch it!", ms: 3_200 },
   { id: 'hunter', event: 'hunter-moves', text: 'The dark one hunts you. Keep moving!', ms: 3_000 },
-  { id: 'power', event: 'first-power', text: '3 quick stars in a row: a superpower!\nTap its button (or Space) when you need it.', ms: 3_800 },
+  { id: 'power', event: 'first-power', text: '5 stars in a row: a superpower!\nTap its button (or Space) when you need it.', ms: 3_800 },
 ];
 
 export const HINT_IDS: readonly HintId[] = HINTS.map((hint) => hint.id);

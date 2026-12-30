@@ -46,7 +46,8 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - Echoes replay through them as recorded. The hunter is sped up and slowed too, but walks past portals. A portal jump makes the replaying echo harmless around it, like a revive's. Stars are kept clear of portals so they can always be reached.
 
 ## Superpowers
-- 3 catches in a row each within 4 s of its loop (POWER_CATCH_TICKS 240) earn a power, picked by the run's seed (the same in every replay); a slower catch ends the streak, and so does a revive. One is held at a time; the streak only builds while none is held.
+- 5 catches in a row (POWER_STREAK; any speed, without dying) earn a power, picked by the run's seed (the same in every replay); a death, so a revive, ends the streak. One is held at a time; the streak only builds while none is held. The button shows the streak as pips and "★ k/5".
+- Rounds 1 to 4 (goal under 5) leave powers out (no button, no start charge) until the player has cleared a round from 5 on (`powersShown`); then early rounds show them too. The daily always shows them.
 - It waits on a button (bottom middle in portrait, right side in landscape; Space on a keyboard) until the player uses it; only one runs at a time.
 - **Freeze** (3 s): every ghost, the hunter too, stands still; the timer keeps running. **Ghost walk** (3 s): ghosts pass through you. **Slow-mo** (5 s): ghosts move every other tick. **Magnet** (5 s): the star is caught from 3 times as far.
 - Shop, Powers tab: each power has 3 upgrade levels (60, 120, 200 coins) adding 0.6 s (freeze, ghost walk) or 1 s (slow-mo, magnet) each. A power charge (50 coins, hold 3) makes a round attempt start holding a random power; the charge is spent only when that power is used. Upgrades and charges apply to rounds only: the daily is the same for everyone.

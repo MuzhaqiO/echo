@@ -6,7 +6,6 @@ import {
   GHOST_RADIUS,
   MAGNET_REACH,
   NEAR_MISS_DISTANCE,
-  POWER_CATCH_TICKS,
   POWER_STREAK,
   REVIVE_GRACE_TICKS,
   REVIVE_LOOK_AHEAD_TICKS,
@@ -78,6 +77,8 @@ export interface RunOptions {
   readonly hazards?: readonly Hazard[];
   /** A boss round's twist (src/logic/boss.ts). */
   readonly boss?: Boss | null;
+  /** Catches in a row (without dying) that earn a power; POWER_STREAK by default. */
+  readonly powerStreak?: number;
 }
 
 export interface StepResult {
@@ -163,6 +164,7 @@ export class Run {
   #heldFromStart = false;
   readonly #hazards: readonly Hazard[];
   readonly #boss: Boss | null;
+  readonly #powerStreak: number;
   /** The drifting star's velocity (drift boss). */
   #drift: Vec = { x: 0, y: 0 };
   /** The dot is on a portal it arrived by (or revived onto): it must step off before the next one. */
@@ -183,6 +185,7 @@ export class Run {
       ? (loop) => clearOfPortals(this.#hazards, sparkFor(loop), SPARK_RADIUS + DOT_RADIUS + 300, (p) => insideField(field, p.x, p.y, SPARK_RADIUS))
       : sparkFor;
     this.#boss = options.boss ?? null;
+    this.#powerStreak = Math.max(1, Math.trunc(options.powerStreak ?? POWER_STREAK));
     if (this.#boss === 'shrink') {
       // Stars sit inside the walls' last line, or they could not be reached late in a loop.
       const placed = this.#sparkFor;
@@ -445,7 +448,7 @@ export class Run {
     } else if (distanceSq(this.#dot, this.#spark) <= pickup) {
       pickedSpark = true;
       this.#sparkTicks += tick;
-      earned = this.#countCatch(tick);
+      earned = this.#countCatch();
       if (this.#ghosts.length === this.#goal) this.#cleared = true;
       else this.#endLoop(tick);
     } else if (tick < ROUND_TICKS - 1) {
@@ -456,11 +459,11 @@ export class Run {
     return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned, teleported };
   }
 
-  /** A catch at `tick` builds the streak (or, when slow, ends it); the streak's last catch earns a power. */
-  #countCatch(tick: number): Power | null {
+  /** A catch builds the streak (a death ends it, in revive); its last catch earns a power. Held: it waits. */
+  #countCatch(): Power | null {
     if (this.#held !== null) return null;
-    this.#streak = tick < POWER_CATCH_TICKS ? this.#streak + 1 : 0;
-    if (this.#streak < POWER_STREAK) return null;
+    this.#streak += 1;
+    if (this.#streak < this.#powerStreak) return null;
     this.#streak = 0;
     this.#held = pickPower(this.seed, this.#earned);
     this.#earned += 1;

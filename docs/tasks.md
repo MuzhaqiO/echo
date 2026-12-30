@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T50: Powers from 5 catches, hidden early
+Status: done
+Files: src/logic/sim.ts, src/logic/powers.ts, src/logic/config.ts, src/logic/share.ts, src/logic/tutorial.ts, src/objects/PowerButton.ts, src/scenes/PlayScene.ts, tests/unit/sim.test.ts, tests/unit/powers.test.ts
+Depends: T49
+Acceptance:
+- Any 5 catches in a row (no time limit) earn a power; a death ends the streak; it waits while a power is held.
+- Rounds 1 to 4 show no power button and spend no charge, unless a round from 5 on has been cleared; the daily always shows powers.
+- The button's label reads "★ k/5"; the first-power tip says 5 stars.
+Notes: Player feedback (2026-12-30).
+
 ## T49: Wiggly fields
 Status: done
 Files: scripts/gen-fields.mjs, src/logic/fieldTables.ts, src/logic/fields.ts, src/logic/chaser.ts, src/logic/sparks.ts, src/logic/hazards.ts, src/logic/config.ts, tests/unit/fields.test.ts, tests/unit/chaser.test.ts

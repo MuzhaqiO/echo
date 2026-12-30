@@ -6,7 +6,7 @@ import { FONT, STROKE } from './Hud';
 
 const DEPTH = 30;
 const RADIUS = 34;
-const PIP_GAP = 16;
+const PIP_GAP = 12;
 /** The resting joystick's top above the bottom edge: its diameter plus its gap (Joystick.ts). */
 const CORNER_CLEARANCE = STICK_RADIUS_PX * 2 + 26 + 8;
 
@@ -90,15 +90,15 @@ export class PowerButton {
       this.setLabel(this.touch ? POWER_NAMES[held] : `${POWER_NAMES[held]} · Space`);
       return;
     }
-    // Earning: a dim button with one pip per quick catch so far.
+    // Earning: a dim button with one pip per catch in a row so far.
     g.fillStyle(0x1b1530, 0.35).fillCircle(x, y, RADIUS);
     g.lineStyle(2, 0xffffff, 0.35).strokeCircle(x, y, RADIUS);
     for (let i = 0; i < POWER_STREAK; i++) {
       const px = x + (i - (POWER_STREAK - 1) / 2) * PIP_GAP;
       const on = i < state.streak;
-      g.fillStyle(on ? 0xffe36b : 0xffffff, on ? 1 : 0.3).fillCircle(px, y, 5);
+      g.fillStyle(on ? 0xffe36b : 0xffffff, on ? 1 : 0.3).fillCircle(px, y, 4);
     }
-    this.setLabel('Quick ×3');
+    this.setLabel(`★ ${state.streak}/${POWER_STREAK}`);
   }
 
   private setLabel(text: string): void {
