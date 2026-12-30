@@ -3,8 +3,10 @@ import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
 import { PlayScene } from './scenes/PlayScene';
+import { accountSync } from './online/account';
+import { ACCOUNT_EVENT } from './online/events';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   // Theme 1's field, so the page doesn't flash dark before the first backdrop.
@@ -21,6 +23,21 @@ new Phaser.Game({
   audio: { noAudio: true },
   scene: [BootScene, MenuScene, PlayScene],
 });
+
+// The account: the save syncs with the player's Firebase copy (src/online). Without a project
+// configured, or before the welcome panel, it does nothing and the game saves on this device only.
+const sync = accountSync({
+  // The account's copy won: the menu shows its coins and looks.
+  onCloudWin: () => {
+    if (game.scene.isActive('Menu')) game.scene.getScene('Menu')?.scene.restart();
+  },
+  onStatus: (status) => game.events.emit(ACCOUNT_EVENT, status),
+});
+void sync.start();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') void sync.flush();
+});
+window.addEventListener('pagehide', () => void sync.flush());
 
 // Offline play and "Add to Home Screen" (public/sw.js); not on the dev server, which it would cache.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

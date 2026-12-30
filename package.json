@@ -11,6 +11,7 @@
     "test": "vitest run && tsc --noEmit && vite build && node tests/smoke/smoke.mjs && node tests/smoke/play.mjs"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
     "phaser": "^4.3.0"
   },
   "devDependencies": {

@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T80: Guest accounts and cloud save
+Status: done
+Files: src/online/cloud.ts, src/online/sync.ts, src/online/account.ts, src/online/firebaseConfig.ts, src/online/events.ts, src/main.ts, firestore.rules, tests/unit/sync.test.ts, package.json
+Depends: T79
+Acceptance:
+- With a Firebase project configured, a welcomed player signs in as an anonymous guest; the save syncs with users/{uid} (the newer copy wins at start, then changes are written 4 s after the last one and when the page is hidden).
+- Without a project, offline, or on errors the game plays and saves on the device as before; Firestore rules let each player read and write only their own document.
+
 ## T79: Save gains a profile and a timestamp
 Status: done
 Files: src/logic/account.ts, src/logic/save.ts, src/storage.ts, tests/unit/account.test.ts, tests/unit/storage.test.ts

@@ -39,3 +39,6 @@ The player asked that the difficulty choice not touch the campaign. Rounds and t
 
 ## 2026-12-30 Rounds get harder slowly
 Round N needing N echoes made round 9 too hard for the player. Goals now rise to 25 at round 50 and stop; later rounds get harder through hazards and bosses. The bodies shrink as the goal grows, so a crowded field still leaves room, and hits need a real overlap (85 %). The daily and Endless keep radius 370 so their scores stay comparable.
+
+## 2026-12-30 Accounts on Firebase, local first
+Echo moves to Firebase: Hosting serves it, Authentication signs players in (anonymous guests now; email later links to the same account, keeping its id and progress) and Firestore keeps one private document per player, users/{uid}. The device's save stays the one played: the account's copy is read once at start, the newer copy wins (never an empty one over progress), and changes are written 4 s after the last one and when the page is hidden. The save is stored as a JSON string because Firestore forbids nested arrays. Profiles are private for now: rules let each player read and write only their own. Firebase loads lazily, and without a project configured the game saves on the device only, as before.
