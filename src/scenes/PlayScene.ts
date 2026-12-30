@@ -1,5 +1,5 @@
 // Play: runs rounds (levels) of the simulation at a fixed tick rate and draws them between ticks.
-import { access, setAccess } from '../objects/access';
+import { access, setAccess, textPx } from '../objects/access';
 import Phaser from 'phaser';
 import {
   BANNER_SKIP_AFTER_MS,
@@ -30,7 +30,7 @@ import {
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starsOf, starTimes } from '../logic/progress';
-import { claimChapters } from '../logic/chapters';
+import { chapterFinished, chapterStars, claimChapters } from '../logic/chapters';
 import { allCoinsCollected } from '../logic/coins';
 import { goalFor, nextRound, radiusFor, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey, weekKey } from '../logic/seed';
@@ -62,7 +62,7 @@ import { Controls } from '../objects/Controls';
 import { Effects } from '../objects/Effects';
 import { FONT, Hud, STROKE } from '../objects/Hud';
 import { Sfx } from '../objects/Sfx';
-import { SPARK_STAR_RADIUS_PX } from '../objects/textures';
+import { SPARK_STAR_RADIUS_PX, SPARK_TEXTURE } from '../objects/textures';
 import { storage, type SaveStore } from '../storage';
 
 /**
@@ -192,6 +192,8 @@ export class PlayScene extends Phaser.Scene {
   private modifiers: readonly Modifier[] = [];
   /** The weekly challenge's week ("YYYY-Www"), fixed when the try starts. */
   private week = '';
+  /** The chapter celebration's objects while it shows. */
+  private celebration: Phaser.GameObjects.GameObject[] = [];
   /** Race your best: today's best daily try, re-simulated a tick for each of the player's. */
   private rival: Rival | null = null;
   private nextButton!: Button;
@@ -496,6 +498,9 @@ export class PlayScene extends Phaser.Scene {
       this.hud.showStars(reward.stars, this.clearedStarLabels);
       this.placeButtons();
       this.showChoice(true);
+      // The first clear of a chapter's last round: a celebration over the clear banner.
+      const finished = chapterFinished(this.round, reward.firstClear);
+      if (finished !== null) this.celebrate(finished);
       this.stat('clears');
       this.flushHunter();
       this.mission('clear');
@@ -958,6 +963,11 @@ export class PlayScene extends Phaser.Scene {
 
   private onKey(event: KeyboardEvent): void {
     if (event.repeat) return;
+    // A chapter celebration takes the first press.
+    if (this.celebration.length > 0) {
+      if (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape') this.endCelebration();
+      return;
+    }
     if (this.phase === 'replay') {
       this.endReplay();
       return;
@@ -1125,6 +1135,49 @@ export class PlayScene extends Phaser.Scene {
     if (this.phase === 'cleared') return [this.nextButton, this.homeButton];
     if (this.shieldOffered) return [this.shieldButton, this.retryButton, this.homeButton];
     return this.dailyResult ? [this.shareButton, this.retryButton, this.homeButton] : [this.retryButton, this.homeButton];
+  }
+
+  /** "Chapter N complete!": its stars, the reward for all of them and what comes next, with bursts of stars. */
+  private celebrate(chapter: number): void {
+    this.endCelebration();
+    const { width, height } = this.scale;
+    const panelWidth = Math.min(width - 32, 420);
+    const panelHeight = 300;
+    const top = height / 2 - panelHeight / 2;
+    const { earned, most } = chapterStars(this.store.save.progress, chapter);
+    const dim = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.45).setInteractive().setDepth(20);
+    const g = this.add.graphics().setDepth(20);
+    g.fillStyle(0x2b2148, 0.95).fillRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);
+    g.lineStyle(4, 0xffd23f, 1).strokeRoundedRect(width / 2 - panelWidth / 2, top, panelWidth, panelHeight, 18);
+    const text = (y: number, line: string, px: number, color = '#ffffff'): Phaser.GameObjects.Text =>
+      this.add
+        .text(width / 2, y, line, { fontFamily: FONT, fontStyle: 'bold', fontSize: `${textPx(px)}px`, color, stroke: STROKE, strokeThickness: 5, align: 'center' })
+        .setOrigin(0.5)
+        .setDepth(21);
+    const title = text(top + 44, `Chapter ${chapter} complete!`, 28, '#ffe36b');
+    const stars = text(top + 100, `${earned} / ${most}`, 26);
+    const star = this.add.image(width / 2 + stars.width / 2 + 20, top + 100, SPARK_TEXTURE).setDisplaySize(34, 34).setDepth(21);
+    const reward = text(top + 146, earned === most ? `Every star! +${CHAPTER_REWARD} coins` : `Earn all ${most} stars for +${CHAPTER_REWARD} coins`, 16);
+    const next = text(top + 182, `Next: chapter ${chapter + 1}`, 18);
+    const go = new Button(this, 'Continue', { width: 180, height: 50, color: 0x3fae5a, fontPx: 20 }, () => this.endCelebration()).setDepth(22);
+    go.setPosition(width / 2, top + panelHeight - 50);
+    this.celebration = [dim, g, title, stars, star, reward, next, go];
+    // Bursts of stars round the panel (one only with reduced motion).
+    const bursts = access.reducedMotion ? 1 : 6;
+    for (let i = 0; i < bursts; i++) {
+      this.time.delayedCall(i * 260, () => {
+        if (this.celebration.length === 0) return;
+        const x = width / 2 + Phaser.Math.RND.between(-panelWidth / 2, panelWidth / 2);
+        const y = top + Phaser.Math.RND.between(0, panelHeight);
+        this.effects.starBurst(x, y, 1.4);
+      });
+    }
+    this.time.delayedCall(300, () => this.sfx.clear(1));
+  }
+
+  private endCelebration(): void {
+    for (const object of this.celebration) object.destroy();
+    this.celebration = [];
   }
 
   private showChoice(visible: boolean): void {

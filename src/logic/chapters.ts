@@ -8,6 +8,11 @@ export function chapterOf(round: number): number {
   return Math.floor((Math.max(1, Math.trunc(round)) - 1) / CHAPTER_ROUNDS) + 1;
 }
 
+/** The chapter a clear finishes: its last round cleared for the first time; else null. */
+export function chapterFinished(round: number, firstClear: boolean): number | null {
+  return firstClear && Number.isInteger(round) && round >= CHAPTER_ROUNDS && round % CHAPTER_ROUNDS === 0 ? round / CHAPTER_ROUNDS : null;
+}
+
 /** A chapter's first and last round. */
 export function chapterRounds(chapter: number): readonly [number, number] {
   const first = (Math.max(1, Math.trunc(chapter)) - 1) * CHAPTER_ROUNDS + 1;

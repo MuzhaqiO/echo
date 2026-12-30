@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T74: Chapter celebration
+Status: done
+Files: src/logic/chapters.ts, src/scenes/PlayScene.ts, tests/unit/chapters.test.ts
+Depends: T73
+Acceptance:
+- The first clear of round 10, 20, ... shows "Chapter N complete!" with the chapter's stars, the all-stars reward and the next chapter, over the clear banner, with star bursts.
+- Continue (or Enter, Space, Esc) closes it; replays of the round don't show it again.
+
 ## T73: How to play
 Status: done
 Files: src/scenes/MenuScene.ts, src/global.d.ts

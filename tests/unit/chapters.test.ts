@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTER_REWARD } from '../../src/logic/config';
-import { chapterOf, chapterRounds, chapterStars, claimChapters, parseChapters } from '../../src/logic/chapters';
+import { chapterFinished, chapterOf, chapterRounds, chapterStars, claimChapters, parseChapters } from '../../src/logic/chapters';
 import { freshProgress, type Progress } from '../../src/logic/progress';
 import { parseSave, SAVE_VERSION } from '../../src/logic/save';
 
@@ -38,5 +38,15 @@ describe('chapters', () => {
     expect(parseChapters('1')).toEqual([]);
     expect(parseSave(JSON.stringify({ version: SAVE_VERSION, chapters: [2, 2] })).chapters).toEqual([2]);
     expect(parseSave('').chapters).toEqual([]);
+  });
+});
+
+describe('chapter celebration', () => {
+  it('celebrates the first clear of a chapter last round only', () => {
+    expect(chapterFinished(10, true)).toBe(1);
+    expect(chapterFinished(30, true)).toBe(3);
+    expect(chapterFinished(10, false)).toBeNull();
+    expect(chapterFinished(9, true)).toBeNull();
+    expect(chapterFinished(11, true)).toBeNull();
   });
 });
