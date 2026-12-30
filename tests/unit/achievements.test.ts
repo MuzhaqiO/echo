@@ -6,9 +6,9 @@ import { NO_STATS } from '../../src/logic/stats';
 const fresh: BadgeFacts = freshSave();
 
 describe('badges', () => {
-  it('has 20 badges with unique ids and positive rewards', () => {
-    expect(BADGES).toHaveLength(20);
-    expect(new Set(BADGE_IDS).size).toBe(20);
+  it('has 22 badges with unique ids and positive rewards', () => {
+    expect(BADGES).toHaveLength(22);
+    expect(new Set(BADGE_IDS).size).toBe(22);
     for (const badge of BADGES) expect(badge.coins > 0 && badge.target > 0).toBe(true);
   });
   it('earns none on a fresh save', () => {

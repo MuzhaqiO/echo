@@ -1,4 +1,5 @@
 // Badges: each earned once when its number reaches its target, paying coins. Checked against the save.
+import type { EndlessState } from './endless';
 import type { Progress } from './progress';
 import type { DailyState } from './save';
 import type { Stats } from './stats';
@@ -7,6 +8,7 @@ export interface BadgeFacts {
   readonly stats: Stats;
   readonly progress: Progress;
   readonly daily: DailyState;
+  readonly endless: EndlessState;
 }
 
 export interface Badge {
@@ -52,6 +54,8 @@ export const BADGES: readonly Badge[] = [
     value: (f) => Math.max(f.stats.bestDailyStreak, f.daily.streak),
   },
   { id: 'daily-20', name: 'Daily star', text: 'Catch 20 stars in a daily', target: 20, coins: 40, value: (f) => f.daily.best },
+  { id: 'endless-25', name: 'No end in sight', text: 'Catch 25 stars in one endless run', target: 25, coins: 40, value: (f) => Math.max(f.endless.best.easy, f.endless.best.normal, f.endless.best.hard) },
+  { id: 'endless-hard-15', name: 'Hard as nails', text: 'Catch 15 stars in an endless run on Hard', target: 15, coins: 50, value: (f) => f.endless.best.hard },
   { id: 'power-1', name: 'Superpowered', text: 'Use a superpower', target: 1, coins: 10, value: powersUsed },
   { id: 'power-25', name: 'Power user', text: 'Use 25 superpowers', target: 25, coins: 30, value: powersUsed },
   {

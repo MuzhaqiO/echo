@@ -33,3 +33,6 @@ One line per decision: date, decision, reason.
 
 ## 2026-12-30 New powers append to POWERS
 Dash and Decoy go at the end of POWERS so saved power uses, picks by index and the checksum keep their meaning. Decoy is not a start power: at a round's start there is no hunter to fool.
+
+## 2026-12-30 Difficulty is for Endless only
+The player asked that the difficulty choice not touch the campaign. Rounds and the daily leave `RunOptions.difficulty` out, so their loop length, echoes, hunter and checksums stay exactly as before. Endless borrows rounds 21-29 for its fields: one of each shape, none a boss.

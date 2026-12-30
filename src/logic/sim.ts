@@ -1,6 +1,5 @@
 // Deterministic core simulation: one `step` per tick (docs/GDD.md, "Core loop / Exact rules").
 import {
-  CHASER_MIN_GHOSTS,
   DOT_RADIUS,
   GHOST_PHASE_IN_TICKS,
   GHOST_RADIUS,
@@ -9,7 +8,6 @@ import {
   POWER_STREAK,
   REVIVE_GRACE_TICKS,
   REVIVE_LOOK_AHEAD_TICKS,
-  ROUND_TICKS,
   DASH_SPEED,
   RUSH_SPEED,
   SHRINK_MAX,
@@ -17,6 +15,7 @@ import {
   SPEED_CAP,
 } from './config';
 import { chaseStep, chaserSpeed, pickChaser } from './chaser';
+import { DIFFICULTIES, NORMAL_TUNE, TUNES, type Difficulty, type DifficultyTune } from './endless';
 import { pingPongFrame } from './ghostTime';
 import {
   activePower,
@@ -80,6 +79,8 @@ export interface RunOptions {
   readonly boss?: Boss | null;
   /** Catches in a row (without dying) that earn a power; POWER_STREAK by default. */
   readonly powerStreak?: number;
+  /** Endless mode's difficulty: the loop's length, the echoes' and the hunter's pace. Rounds leave it out. */
+  readonly difficulty?: Difficulty;
 }
 
 export interface StepResult {
@@ -105,7 +106,6 @@ export interface StepResult {
   readonly teleported: boolean;
 }
 
-const PATH_LENGTH = ROUND_TICKS * 2;
 const GHOST_HIT_SQ = (DOT_RADIUS + GHOST_RADIUS) ** 2;
 const SPARK_PICKUP_SQ = (DOT_RADIUS + SPARK_RADIUS) ** 2;
 const NEAR_MISS_SQ = NEAR_MISS_DISTANCE ** 2;
@@ -119,7 +119,7 @@ export class Run {
   #sparkTicks = 0;
   #death: Death | null = null;
   #cleared = false;
-  #path = new Int32Array(PATH_LENGTH);
+  #path: Int32Array;
   /** Path frames of the current loop right after a revive teleport. */
   #pathJumps: number[] = [];
   /**
@@ -142,7 +142,7 @@ export class Run {
   /** Index of the ghost that chases instead of replaying, once there are CHASER_MIN_GHOSTS. */
   #chaser: number | null = null;
   /** The chaser's position at each tick of the current loop (x, y per tick). */
-  #trail = new Int32Array(PATH_LENGTH);
+  #trail: Int32Array;
   /** Where the chaser is now. */
   #chaserPos: Vec = { x: 0, y: 0 };
   /** Run time the chaser was picked: it waits GHOST_PHASE_IN_TICKS from then. */
@@ -165,6 +165,10 @@ export class Run {
   #heldFromStart = false;
   readonly #hazards: readonly Hazard[];
   readonly #boss: Boss | null;
+  readonly #difficulty: Difficulty | null;
+  readonly #tune: DifficultyTune;
+  /** Ticks to catch each star: ROUND_TICKS, unless the difficulty changes it. */
+  readonly #loopTicks: number;
   readonly #powerStreak: number;
   /** The last move that went somewhere (a dash with no steering keeps going that way). */
   #lastMove: Vec = { x: SPEED_CAP, y: 0 };
@@ -179,6 +183,11 @@ export class Run {
     readonly seed: number,
     options: RunOptions = {},
   ) {
+    this.#difficulty = options.difficulty ?? null;
+    this.#tune = this.#difficulty === null ? NORMAL_TUNE : TUNES[this.#difficulty];
+    this.#loopTicks = this.#tune.loopTicks;
+    this.#path = new Int32Array(this.#loopTicks * 2);
+    this.#trail = new Int32Array(this.#loopTicks * 2);
     this.#field = options.field ?? 'oval';
     this.#chaserAllowed = options.noChaser !== true;
     this.#dot = fieldStart(this.#field);
@@ -220,7 +229,7 @@ export class Run {
     const count = this.#ghosts.length;
     if (this.over || count === this.#goal) return null;
     const becomesChaser =
-      this.#chaser === null && this.#chaserAllowed && count === CHASER_MIN_GHOSTS - 1 && pickChaser(this.seed, CHASER_MIN_GHOSTS) === count;
+      this.#chaser === null && this.#chaserAllowed && count === this.#tune.chaserFrom - 1 && pickChaser(this.seed, this.#tune.chaserFrom) === count;
     if (becomesChaser) return null;
     return this.#tick > 0 ? { x: this.#path[0] ?? 0, y: this.#path[1] ?? 0 } : this.#dot;
   }
@@ -325,7 +334,7 @@ export class Run {
   ghostLength(index: number): number {
     const path = this.#ghosts[index];
     if (!path) throw new RangeError(`no ghost ${index}`);
-    return index === this.#chaser ? ROUND_TICKS : path.length / 2;
+    return index === this.#chaser ? this.#loopTicks : path.length / 2;
   }
 
   /**
@@ -334,7 +343,7 @@ export class Run {
    */
   ghostPath(index: number): Vec[] {
     if (index === this.#chaser) {
-      const upTo = Math.min(this.#tick, ROUND_TICKS - 1);
+      const upTo = Math.min(this.#tick, this.#loopTicks - 1);
       return Array.from({ length: upTo + 1 }, (_, t) => ({ x: this.#trail[t * 2] ?? 0, y: this.#trail[t * 2 + 1] ?? 0 }));
     }
     const path = this.#ghosts[index];
@@ -345,8 +354,9 @@ export class Run {
   /** Ticks since ghost `index` appeared, at `tick` of the current loop (later ticks too). */
   ghostAge(index: number, tick: number): number {
     const age = this.#ghostTime(this.#loopStart + tick) - this.#ghostTime(this.#born[index] ?? 0);
-    // Rush: echoes replay faster.
-    return this.#boss === 'rush' ? Math.floor((age * RUSH_SPEED[0]) / RUSH_SPEED[1]) : age;
+    // Rush, or the difficulty: echoes replay faster (or slower).
+    const [num, den] = this.#boss === 'rush' ? RUSH_SPEED : this.#tune.echoSpeed;
+    return num === den ? age : Math.floor((age * num) / den);
   }
 
   /** How far the closing walls have come in at the next tick (0 outside that boss). */
@@ -356,6 +366,16 @@ export class Run {
 
   get boss(): Boss | null {
     return this.#boss;
+  }
+
+  /** Endless mode's difficulty, or null in rounds and the daily. */
+  get difficulty(): Difficulty | null {
+    return this.#difficulty;
+  }
+
+  /** Ticks to catch each star. */
+  get loopTicks(): number {
+    return this.#loopTicks;
   }
 
   /** Run time with the ticks frozen or slowed by powers taken out: the clock ghosts live on. */
@@ -461,7 +481,7 @@ export class Run {
       earned = this.#countCatch();
       if (this.#ghosts.length === this.#goal) this.#cleared = true;
       else this.#endLoop(tick);
-    } else if (tick < ROUND_TICKS - 1) {
+    } else if (tick < this.#loopTicks - 1) {
       this.#tick = tick + 1;
     } else {
       this.#death = { cause: 'missed-spark', loop, tick, ghost: null };
@@ -488,7 +508,7 @@ export class Run {
   revive(): void {
     const death = this.#death;
     if (death === null) throw new Error(this.#cleared ? 'cannot revive a cleared run' : 'cannot revive a live run');
-    const restart = death.cause === 'missed-spark' || death.tick >= ROUND_TICKS - 1;
+    const restart = death.cause === 'missed-spark' || death.tick >= this.#loopTicks - 1;
     const from = restart ? 0 : death.tick + 1;
     this.#revives.push({ loop: death.loop, tick: death.tick, input: this.#inputLog.length });
     this.#death = null;
@@ -496,7 +516,7 @@ export class Run {
     if (restart) {
       // The loop clock starts again; the ghosts carry on in run time.
       this.#loopStart += death.tick + 1;
-      this.#path = new Int32Array(PATH_LENGTH);
+      this.#path = new Int32Array(this.#loopTicks * 2);
       this.#pathJumps = [];
     } else {
       this.#pathJumps.push(from);
@@ -551,6 +571,8 @@ export class Run {
       add(this.#chaserPos.y);
     }
     add(this.#loopStart);
+    // Likewise runs outside endless mode.
+    if (this.#difficulty !== null) add(DIFFICULTIES.indexOf(this.#difficulty) + 1);
     // Likewise ordinary rounds.
     if (this.#boss !== null) {
       add(BOSS_ORDER.indexOf(this.#boss) + 1);
@@ -629,7 +651,7 @@ export class Run {
     for (const jump of this.#pathJumps) calm.fill(1, Math.max(0, jump - GHOST_PHASE_IN_TICKS), jump + GHOST_PHASE_IN_TICKS);
     this.#ghostCalm.push(calm);
     this.#nearMissed = new Uint8Array(this.#ghosts.length);
-    this.#path = new Int32Array(PATH_LENGTH);
+    this.#path = new Int32Array(this.#loopTicks * 2);
     this.#pathJumps = [];
     this.#loopStart += tick + 1;
     this.#born.push(this.#loopStart);
@@ -637,8 +659,8 @@ export class Run {
     this.#tick = 0;
     this.#spark = this.#sparkFor(this.#loop);
     this.#drift = driftFor(this.seed, this.#loop);
-    if (this.#chaser === null && this.#chaserAllowed && this.#ghosts.length >= CHASER_MIN_GHOSTS) {
-      const chaser = pickChaser(this.seed, CHASER_MIN_GHOSTS);
+    if (this.#chaser === null && this.#chaserAllowed && this.#ghosts.length >= this.#tune.chaserFrom) {
+      const chaser = pickChaser(this.seed, this.#tune.chaserFrom);
       // It stops where its replay has it now and waits there through the phase-in.
       this.#chaserPos = this.ghostPosition(chaser, 0);
       this.#chaser = chaser;
@@ -663,7 +685,7 @@ export class Run {
     if (chaser === null) return;
     const still = this.#windows.length > 0 && ghostsStill(this.#windows, this.#loopStart + tick);
     if (!still && this.ghostSolid(chaser, tick)) {
-      const speed = hazardSpeed(this.#hazards, this.#chaserPos, chaserSpeed(this.#ghosts.length));
+      const speed = hazardSpeed(this.#hazards, this.#chaserPos, Math.trunc((chaserSpeed(this.#ghosts.length) * this.#tune.chaserPercent) / 100));
       this.#chaserPos = chaseStep(this.#field, this.#chaserPos, this.#chaseGoal(tick), speed);
       // A pad carries the hunter its way too.
       const push = padPushAt(this.#hazards, this.#chaserPos);

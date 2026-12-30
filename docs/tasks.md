@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T53: Endless mode with difficulty
+Status: done
+Files: src/logic/endless.ts, src/logic/sim.ts, src/logic/feel.ts, src/logic/save.ts, src/logic/stats.ts, src/logic/achievements.ts, src/logic/config.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/endless.test.ts, tests/unit/feel.test.ts
+Depends: T52
+Acceptance:
+- The menu has an Endless button; its panel starts Easy, Normal or Hard and shows the best of each.
+- The difficulty sets the loop (600/480/420), echo speed (3/4, 1, 5/4), hunter (from 8/5/3 at 80/100/120 %), hazards and coins; replays match.
+- A run's catches are saved as the best per difficulty; checked at 960x540, 360x640 and 844x390.
+
 ## T52: Dash and Decoy powers
 Status: done
 Files: src/logic/powers.ts, src/logic/config.ts, src/logic/sim.ts, src/logic/save.ts, src/logic/stats.ts, src/logic/achievements.ts, src/objects/Arena.ts, src/objects/PowerButton.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/*

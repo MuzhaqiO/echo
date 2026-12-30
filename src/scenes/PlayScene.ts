@@ -28,6 +28,7 @@ import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starTimes } from '../logic/progress';
 import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
+import { endlessCoins, endlessHazards, endlessRound, isDifficulty, recordEndless, type Difficulty } from '../logic/endless';
 import { fieldFor } from '../logic/fields';
 import { createRun, step, type Run, type RunOptions, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
@@ -69,11 +70,15 @@ const JUMP_SQ = (SPEED_CAP * 2) ** 2;
 export interface PlayData {
   readonly round?: number;
   /** 'daily' plays today's scored try if it is still to play, otherwise unscored practice. */
-  readonly mode?: 'rounds' | 'daily';
+  readonly mode?: 'rounds' | 'daily' | 'endless';
+  /** Endless mode's difficulty (normal by default). */
+  readonly difficulty?: Difficulty;
 }
 
-/** rounds: the campaign; daily: today's scored endless try; practice: the same run, unscored. */
-type Mode = 'rounds' | 'daily' | 'practice';
+/** rounds: the campaign; daily: today's scored endless try; practice: the same run, unscored; endless: random fields, no goal. */
+type Mode = 'rounds' | 'daily' | 'practice' | 'endless';
+
+const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 const QUICK_COLOR = '#ffe36b';
 const CLOSE_COLOR = '#9ff0ff';
@@ -162,6 +167,8 @@ export class PlayScene extends Phaser.Scene {
   private replayButton!: Button;
   /** Superpowers are part of this run (not in rounds too short for a streak, at first). */
   private powersOn = true;
+  /** Endless mode's difficulty. */
+  private difficulty: Difficulty = 'normal';
   private nextButton!: Button;
   /** The stars of the round just cleared, to show again after a replay. */
   private clearedStars = 0;
@@ -228,7 +235,8 @@ export class PlayScene extends Phaser.Scene {
   }
 
   init(data: PlayData): void {
-    this.mode = data.mode === 'daily' ? 'daily' : 'rounds';
+    this.mode = data.mode === 'daily' ? 'daily' : data.mode === 'endless' ? 'endless' : 'rounds';
+    this.difficulty = isDifficulty(data.difficulty) ? data.difficulty : 'normal';
     this.askedRound = data.round !== undefined && Number.isInteger(data.round) && data.round >= 1 ? data.round : null;
   }
 
@@ -268,6 +276,7 @@ export class PlayScene extends Phaser.Scene {
     this.showChoice(false);
     this.layout(this.scale.width, this.scale.height);
     if (this.mode === 'rounds') this.startRound();
+    else if (this.mode === 'endless') this.startEndless();
     else this.startDaily();
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.askSkip, this);
@@ -447,13 +456,15 @@ export class PlayScene extends Phaser.Scene {
       if (this.mode === 'rounds') {
         const coins = this.payBonus();
         this.deathBanner = [title, `Round ${this.round}${coins > 0 ? `  ·  ${coinText(coins)}` : ''}`];
+      } else if (this.mode === 'endless') {
+        this.deathBanner = [title, this.endEndless()];
       } else {
         this.deathBanner = [title, this.endDaily(byHunter ? 'hunter' : caught ? 'echo' : 'time')];
       }
     } else if (result.pickedSpark) {
       this.catchTicks.push(result.tick);
       this.sfx.star(result.loop);
-    } else if (warnBeep(result.tick)) {
+    } else if (warnBeep(result.tick, this.run.loopTicks)) {
       this.sfx.warn();
     }
   }
@@ -591,6 +602,53 @@ export class PlayScene extends Phaser.Scene {
         : ['Daily practice', "Not scored: today's try is done"];
     this.hud.banner(...this.introBanner);
     this.publishState();
+  }
+
+  /**
+   * An endless run: a random field (its hazards by difficulty), no goal, no shields. Each try is
+   * scored: the best per difficulty and coins by catches.
+   */
+  private startEndless(): void {
+    this.powersOn = true;
+    const round = endlessRound(Phaser.Math.RND.between(0, 8));
+    const shape = fieldFor(round);
+    const hazards = endlessHazards(this.difficulty, hazardsFor(round, shape));
+    const seed = Phaser.Math.RND.between(0, 0x7fffffff);
+    const { powerLevels } = this.store.save.progress;
+    this.run = this.newRun(seed, { field: shape, hazards, powerLevels, difficulty: this.difficulty });
+    this.stat('endlessRuns');
+    this.arena.setField(shape);
+    this.arena.setHazards(hazards);
+    this.previousDot = this.run.dot;
+    this.view.ghosts.length = 0;
+    this.clearKiller();
+    this.hint.hide();
+    this.waitForMove = false;
+    this.bonusCoins = 0;
+    this.shieldsUsed = 0;
+    this.deathBanner = null;
+    this.catchTicks.length = 0;
+    this.dailyResult = null;
+    this.showChoice(false);
+    this.backdrop.show(round, 0, shape);
+    this.arena.setGhostTint(themeFor(round).ghostTint);
+    const best = this.store.save.endless.best[this.difficulty];
+    this.introBanner = [`Endless · ${DIFFICULTY_NAMES[this.difficulty]}`, best > 0 ? `Best ${best}` : 'Every star adds an echo. How long can you last?'];
+    this.enter('intro', ROUND_INTRO_MS);
+    this.hud.banner(...this.introBanner);
+    this.publishState();
+  }
+
+  /** Ends an endless run: saves the best and the coins; returns the banner line. */
+  private endEndless(): string {
+    const catches = this.run.loopsSurvived;
+    const coins = endlessCoins(catches, this.difficulty) + this.bonusCoins;
+    this.bonusCoins = 0;
+    const newBest = catches > this.store.save.endless.best[this.difficulty];
+    this.store.update((save) => ({ ...save, endless: recordEndless(save.endless, this.difficulty, catches), progress: addCoins(save.progress, coins) }));
+    this.awardBadges();
+    const best = this.store.save.endless.best[this.difficulty];
+    return `${catches} ${catches === 1 ? 'catch' : 'catches'}  ·  best ${best}\n${newBest && catches > 0 ? 'New best!  ' : ''}${coinText(coins)}`;
   }
 
   /** Ends a daily or practice run: saves the scored result and coins; returns the banner line. `end`: how it ended, to share. */
@@ -797,6 +855,7 @@ export class PlayScene extends Phaser.Scene {
     this.flushHunter();
     // Leaving the scored daily try ends it with the catches so far.
     if (this.mode === 'daily' && this.run.alive) this.endDaily(null);
+    else if (this.mode === 'endless' && this.run.alive) this.endEndless();
     else if (this.mode === 'rounds') this.payBonus();
     this.scene.start('Menu');
   }
@@ -864,6 +923,10 @@ export class PlayScene extends Phaser.Scene {
     this.showChoice(false);
     if (this.mode === 'rounds') {
       this.startRound();
+    } else if (this.mode === 'endless') {
+      // A run cut short from the pause still counts.
+      if (this.run.alive) this.endEndless();
+      this.startEndless();
     } else {
       this.mode = 'practice';
       this.startDaily();
@@ -964,8 +1027,8 @@ export class PlayScene extends Phaser.Scene {
 
     this.blend(this.previousDot, run.dot, alpha, view.dot);
     view.spark = run.cleared ? null : run.spark;
-    view.timeLeft = run.cleared ? null : timeLeft(run.over ? run.tick + 1 : run.tick);
-    view.warning = !run.cleared && inWarning(run.tick);
+    view.timeLeft = run.cleared ? null : timeLeft(run.over ? run.tick + 1 : run.tick, run.loopTicks);
+    view.warning = !run.cleared && inWarning(run.tick, run.loopTicks);
     view.blink = run.graceLeft > 0;
     view.killedMs = this.time.now - this.killedAt;
     this.fillHints(last);
@@ -999,7 +1062,12 @@ export class PlayScene extends Phaser.Scene {
     this.arena.draw(view, this.time.now);
     this.placeHint();
     if (this.mode === 'rounds') this.hud.show(`Round ${this.round}`, `Echoes ${run.ghostCount} / ${goalFor(this.round)}`);
-    else this.hud.show(this.mode === 'daily' ? 'Daily' : 'Practice', `Catches ${run.loopsSurvived}`);
+    else if (this.mode === 'endless') {
+      const best = this.store.save.endless.best[this.difficulty];
+      // Narrow screens drop the word, to keep clear of the title.
+      const catches = best > 0 && this.scale.width < 520 ? `${run.loopsSurvived}` : `Catches ${run.loopsSurvived}`;
+      this.hud.show(`Endless · ${DIFFICULTY_NAMES[this.difficulty]}`, best > 0 ? `${catches}  ·  best ${best}` : catches);
+    } else this.hud.show(this.mode === 'daily' ? 'Daily' : 'Practice', `Catches ${run.loopsSurvived}`);
     const { progress } = this.store.save;
     // Pop coins count at once, though they are saved when the attempt ends.
     this.hud.wallet(progress.coins + this.bonusCoins, progress.shields);
@@ -1139,6 +1207,8 @@ export class PlayScene extends Phaser.Scene {
     window.__GAME_STATE__ = {
       scene: 'Play',
       mode: this.mode,
+      difficulty: this.mode === 'endless' ? this.difficulty : null,
+      loopTicks: run.loopTicks,
       intro: this.introBanner,
       seed: run.seed,
       round: this.round,

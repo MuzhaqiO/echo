@@ -113,6 +113,8 @@ export const SHIELD_PRICE = 60;
 export const DAILY_COINS_PER_CATCH = 1;
 export const DAILY_STREAK_COINS = 5;
 export const DAILY_STREAK_CAP = 7;
+/** Endless coins per catch, before the difficulty's share (src/logic/endless.ts). */
+export const ENDLESS_COINS_PER_CATCH = 2;
 
 
 // Game feel (docs/GDD.md "Progress and economy" and T19). Drawing and sound only.

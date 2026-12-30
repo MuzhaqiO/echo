@@ -1,4 +1,5 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
+import { FRESH_ENDLESS, parseEndless, type EndlessState } from './endless';
 import { DEFAULT_COLOUR, freshProgress, type Look, type Progress } from './progress';
 import { DEFAULT_MUSIC_VOLUME, MAX_CHARGES, MAX_SHIELDS, MISSIONS_PER_DAY, MUSIC_VOLUME_STEP, POWER_MAX_LEVEL } from './config';
 import type { Power, PowerLevels } from './powers';
@@ -32,6 +33,8 @@ export interface Save {
   readonly version: typeof SAVE_VERSION;
   readonly progress: Progress;
   readonly daily: DailyState;
+  /** Endless mode: the last difficulty and the best per difficulty. */
+  readonly endless: EndlessState;
   readonly settings: Settings;
   /** First-time hints already shown (ids from src/logic/tutorial.ts). */
   readonly seen: readonly string[];
@@ -46,6 +49,7 @@ export function freshSave(): Save {
     version: SAVE_VERSION,
     progress: freshProgress(),
     daily: { lastDay: null, streak: 0, lastCatches: 0, best: 0 },
+    endless: FRESH_ENDLESS,
     settings: { sound: true, music: true, musicVolume: DEFAULT_MUSIC_VOLUME, vibration: true },
     seen: [],
     missions: NO_MISSIONS,
@@ -161,6 +165,7 @@ export function parseSave(text: string | null): Save {
       lastCatches: count(daily.lastCatches, 0),
       best: count(daily.best, 0),
     },
+    endless: parseEndless(raw.endless),
     settings: {
       sound: flag(settings.sound, fresh.settings.sound),
       music: flag(settings.music, fresh.settings.music),

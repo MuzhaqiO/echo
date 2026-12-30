@@ -93,6 +93,15 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - **Play:** one scene for rounds and the daily; field backdrop, arena, player ghost, sparks, ghosts, HUD (round or daily, echoes, coins, shields, timer ring around the arena edge), banners for round start, clear (stars, coins) and death (Use shield / Retry / Menu), and a pause button (II; also Esc or P) with Resume / Retry / Menu. Switching apps or tabs pauses on its own. The scored daily offers no Retry while paused.
 - **Daily rules:** one scored try per UTC day, counted the moment it starts (closing the tab still uses it). Endless: score is catches. The streak grows on consecutive UTC days, and resets after a missed day. After the scored try, practice on the same seed is unlimited and never saved.
 
+## Endless
+- Menu row: Rounds · Endless · Shop. The Endless panel offers Easy, Normal and Hard, each with its best; the last one played is lit. A tap starts a run.
+- A run borrows a random round from 21 to 29 (one of each field, no boss) for its field and hazard layout, on a random seed. No goal, no shields, no stars: every catch adds an echo until you die. Powers are on (no power charge).
+- Difficulty (src/logic/endless.ts `TUNES`, passed to the sim as `RunOptions.difficulty`):
+  - Easy: 600-tick loop (10 s), echoes at 3/4 speed, hunter from 8 echoes at 80 %, pads only, 1/2 coins.
+  - Normal: 480 ticks, the campaign's pace, hunter from 5, pads and mud.
+  - Hard: 420 ticks (7 s), echoes at 5/4 speed, hunter from 3 at 120 %, every hazard, 1 1/2 coins.
+- Coins: 2 per catch times the difficulty's share, plus the Close!/Quick! pops. Leaving or retrying from the pause still records the run. Saved: `endless.difficulty` and `endless.best` per difficulty; badges "No end in sight" (25 in a run) and "Hard as nails" (15 on Hard).
+
 ## Rules in numbers (tuning)
 All live in `src/logic/config.ts`.
 

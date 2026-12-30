@@ -44,3 +44,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T50 Powers from 5 catches, hidden early
 2026-12-30 T51 Quiet intros, time-tier stars
 2026-12-30 T52 Dash and Decoy powers
+2026-12-30 T53 Endless mode with difficulty

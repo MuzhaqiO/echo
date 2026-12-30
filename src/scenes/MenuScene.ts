@@ -1,4 +1,5 @@
 // Menu: continue the rounds, pick a round, open the shop, change settings. Panels open over the field.
+import { DIFFICULTIES, type Difficulty } from '../logic/endless';
 import Phaser from 'phaser';
 import { CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
 import { POWERS, powerTicks, type Power } from '../logic/powers';
@@ -23,7 +24,7 @@ import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
-type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless';
 type Toggle = 'sound' | 'music' | 'vibration';
 /** A first tap on Reset arms it for this long. */
 const RESET_ARMED_MS = 3_000;
@@ -42,6 +43,15 @@ const SHOP_GAP_PX = 10;
 /** Shop powers tab: the height of a power's row. */
 const POWER_ROW_PX = 54;
 
+/** The Rounds / Endless / Shop row: each button's width. */
+const ROW3_PX = 100;
+const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const DIFFICULTY_LINES: Record<Difficulty, string> = {
+  easy: '10 s a star · slow echoes · hunter at 8 · ½ coins',
+  normal: '8 s a star · hunter at 5 · pads and mud',
+  hard: '7 s a star · fast echoes · hunter at 3 · 1½ coins',
+};
+
 export class MenuScene extends Phaser.Scene {
   private store!: SaveStore; // set in create()
   private backdrop!: Backdrop;
@@ -58,6 +68,7 @@ export class MenuScene extends Phaser.Scene {
   private rounds!: Button;
   private shop!: Button;
   private daily!: Button;
+  private endless!: Button;
   private settingsButton!: Button;
   private statsButton!: Button;
   private badgesButton!: Button;
@@ -98,8 +109,9 @@ export class MenuScene extends Phaser.Scene {
     this.stars = this.add.text(0, 0, '', small).setOrigin(0, 0.5);
 
     this.play = new Button(this, '', { width: 270, height: 74, color: 0xff7a59, fontPx: 30 }, () => this.startPlay());
-    this.rounds = new Button(this, 'Rounds', { width: 130, height: 58, color: 0x4caf50 }, () => this.open('rounds'));
-    this.shop = new Button(this, 'Shop', { width: 130, height: 58, color: 0x3d8bff }, () => this.open('shop'));
+    this.rounds = new Button(this, 'Rounds', { width: ROW3_PX, height: 58, color: 0x4caf50, fontPx: 20 }, () => this.open('rounds'));
+    this.endless = new Button(this, 'Endless', { width: ROW3_PX, height: 58, color: 0xd6453d, fontPx: 20 }, () => this.open('endless'));
+    this.shop = new Button(this, 'Shop', { width: ROW3_PX, height: 58, color: 0x3d8bff, fontPx: 20 }, () => this.open('shop'));
     this.daily = new Button(this, '', { width: 270, height: 58, color: 0x9c5bd6, fontPx: 20 }, () =>
       this.scene.start('Play', { mode: 'daily' } satisfies PlayData),
     );
@@ -189,6 +201,37 @@ export class MenuScene extends Phaser.Scene {
     const today = missionsOn(this.store.save.missions, day);
     if (today !== this.store.save.missions) this.store.update((save) => ({ ...save, missions: today }));
     return today;
+  }
+
+  /** Endless: pick a difficulty to start; each shows its best. The last one played is lit. */
+  private buildEndless(): void {
+    const { width } = this.scale;
+    const panelHeight = 420;
+    const { top } = this.frame('Endless', panelHeight);
+    const panelWidth = Math.min(width - 24, 440);
+    const { endless } = this.store.save;
+    const about = this.add
+      .text(width / 2, top + 72, 'No goal: every star adds an echo.\nHow long can you last?', {
+        ...TEXT,
+        fontSize: '16px',
+        strokeThickness: 3,
+        align: 'center',
+      })
+      .setOrigin(0.5);
+    this.panelObjects.push(about);
+    const small = { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3, align: 'center' };
+    DIFFICULTIES.forEach((difficulty, i) => {
+      const y = top + 140 + i * 74;
+      const best = endless.best[difficulty];
+      const last = difficulty === endless.difficulty;
+      const label = `${DIFFICULTY_NAMES[difficulty]}${best > 0 ? `  ·  best ${best}` : ''}`;
+      const button = new Button(this, label, { width: Math.min(panelWidth - 40, 300), height: 50, color: last ? 0xd6453d : 0x6b5ca5, fontPx: 20 }, () =>
+        this.scene.start('Play', { mode: 'endless', difficulty } satisfies PlayData),
+      );
+      button.setPosition(width / 2, y);
+      const line = this.add.text(width / 2, y + 34, DIFFICULTY_LINES[difficulty], small).setOrigin(0.5);
+      this.panelObjects.push(button, line);
+    });
   }
 
   private buildMissions(): void {
@@ -315,8 +358,9 @@ export class MenuScene extends Phaser.Scene {
     this.statsButton.setPosition(width - 16 - 60, 30 + 48);
 
     this.play.setPosition(cx, cy - 110);
-    this.rounds.setPosition(cx - 72, cy - 30);
-    this.shop.setPosition(cx + 72, cy - 30);
+    this.rounds.setPosition(cx - ROW3_PX - 8, cy - 30);
+    this.endless.setPosition(cx, cy - 30);
+    this.shop.setPosition(cx + ROW3_PX + 8, cy - 30);
     this.daily.setPosition(cx, cy + 44);
     this.missions.setPosition(cx - 72, cy + 110);
     this.badgesButton.setPosition(cx + 72, cy + 110);
@@ -338,7 +382,7 @@ export class MenuScene extends Phaser.Scene {
       this.shopTab = 'shields';
     }
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.shop, this.daily, this.missions, this.badgesButton, this.settingsButton, this.statsButton];
+    const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.missions, this.badgesButton, this.settingsButton, this.statsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
@@ -346,6 +390,7 @@ export class MenuScene extends Phaser.Scene {
     else if (panel === 'missions') this.buildMissions();
     else if (panel === 'stats') this.buildStats();
     else if (panel === 'badges') this.buildBadges();
+    else if (panel === 'endless') this.buildEndless();
     if (panel !== 'none') this.fitPanel();
     this.refresh();
   }
