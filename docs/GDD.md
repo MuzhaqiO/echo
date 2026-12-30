@@ -113,6 +113,9 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
   - Hard: 420 ticks (7 s), echoes at 5/4 speed, hunter from 3 at 120 %, every hazard, 1 1/2 coins.
 - Coins: 2 per catch times the difficulty's share, plus the Close!/Quick! pops. Leaving or retrying from the pause still records the run. Saved: `endless.difficulty` and `endless.best` per difficulty; badges "No end in sight" (25 in a run) and "Hard as nails" (15 on Hard).
 
+## Echo skins
+- Shop, Echoes tab: a skin for every echo (Specs 80, Bow 80, Mask 120, Sleepy 120, Tiny hat 150, Halo at 30 stars), worn as `equipped.echo` (repaired: an owned echo skin or none). Each is the plain ghost with something drawn on, in white and ink, so the field's echo tint and the hunter's dark tint still colour it. The Shop's six tabs sit in two rows of three.
+
 ## Trails
 - Shop, Trails tab: a trail streams behind the player while it moves and winds in when it stands still (a short list of recent points drawn each frame; a portal or a revive starts it again).
 - Sparkle 100, Bubbles 100, Flames 150 coins. Stars, Rainbow and Comet are badge rewards: Marathon (25 stars in a run), Full kit (every power) and No end in sight (25 in an endless run). The Badges panel names the reward; earning it says so and owns the trail (also for badges earned before trails existed, repaired on load).

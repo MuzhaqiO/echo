@@ -27,7 +27,7 @@ describe('save', () => {
     const save = freshSave();
     const good = {
       ...save,
-      progress: { ...save.progress, stars: [3, 2], coins: 40, shields: 2, owned: ['coral', 'mint'], equipped: { colour: 'mint', hat: null, trail: null } },
+      progress: { ...save.progress, stars: [3, 2], coins: 40, shields: 2, owned: ['coral', 'mint'], equipped: { colour: 'mint', hat: null, trail: null, echo: null } },
       daily: { lastDay: '2026-12-28', streak: 3, lastCatches: 9, best: 14 },
       seen: ['move', 'echo'],
       missions: { day: '2026-12-29', ids: ['catch-15', 'close-5', 'daily'], progress: [4, 5, 0], done: [false, true, false] },
@@ -142,5 +142,17 @@ describe('saved trails', () => {
     expect(earned.progress.owned).toContain('rainbow');
     const wornBadgeTrail = { ...progress, equipped: { ...progress.equipped, trail: 'rainbow' } };
     expect(parseSave(JSON.stringify({ version: SAVE_VERSION, badges: ['all-powers'], progress: wornBadgeTrail })).progress.equipped.trail).toBe('rainbow');
+  });
+});
+
+describe('saved echo skins', () => {
+  it('keeps an owned skin, drops one not owned or not a skin', () => {
+    const progress = { owned: ['coral', 'specs'], equipped: { colour: 'coral', hat: null, trail: null, echo: 'specs' } };
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress })).progress.equipped.echo).toBe('specs');
+    const notOwned = { ...progress, equipped: { ...progress.equipped, echo: 'mask' } };
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress: notOwned })).progress.equipped.echo).toBeNull();
+    const trailAsSkin = { owned: ['coral', 'flames'], equipped: { colour: 'coral', hat: null, trail: null, echo: 'flames' } };
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress: trailAsSkin })).progress.equipped.echo).toBeNull();
+    expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress: { owned: ['coral'] } })).progress.equipped.echo).toBeNull();
   });
 });

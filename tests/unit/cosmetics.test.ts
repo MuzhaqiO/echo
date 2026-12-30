@@ -36,11 +36,11 @@ describe('cosmetics', () => {
     expect(equip(rich(0), 'mint')).toBeNull();
     expect(equip(rich(0), 'nope')).toBeNull();
     const withLeaf = equip(rich(0, [3, 3]), 'leaf');
-    expect(withLeaf?.equipped).toEqual({ colour: 'coral', hat: 'leaf', trail: null });
+    expect(withLeaf?.equipped).toEqual({ colour: 'coral', hat: 'leaf', trail: null, echo: null });
     expect(withLeaf?.owned).toEqual(['coral', 'leaf']);
     const mint = buyCosmetic(rich(80), 'mint');
     const worn = mint.ok ? equip(mint.progress, 'mint') : null;
-    expect(worn?.equipped).toEqual({ colour: 'mint', hat: null, trail: null });
+    expect(worn?.equipped).toEqual({ colour: 'mint', hat: null, trail: null, echo: null });
     expect(withLeaf && takeOffHat(withLeaf).equipped.hat).toBeNull();
   });
   it('sells some trails and unlocks the others with badges, also badges earned before', () => {
@@ -59,5 +59,22 @@ describe('cosmetics', () => {
     expect(badgeReward('first-star')).toBeNull();
     const worn = equip(unlocked, 'rainbow');
     expect(worn && takeOff(worn, 'trail').equipped.trail).toBeNull();
+  });
+});
+
+describe('echo skins', () => {
+  it('buys, wears and takes off a skin; the halo comes with 30 stars', () => {
+    const wallet = rich(500);
+    const bought = buyCosmetic(wallet, 'specs');
+    expect(bought.ok).toBe(true);
+    if (!bought.ok) return;
+    const worn = equip(bought.progress, 'specs');
+    expect(worn?.equipped).toEqual({ ...wallet.equipped, echo: 'specs' });
+    expect(worn && takeOff(worn, 'echo').equipped.echo).toBeNull();
+    expect(equip(wallet, 'halo')).toBeNull();
+    expect(buyCosmetic(wallet, 'halo')).toEqual({ ok: false, reason: 'locked' });
+    const starry = rich(500, Array.from({ length: 10 }, () => 3));
+    expect(equip(starry, 'halo')?.equipped.echo).toBe('halo');
+    expect(COSMETICS.filter((item) => item.kind === 'echo')).toHaveLength(6);
   });
 });

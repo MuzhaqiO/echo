@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T64: Echo skins
+Status: done
+Files: src/logic/cosmetics.ts, src/logic/progress.ts, src/logic/save.ts, src/objects/textures.ts, src/objects/Arena.ts, src/scenes/MenuScene.ts, tests/unit/cosmetics.test.ts, tests/unit/storage.test.ts
+Depends: T63
+Acceptance:
+- A Shop Echoes tab sells 5 skins and unlocks a Halo at 30 stars; wearing one changes how every echo looks in play.
+- The echoes keep the field tint and the hunter its own; the six tabs fit in two rows at 960x540 and 360x640.
+
 ## T63: Endless modifiers
 Status: done
 Files: src/logic/endless.ts, src/logic/config.ts, src/logic/sim.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/endless.test.ts

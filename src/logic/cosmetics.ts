@@ -1,8 +1,8 @@
-// Looks for the player ghost: colours, hats and trails, bought with coins or unlocked by total stars or badges.
+// Looks: the player ghost's colours, hats and trails, and the echoes' skins, bought with coins or unlocked by total stars or badges.
 import { DEFAULT_COLOUR, totalStars, type Progress } from './progress';
 import type { Purchase } from './shop';
 
-export type CosmeticKind = 'colour' | 'hat' | 'trail';
+export type CosmeticKind = 'colour' | 'hat' | 'trail' | 'echo';
 
 export interface Cosmetic {
   readonly id: string;
@@ -37,6 +37,13 @@ export const COSMETICS: readonly Cosmetic[] = [
   { id: 'stars', kind: 'trail', name: 'Stars', price: 0, badge: 'run-25' },
   { id: 'rainbow', kind: 'trail', name: 'Rainbow', price: 0, badge: 'all-powers' },
   { id: 'comet', kind: 'trail', name: 'Comet', price: 0, badge: 'endless-25' },
+  // Echo skins: how the echoes look (they keep the field's tint, and the hunter its dark one).
+  { id: 'specs', kind: 'echo', name: 'Specs', price: 80 },
+  { id: 'bow', kind: 'echo', name: 'Bow', price: 80 },
+  { id: 'mask', kind: 'echo', name: 'Mask', price: 120 },
+  { id: 'sleepy', kind: 'echo', name: 'Sleepy', price: 120 },
+  { id: 'tiny-hat', kind: 'echo', name: 'Tiny hat', price: 150 },
+  { id: 'halo', kind: 'echo', name: 'Halo', price: 0, stars: 30 },
 ];
 
 /** The look a badge unlocks, if any. */
@@ -77,7 +84,7 @@ export function equip(progress: Progress, id: string): Progress | null {
   // Star unlocks join the owned list when first worn, so the save keeps them.
   const owned = progress.owned.includes(id) ? progress.owned : [...progress.owned, id];
   const equipped =
-    item.kind === 'colour' ? { ...progress.equipped, colour: id } : item.kind === 'hat' ? { ...progress.equipped, hat: id } : { ...progress.equipped, trail: id };
+    item.kind === 'colour' ? { ...progress.equipped, colour: id } : { ...progress.equipped, [item.kind]: id };
   return { ...progress, owned, equipped };
 }
 
@@ -85,7 +92,7 @@ export function takeOffHat(progress: Progress): Progress {
   return takeOff(progress, 'hat');
 }
 
-/** Takes off the worn hat or trail. */
-export function takeOff(progress: Progress, kind: 'hat' | 'trail'): Progress {
+/** Takes off the worn hat, trail or echo skin. */
+export function takeOff(progress: Progress, kind: 'hat' | 'trail' | 'echo'): Progress {
   return { ...progress, equipped: { ...progress.equipped, [kind]: null } };
 }

@@ -13,6 +13,8 @@ import { HINT_IDS } from './tutorial';
 
 /** Trail cosmetics' ids: a saved trail must be one. */
 const TRAIL_IDS: readonly string[] = COSMETICS.filter((item) => item.kind === 'trail').map((item) => item.id);
+/** Echo skins' ids: a saved skin must be one. */
+const ECHO_IDS: readonly string[] = COSMETICS.filter((item) => item.kind === 'echo').map((item) => item.id);
 
 export const SAVE_VERSION = 1;
 
@@ -106,7 +108,8 @@ function parseProgress(value: unknown, badges: readonly string[]): Progress {
   const colour = typeof look.colour === 'string' && owned.includes(look.colour) ? look.colour : DEFAULT_COLOUR;
   const hat = typeof look.hat === 'string' && owned.includes(look.hat) ? look.hat : null;
   const trail = typeof look.trail === 'string' && owned.includes(look.trail) && TRAIL_IDS.includes(look.trail) ? look.trail : null;
-  const equipped: Look = { colour, hat, trail };
+  const echo = typeof look.echo === 'string' && owned.includes(look.echo) && ECHO_IDS.includes(look.echo) ? look.echo : null;
+  const equipped: Look = { colour, hat, trail, echo };
   return {
     stars,
     coins: count(value.coins, 0),

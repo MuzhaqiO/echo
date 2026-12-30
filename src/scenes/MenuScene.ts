@@ -18,7 +18,7 @@ import { FONT, STROKE } from '../objects/Hud';
 import { Music } from '../objects/Music';
 import { PlayerLook } from '../objects/PlayerLook';
 import { Sfx } from '../objects/Sfx';
-import { COIN_TEXTURE, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
+import { COIN_TEXTURE, echoTexture, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
 import { badgeProgress, BADGES } from '../logic/achievements';
 import { favouritePower, formatPlayTime } from '../logic/stats';
 import { POWER_COLORS, POWER_NAMES } from '../objects/PowerButton';
@@ -650,7 +650,9 @@ export class MenuScene extends Phaser.Scene {
 
   private buildShop(): void {
     const { width } = this.scale;
-    const panelHeight = this.shopTab === 'powers' ? 636 : 450;
+    // Two rows of tabs: six don't fit in one.
+    const tabRowsPx = 48;
+    const panelHeight = (this.shopTab === 'powers' ? 636 : 450) + tabRowsPx;
     const { top } = this.frame('Shop', panelHeight);
     const tabs: [ShopTab, string][] = [
       ['shields', 'Shields'],
@@ -658,10 +660,12 @@ export class MenuScene extends Phaser.Scene {
       ['colour', 'Colours'],
       ['hat', 'Hats'],
       ['trail', 'Trails'],
+      ['echo', 'Echoes'],
     ];
+    const perRow = Math.ceil(tabs.length / 2);
     // Narrow screens give the tabs the panel's whole width, with small gaps.
     const tabGap = width < 520 ? 4 : 8;
-    const tabW = Math.min(100, (Math.min(width - 24, 440) - (width < 520 ? 16 : 40) - (tabs.length - 1) * tabGap) / tabs.length);
+    const tabW = Math.min(120, (Math.min(width - 24, 440) - (width < 520 ? 16 : 40) - (perRow - 1) * tabGap) / perRow);
     const tabButtons: Button[] = [];
     tabs.forEach(([tab, label], i) => {
       const button = new Button(this, label, { width: tabW, height: 42, color: tab === this.shopTab ? 0xffb020 : 0x4a3d78, fontPx: tabW < 90 ? 15 : 17 }, () => {
@@ -675,16 +679,17 @@ export class MenuScene extends Phaser.Scene {
         }
         this.open('shop');
       });
-      button.setPosition(width / 2 + (i - (tabs.length - 1) / 2) * (tabW + tabGap), top + 78);
+      const column = i % perRow;
+      button.setPosition(width / 2 + (column - (perRow - 1) / 2) * (tabW + tabGap), top + 78 + Math.floor(i / perRow) * tabRowsPx);
       this.panelObjects.push(button);
       tabButtons.push(button);
     });
     // One label size for the whole row: the smallest any tab needed.
     const tabScale = Math.min(...tabButtons.map((b) => b.labelScale));
     for (const b of tabButtons) b.matchLabelScale(tabScale);
-    if (this.shopTab === 'shields') this.buildShieldRow(top + 150);
-    else if (this.shopTab === 'powers') this.buildPowers(top + 138);
-    else this.buildLooks(this.shopTab, top + 120);
+    if (this.shopTab === 'shields') this.buildShieldRow(top + 150 + tabRowsPx);
+    else if (this.shopTab === 'powers') this.buildPowers(top + 138 + tabRowsPx);
+    else this.buildLooks(this.shopTab, top + 120 + tabRowsPx);
     const message = this.add
       .text(width / 2, top + panelHeight - 82, this.shopMessage, {
         ...TEXT,
@@ -795,14 +800,26 @@ export class MenuScene extends Phaser.Scene {
       const worn = progress.equipped[kind] === item.id;
       const tile = new Button(this, '', { width: tileW, height: SHOP_TILE_H, color: worn ? 0x6b5ca5 : 0x3a2f5c }, () => this.pickLook(item));
       tile.setPosition(x, y);
+      const alpha = isOwned(progress, item) ? 1 : 0.55;
+      if (kind === 'echo') {
+        // An echo in this skin, in the first field's echo tint.
+        const echo = this.add.image(x, y - 14, echoTexture(item.id)).setDisplaySize(62, 62).setTint(themeFor(1).ghostTint).setAlpha(alpha).setDepth(1);
+        const name = this.add.text(x, y + 26, item.name, { ...TEXT, fontSize: '14px', strokeThickness: 3 }).setOrigin(0.5).setDepth(1);
+        const state = this.add
+          .text(x, y + 42, this.lookState(progress, item, worn), { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3, color: '#ffe36b' })
+          .setOrigin(0.5)
+          .setDepth(1);
+        if (state.width > tileW - 8) state.setScale((tileW - 8) / state.width);
+        this.panelObjects.push(tile, echo, name, state);
+        return;
+      }
       const look =
         kind === 'colour'
-          ? { colour: item.id, hat: null, trail: null }
+          ? { colour: item.id, hat: null, trail: null, echo: null }
           : kind === 'hat'
-            ? { colour: progress.equipped.colour, hat: item.id, trail: null }
-            : { colour: progress.equipped.colour, hat: null, trail: null };
+            ? { colour: progress.equipped.colour, hat: item.id, trail: null, echo: null }
+            : { colour: progress.equipped.colour, hat: null, trail: null, echo: null };
       const preview = new PlayerLook(this, look, 1);
-      const alpha = isOwned(progress, item) ? 1 : 0.55;
       if (kind === 'trail') {
         // The trail streams out to the left of a small ghost.
         const g = this.add.graphics().setDepth(1);

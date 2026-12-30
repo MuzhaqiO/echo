@@ -16,6 +16,8 @@ export interface Look {
   readonly hat: string | null;
   /** The trail drawn behind the player (a trail cosmetic's id), or none. */
   readonly trail: string | null;
+  /** The echoes' skin (an echo cosmetic's id), or the plain look. */
+  readonly echo: string | null;
 }
 
 export interface Progress {
@@ -35,7 +37,7 @@ export interface Progress {
 export const DEFAULT_COLOUR = 'coral';
 
 export function freshProgress(): Progress {
-  return { stars: [], coins: 0, shields: 0, owned: [DEFAULT_COLOUR], equipped: { colour: DEFAULT_COLOUR, hat: null, trail: null }, powerLevels: NO_LEVELS, charges: 0 };
+  return { stars: [], coins: 0, shields: 0, owned: [DEFAULT_COLOUR], equipped: { colour: DEFAULT_COLOUR, hat: null, trail: null, echo: null }, powerLevels: NO_LEVELS, charges: 0 };
 }
 
 /** How a round was cleared. */

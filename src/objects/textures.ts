@@ -19,6 +19,11 @@ export function playerTexture(colour: string): string {
   return colour === DEFAULT_COLOUR ? PLAYER_TEXTURE : `${PLAYER_TEXTURE}-${colour}`;
 }
 
+/** Texture of the echoes in a skin (no skin: the plain ghost). */
+export function echoTexture(skin: string | null): string {
+  return skin === null ? GHOST_TEXTURE : `${GHOST_TEXTURE}-${skin}`;
+}
+
 export function hatTexture(hat: string): string {
   return `hat-${hat}`;
 }
@@ -79,6 +84,47 @@ function drawGhost(g: Phaser.GameObjects.Graphics, body: number, outline: number
   } else {
     // A small round "oo" mouth.
     g.fillStyle(INK, 0.85).fillEllipse(CENTER + 10, 72, 9, 11);
+  }
+}
+
+/** An echo skin drawn over the plain ghost (white, so the field's tint still colours it). */
+function drawEchoSkin(g: Phaser.GameObjects.Graphics, skin: string): void {
+  const eyeL = CENTER - 2;
+  const eyeR = CENTER + 22;
+  const eyeY = 54;
+  if (skin === 'specs') {
+    g.lineStyle(4, INK, 1).strokeCircle(eyeL, eyeY, 13).strokeCircle(eyeR, eyeY, 13);
+    g.lineBetween(eyeL + 13, eyeY - 2, eyeR - 13, eyeY - 2);
+    g.lineBetween(eyeL - 13, eyeY - 3, eyeL - 24, eyeY - 7);
+    g.fillStyle(0xffffff, 0.35).fillCircle(eyeL - 5, eyeY - 6, 4).fillCircle(eyeR - 5, eyeY - 6, 4);
+  } else if (skin === 'bow') {
+    const x = CENTER - 22;
+    const y = 26;
+    g.fillStyle(0xff4f7b, 1).fillTriangle(x, y, x - 18, y - 11, x - 18, y + 11).fillTriangle(x, y, x + 18, y - 11, x + 18, y + 11);
+    g.lineStyle(3, INK, 1).strokeTriangle(x, y, x - 18, y - 11, x - 18, y + 11).strokeTriangle(x, y, x + 18, y - 11, x + 18, y + 11);
+    g.fillStyle(0xff4f7b, 1).fillCircle(x, y, 5);
+    g.lineStyle(3, INK, 1).strokeCircle(x, y, 5);
+  } else if (skin === 'mask') {
+    g.fillStyle(INK, 0.92).fillRoundedRect(eyeL - 24, eyeY - 14, eyeR - eyeL + 48, 26, 12);
+    g.fillStyle(0xffffff, 1).fillEllipse(eyeL, eyeY, 16, 18).fillEllipse(eyeR, eyeY, 16, 18);
+    g.fillStyle(INK, 1).fillCircle(eyeL + 2, eyeY + 1, 5).fillCircle(eyeR + 2, eyeY + 1, 5);
+  } else if (skin === 'sleepy') {
+    // Eyes shut: cover the open ones, draw lids, and a small "z".
+    g.fillStyle(0xffffff, 1).fillEllipse(eyeL, eyeY, 18, 24).fillEllipse(eyeR, eyeY, 18, 24);
+    g.lineStyle(4, INK, 1);
+    for (const x of [eyeL, eyeR]) {
+      g.beginPath();
+      g.arc(x, eyeY - 2, 8, Math.PI * 0.1, Math.PI * 0.9, false);
+      g.strokePath();
+    }
+    g.lineStyle(3, INK, 0.8).beginPath();
+    g.moveTo(CENTER + 30, 22).lineTo(CENTER + 40, 22).lineTo(CENTER + 30, 32).lineTo(CENTER + 40, 32);
+    g.strokePath();
+  } else if (skin === 'tiny-hat') {
+    g.fillStyle(INK, 1).fillRect(CENTER - 4, 2, 28, 20).fillRoundedRect(CENTER - 12, 19, 44, 7, 3);
+    g.fillStyle(0xff4f7b, 1).fillRect(CENTER - 4, 15, 28, 4);
+  } else if (skin === 'halo') {
+    g.lineStyle(5, 0xffe36b, 1).strokeEllipse(CENTER + 4, 8, 46, 12);
   }
 }
 
@@ -211,6 +257,11 @@ export function makeTextures(scene: Phaser.Scene): void {
       bake(playerTexture(item.id), GHOST_TEXTURE_PX, () => drawGhost(g, body, 0xffffff, true));
     } else if (item.kind === 'hat') {
       bake(hatTexture(item.id), HAT_TEXTURE_PX, () => drawHat(g, item.id));
+    } else if (item.kind === 'echo') {
+      bake(echoTexture(item.id), GHOST_TEXTURE_PX, () => {
+        drawGhost(g, 0xffffff, INK, false);
+        drawEchoSkin(g, item.id);
+      });
     }
   }
   bake(SPARK_TEXTURE, SPARK_TEXTURE_PX, () => drawSpark(g));

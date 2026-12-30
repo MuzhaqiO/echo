@@ -29,6 +29,7 @@ import { PlayerLook } from './PlayerLook';
 import {
   GHOST_FIT_RADIUS_PX,
   COIN_TEXTURE,
+  echoTexture,
   GHOST_TEXTURE,
   GHOST_TEXTURE_PX,
   SPARK_STAR_RADIUS_PX,
@@ -168,6 +169,8 @@ export class Arena {
   private readonly player: PlayerLook;
   /** The worn trail (a trail cosmetic's id), or none. */
   private readonly trail: string | null;
+  /** The echoes' texture: the worn echo skin's. */
+  private readonly echoKey: string;
   /** Recent screen positions of the player for the trail, oldest first; reused, never reallocated while playing. */
   private readonly trailPoints: TrailPoint[] = [];
   /** Race your best: a gold ghost of the best try, harmless. */
@@ -212,6 +215,7 @@ export class Arena {
     this.spark = scene.add.image(0, 0, SPARK_TEXTURE);
     // Above everything, including ghosts added later.
     this.trail = look.trail;
+    this.echoKey = echoTexture(look.echo);
     this.coin = scene.add.image(0, 0, COIN_TEXTURE).setDepth(0.5).setVisible(false);
     this.rival = scene.add.image(0, 0, GHOST_TEXTURE).setTint(RIVAL_COLOR).setDepth(0.8).setVisible(false);
     this.decoyLook = new PlayerLook(scene, look, 0.9);
@@ -460,7 +464,7 @@ export class Arena {
 
     while (this.ghosts.length < view.ghosts.length) {
       const size = this.ghostSizePx(this.bodyRadius * GHOST_DRAW_SCALE);
-      this.ghosts.push(this.scene.add.image(0, 0, GHOST_TEXTURE).setDisplaySize(size, size).setTint(this.ghostTint));
+      this.ghosts.push(this.scene.add.image(0, 0, this.echoKey).setDisplaySize(size, size).setTint(this.ghostTint));
     }
     this.drawSpawns(view.spawns);
     this.drawPlayerTrail(x, this.placeY(view.dot), timeMs);
