@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T79: Save gains a profile and a timestamp
+Status: done
+Files: src/logic/account.ts, src/logic/save.ts, src/storage.ts, tests/unit/account.test.ts, tests/unit/storage.test.ts
+Depends: T78
+Acceptance:
+- The save holds the player's name (cleaned: at most 16 characters, no control characters or angle brackets) and when it was last written; Reset progress keeps the name.
+- pickSave picks the newer of two copies, never an empty one over progress; profileSummary gives the profile's numbers.
+
 ## T78: Danger glow
 Status: done
 Files: src/logic/feel.ts, src/logic/config.ts, src/logic/sim.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/feel.test.ts

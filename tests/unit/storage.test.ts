@@ -156,3 +156,21 @@ describe('saved echo skins', () => {
     expect(parseSave(JSON.stringify({ version: SAVE_VERSION, progress: { owned: ['coral'] } })).progress.equipped.echo).toBeNull();
   });
 });
+
+describe('save stamps', () => {
+  it('stamps every write, never back in time, and tells listeners', () => {
+    let clock = 1000;
+    const store = new SaveStore(new FakeStore(), () => clock);
+    const heard: number[] = [];
+    store.onWrite((save) => heard.push(save.savedAt));
+    store.update((s) => s);
+    expect(store.save.savedAt).toBe(1000);
+    clock = 500;
+    store.update((s) => s);
+    expect(store.save.savedAt).toBe(1001);
+    expect(heard).toEqual([1000, 1001]);
+    store.replace({ ...store.save, savedAt: 42 });
+    expect(store.save.savedAt).toBe(42);
+    expect(heard).toHaveLength(2);
+  });
+});

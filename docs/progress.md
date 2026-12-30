@@ -70,3 +70,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T76 Music per chapter
 2026-12-30 T77 Catch combo
 2026-12-30 T78 Danger glow
+2026-12-30 T79 Save gains a profile and a timestamp

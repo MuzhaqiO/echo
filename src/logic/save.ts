@@ -12,6 +12,7 @@ import { findMission, NO_MISSIONS, type MissionState } from './missions';
 import { BADGE_IDS } from './achievements';
 import { NO_STATS, parseStats, type Stats } from './stats';
 import { HINT_IDS } from './tutorial';
+import { cleanName } from './account';
 
 /** Trail cosmetics' ids: a saved trail must be one. */
 const TRAIL_IDS: readonly string[] = COSMETICS.filter((item) => item.kind === 'trail').map((item) => item.id);
@@ -66,6 +67,14 @@ export interface Save {
   readonly chapters: readonly number[];
   /** The weekly challenge: this week's best and tries (src/logic/weekly.ts). */
   readonly weekly: WeeklyState;
+  /** The player's profile: '' until the welcome panel (src/logic/account.ts). */
+  readonly profile: Profile;
+  /** When this save was last written, in ms since 1970 (0: never); the newer copy wins a sync. */
+  readonly savedAt: number;
+}
+
+export interface Profile {
+  readonly name: string;
 }
 
 export function freshSave(): Save {
@@ -82,6 +91,8 @@ export function freshSave(): Save {
     badges: [],
     chapters: [],
     weekly: FRESH_WEEKLY,
+    profile: { name: '' },
+    savedAt: 0,
   };
 }
 
@@ -172,7 +183,7 @@ function parseMissions(value: unknown): MissionState {
 
 /** A fresh start that keeps the settings and the hints already seen (the Menu's "Reset progress"). */
 export function resetProgress(save: Save): Save {
-  return { ...freshSave(), settings: save.settings, seen: save.seen };
+  return { ...freshSave(), settings: save.settings, seen: save.seen, profile: save.profile };
 }
 
 /** Reads a saved JSON string. Missing, corrupt or other-version data gives a fresh save. */
@@ -188,7 +199,10 @@ export function parseSave(text: string | null): Save {
   const fresh = freshSave();
   const daily = isObject(raw.daily) ? raw.daily : {};
   const settings = isObject(raw.settings) ? raw.settings : {};
+  const profile = isObject(raw.profile) ? raw.profile : {};
   return {
+    profile: { name: typeof profile.name === 'string' ? cleanName(profile.name) : '' },
+    savedAt: count(raw.savedAt, 0),
     version: SAVE_VERSION,
     progress: parseProgress(raw.progress, knownIds(raw.badges, BADGE_IDS)),
     daily: {
