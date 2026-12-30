@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../../src/logic/feel';
+import { comboBonus, inWarning, isQuickCatch, nextCombo, timeLeft, warnBeep } from '../../src/logic/feel';
 
 describe('feel', () => {
   it('calls catches before tick 90 quick', () => {
@@ -21,5 +21,19 @@ describe('feel', () => {
     expect(inWarning(300, 420)).toBe(true);
     expect(warnBeep(480, 600)).toBe(true);
     expect(warnBeep(360, 600)).toBe(false);
+  });
+});
+
+describe('catch combo', () => {
+  it('counts quick catches in a row and pays from the second, capped', () => {
+    let combo = 0;
+    const bonuses: number[] = [];
+    for (const quick of [true, true, true, false, true, true, true, true, true, true, true]) {
+      combo = nextCombo(combo, quick);
+      bonuses.push(quick ? comboBonus(combo) : 0);
+    }
+    expect(bonuses).toEqual([0, 1, 2, 0, 0, 1, 2, 3, 4, 4, 4]);
+    expect(comboBonus(0)).toBe(0);
+    expect(comboBonus(1)).toBe(0);
   });
 });

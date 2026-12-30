@@ -94,7 +94,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 ## Progress and economy (numbers in config.ts)
 - **Stars:** by time (`starsFor`, `starTimes`): 1 for a clear, 2 for spark ticks <= 1.5x par, 3 for <= par, where par is 240 x (goal + 1) (4 s per catch). Using a shield caps it at 1. A round keeps its best. The clear banner shows your time, and above each star what it takes ("Clear", "< 18.0 s", "< 12.0 s"), earned ones in gold.
 - **Intro:** just "Round N" (0.9 s), unless it is a boss round: its twist and the double coins (1.4 s). Anything else new is a one-time hint. Goals, the hunter and the like are explained once by the tutorial tips instead.
-- **Coins:** first clear of round N gives 10 + 2N, a replay clear 3; each newly earned star 5; each "Quick!" catch (under 90 ticks) and each "Close!" near miss 1. Daily: 1 per catch + 5 x min(streak, 7).
+- **Coins:** first clear of round N gives 10 + 2N, a replay clear 3; each newly earned star 5; each "Quick!" catch (under 90 ticks) and each "Close!" near miss 1. **Catch combo:** Quick! catches in a row build a combo (`nextCombo`; a slower catch or a death ends it): from the 2nd, each pays 1 more than the last, up to +4 (`comboBonus`), shown in the pop as "Combo x3 +2". Practice pays none. The best combo is a stat. Daily: 1 per catch + 5 x min(streak, 7).
 - **Shields:** a free one on the first clear of rounds 5, 10, 15...; 60 coins in the shop; at most 9 held; not usable in the daily.
 - **Saved** in localStorage key `echo.v1`; corrupt data gives a fresh save and never an error.
 

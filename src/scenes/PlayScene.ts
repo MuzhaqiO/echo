@@ -28,7 +28,7 @@ import {
   VIBRATE_DEATH_MS,
 } from '../logic/config';
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
-import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
+import { comboBonus, inWarning, isQuickCatch, nextCombo, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starsOf, starTimes } from '../logic/progress';
 import { chapterFinished, chapterOf, chapterStars, claimChapters } from '../logic/chapters';
 import { allCoinsCollected } from '../logic/coins';
@@ -192,6 +192,8 @@ export class PlayScene extends Phaser.Scene {
   private modifiers: readonly Modifier[] = [];
   /** The weekly challenge's week ("YYYY-Www"), fixed when the try starts. */
   private week = '';
+  /** Quick catches in a row this attempt (src/logic/feel.ts nextCombo). */
+  private combo = 0;
   /** The chapter celebration's objects while it shows. */
   private celebration: Phaser.GameObjects.GameObject[] = [];
   /** Race your best: today's best daily try, re-simulated a tick for each of the player's. */
@@ -451,11 +453,17 @@ export class PlayScene extends Phaser.Scene {
       this.effects.starBurst(this.arena.screenX(spark), this.arena.screenY(spark), this.burstScale());
       this.arena.popPlayer(this.time.now);
       this.effects.vibrate(VIBRATE_CATCH_MS, settings.vibration);
-      if (isQuickCatch(result.tick)) {
-        this.bonusCoins += pop;
-        this.popAtPlayer(`Quick!${popText}`, QUICK_COLOR);
+      const quick = isQuickCatch(result.tick);
+      this.combo = nextCombo(this.combo, quick);
+      if (quick) {
+        // Quick catches in a row: a combo, paying a little more each time (not in practice).
+        const extra = pop > 0 ? comboBonus(this.combo) : 0;
+        this.bonusCoins += pop + extra;
+        const combo = this.combo >= 2 ? `  Combo x${this.combo}${extra > 0 ? ` +${extra}` : ''}` : '';
+        this.popAtPlayer(`Quick!${popText}${combo}`, QUICK_COLOR);
         this.mission('quick');
         this.stat('quickCatches');
+        this.bestStat('bestCombo', this.combo);
       }
       this.mission('catch');
       this.stat('catches');
@@ -509,6 +517,7 @@ export class PlayScene extends Phaser.Scene {
       if (this.round >= 5 && this.shieldsUsed === 0) this.mission('clear-5-no-shield');
     } else if (result.death) {
       const caught = result.death.cause === 'ghost';
+      this.combo = 0;
       this.music.duck();
       const hunted = result.death.ghost !== null && result.death.ghost === this.run.chaser;
       const walls = result.death.cause === 'edge';
@@ -886,6 +895,7 @@ export class PlayScene extends Phaser.Scene {
     this.runSeed = seed;
     this.runOptions = options;
     const run = createRun(seed, options);
+    this.combo = 0;
     this.arena.setBodyRadius(run.radius);
     this.arena.setLightsOut(run.boss === 'dark' || (this.mode === 'endless' && this.modifiers.includes('dark')));
     return run;

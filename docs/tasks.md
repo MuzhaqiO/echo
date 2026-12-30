@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T77: Catch combo
+Status: done
+Files: src/logic/feel.ts, src/logic/config.ts, src/logic/stats.ts, src/scenes/PlayScene.ts, tests/unit/feel.test.ts
+Depends: T76
+Acceptance:
+- Quick catches in a row build a combo shown in the Quick! pop; from the 2nd, each pays 1 more coin, up to +4.
+- A slow catch, a death or a new attempt ends the combo; practice pays nothing.
+
 ## T76: Music per chapter
 Status: done
 Files: src/logic/music.ts, src/objects/Music.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/music.test.ts

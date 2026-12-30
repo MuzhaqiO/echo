@@ -150,6 +150,8 @@ export const CHAPTER_REWARD = 100;
 
 /** A catch within this many ticks of the loop start is "Quick!" (+1 coin). */
 export const QUICK_CATCH_TICKS = 90;
+/** Catch combo: the most extra coins one catch of a quick streak pays. */
+export const COMBO_MAX_BONUS = 4;
 export const POP_COINS = 1;
 /** The timer ring turns red, and beeps every WARN_BEEP_EVERY ticks, for this many ticks before a missed spark. */
 export const WARN_TICKS = 120;
