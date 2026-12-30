@@ -478,6 +478,7 @@ export class PlayScene extends Phaser.Scene {
       const allCoins = allCoinsCollected(this.run.coin, this.run.coinsPicked);
       const allBonus = allCoins ? COLLECT_ALL_BONUS : 0;
       if (allCoins) this.stat('allCoinRounds');
+      if (this.run.boss) this.stat('bossClears');
       const claim = claimChapters(addCoins(reward.progress, bossExtra + allBonus), this.store.save.chapters);
       this.store.update((save) => ({ ...save, progress: claim.progress, chapters: claim.claimed }));
       const chapterLine = claim.paid.length > 0 ? `\nChapter ${claim.paid.join(', ')} complete!  +${CHAPTER_REWARD * claim.paid.length}` : '';

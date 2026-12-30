@@ -826,7 +826,11 @@ export class MenuScene extends Phaser.Scene {
     const { width } = this.scale;
     // Two rows of tabs: six don't fit in one.
     const tabRowsPx = 48;
-    const panelHeight = (this.shopTab === 'powers' ? 636 : 450) + tabRowsPx;
+    // A looks tab with more than two rows of tiles grows by a row each.
+    const tab = this.shopTab;
+    const lookRows = tab === 'shields' || tab === 'powers' ? 0 : Math.ceil(COSMETICS.filter((item) => item.kind === tab).length / 3);
+    const extraRows = Math.max(0, lookRows - 2) * (SHOP_TILE_H + SHOP_GAP_PX);
+    const panelHeight = (tab === 'powers' ? 636 : 450) + tabRowsPx + extraRows;
     const { top } = this.frame('Shop', panelHeight);
     const tabs: [ShopTab, string][] = [
       ['shields', 'Shields'],

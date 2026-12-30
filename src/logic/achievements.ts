@@ -1,4 +1,5 @@
 // Badges: each earned once when its number reaches its target, paying coins. Checked against the save.
+import { COSMETICS, isOwned } from './cosmetics';
 import type { EndlessState } from './endless';
 import type { Progress } from './progress';
 import type { DailyState } from './save';
@@ -9,6 +10,8 @@ export interface BadgeFacts {
   readonly progress: Progress;
   readonly daily: DailyState;
   readonly endless: EndlessState;
+  /** Chapters with all their stars (their reward paid). */
+  readonly chapters: readonly number[];
 }
 
 export interface Badge {
@@ -22,6 +25,7 @@ export interface Badge {
 }
 
 const roundsCleared = (f: BadgeFacts): number => f.progress.stars.length;
+const echoSkins = (f: BadgeFacts): number => COSMETICS.filter((item) => item.kind === 'echo' && isOwned(f.progress, item)).length;
 const powersUsed = (f: BadgeFacts): number => f.stats.freezeUsed + f.stats.phaseUsed + f.stats.slowUsed + f.stats.magnetUsed + f.stats.dashUsed + f.stats.decoyUsed;
 
 export const BADGES: readonly Badge[] = [
@@ -69,6 +73,14 @@ export const BADGES: readonly Badge[] = [
   },
   { id: 'shield-1', name: 'Second chance', text: 'Save a run with a shield', target: 1, coins: 10, value: (f) => f.stats.shieldsUsed },
   { id: 'hour', name: 'Devoted', text: 'Play for an hour', target: 60 * 60 * 60, coins: 40, value: (f) => f.stats.playTicks },
+  { id: 'round-30', name: 'Deep echo', text: 'Clear round 30', target: 30, coins: 70, value: roundsCleared },
+  { id: 'round-50', name: 'Echo legend', text: 'Clear round 50', target: 50, coins: 120, value: roundsCleared },
+  { id: 'chapter-stars', name: 'Star collector', text: 'Earn all 30 stars of a chapter', target: 1, coins: 50, value: (f) => f.chapters.length },
+  { id: 'coins-50', name: 'Coin hunter', text: 'Pick up 50 field coins', target: 50, coins: 25, value: (f) => f.stats.fieldCoins },
+  { id: 'all-coins-10', name: 'Spotless', text: 'Clear 10 rounds with every field coin', target: 10, coins: 40, value: (f) => f.stats.allCoinRounds },
+  { id: 'boss-1', name: 'Boss buster', text: 'Beat a boss round', target: 1, coins: 20, value: (f) => f.stats.bossClears },
+  { id: 'boss-5', name: 'Twist master', text: 'Beat 5 boss rounds', target: 5, coins: 60, value: (f) => f.stats.bossClears },
+  { id: 'skins-3', name: 'Echo stylist', text: 'Own 3 echo skins', target: 3, coins: 30, value: echoSkins },
 ];
 
 export const BADGE_IDS: readonly string[] = BADGES.map((b) => b.id);

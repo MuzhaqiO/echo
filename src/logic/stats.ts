@@ -23,6 +23,7 @@ export const COUNT_KEYS = [
   'fieldCoins',
   'allCoinRounds',
   'weeklyRuns',
+  'bossClears',
 ] as const;
 /** Bests: each keeps the highest value seen. */
 export const BEST_KEYS = ['mostEchoes', 'bestDailyStreak', 'bestCatchStreak', 'bestWeekly'] as const;

@@ -123,6 +123,13 @@ function drawEchoSkin(g: Phaser.GameObjects.Graphics, skin: string): void {
   } else if (skin === 'tiny-hat') {
     g.fillStyle(INK, 1).fillRect(CENTER - 4, 2, 28, 20).fillRoundedRect(CENTER - 12, 19, 44, 7, 3);
     g.fillStyle(0xff4f7b, 1).fillRect(CENTER - 4, 15, 28, 4);
+  } else if (skin === 'party-echo') {
+    // A striped party cone, tipped to one side, with a pompom.
+    const tip = { x: CENTER - 14, y: 0 };
+    g.fillStyle(0xffd23f, 1).fillTriangle(tip.x, tip.y + 4, CENTER - 34, 30, CENTER + 6, 26);
+    g.lineStyle(3, 0xff4f7b, 1).lineBetween(CENTER - 28, 22, CENTER - 4, 19).lineBetween(CENTER - 22, 13, CENTER - 9, 11);
+    g.lineStyle(3, INK, 1).strokeTriangle(tip.x, tip.y + 4, CENTER - 34, 30, CENTER + 6, 26);
+    g.fillStyle(0xff4f7b, 1).fillCircle(tip.x, tip.y + 5, 5);
   } else if (skin === 'halo') {
     g.lineStyle(5, 0xffe36b, 1).strokeEllipse(CENTER + 4, 8, 46, 12);
   }

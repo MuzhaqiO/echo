@@ -73,7 +73,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## Badges
 - 20 badges (src/logic/achievements.ts), each earned once when its number reaches its target, paying 5 to 60 coins with a "Badge: name! +N" pop: stars caught (1, 100, 1,000), 25 Quick!, 50 Close!, rounds 5, 10 and 20 cleared, 3 stars on 10 rounds, 10 and 20 echoes at once, 25 stars in one run, a daily played, a 7-day daily streak, 20 stars in a daily, 1 and 25 powers used, every power used, a shield used, an hour played.
-- Checked whenever stats are saved and when a daily ends. The Menu's Badges button (beside Missions) shows k / 20 and opens a paged list with progress bars.
+- Checked whenever stats are saved and when a daily ends. The Menu's Badges button (beside Missions) shows k / 31 and opens a paged list with progress bars. Later badges: Deep echo (round 30), Echo legend (round 50), Star collector (all 30 stars of a chapter), Coin hunter (50 field coins), Spotless (10 rounds with every field coin), Boss buster (a boss round), Twist master (5 boss rounds: unlocks the Party echo skin), Echo stylist (3 echo skins owned), Week warrior (10 stars in a weekly try).
 
 ## Daily missions
 - Three a UTC day, picked from 8 by the day (the same for everyone): catch 15 stars, 5 Close! pops, 4 Quick! catches, clear 3 rounds, a 3-star clear, a clear on round 5+ without a shield, play the daily, 10 s alive with a hunter out. 15 to 30 coins each, paid the moment it completes ("Mission done!" pop). Every mode counts, practice too. The Menu's Missions button shows k / 3 and opens a panel with progress bars and the time to new missions.

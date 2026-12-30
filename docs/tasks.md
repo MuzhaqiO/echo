@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T75: More badges
+Status: done
+Files: src/logic/achievements.ts, src/logic/stats.ts, src/logic/cosmetics.ts, src/objects/textures.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/achievements.test.ts, tests/unit/cosmetics.test.ts
+Depends: T74
+Acceptance:
+- Eight new badges for rounds 30 and 50, a full-star chapter, field coins, all-coin rounds, boss rounds and echo skins, each paying coins; Twist master unlocks the Party echo skin.
+- A Shop tab with more than six looks grows a row and still fits.
+
 ## T74: Chapter celebration
 Status: done
 Files: src/logic/chapters.ts, src/scenes/PlayScene.ts, tests/unit/chapters.test.ts

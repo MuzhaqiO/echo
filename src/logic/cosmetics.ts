@@ -44,6 +44,7 @@ export const COSMETICS: readonly Cosmetic[] = [
   { id: 'sleepy', kind: 'echo', name: 'Sleepy', price: 120 },
   { id: 'tiny-hat', kind: 'echo', name: 'Tiny hat', price: 150 },
   { id: 'halo', kind: 'echo', name: 'Halo', price: 0, stars: 30 },
+  { id: 'party-echo', kind: 'echo', name: 'Party', price: 0, badge: 'boss-5' },
 ];
 
 /** The look a badge unlocks, if any. */

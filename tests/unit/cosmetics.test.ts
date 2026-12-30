@@ -75,6 +75,6 @@ describe('echo skins', () => {
     expect(buyCosmetic(wallet, 'halo')).toEqual({ ok: false, reason: 'locked' });
     const starry = rich(500, Array.from({ length: 10 }, () => 3));
     expect(equip(starry, 'halo')?.equipped.echo).toBe('halo');
-    expect(COSMETICS.filter((item) => item.kind === 'echo')).toHaveLength(6);
+    expect(COSMETICS.filter((item) => item.kind === 'echo')).toHaveLength(7);
   });
 });
