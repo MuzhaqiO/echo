@@ -1,4 +1,4 @@
-# Tests, builds and publishes the game to GitHub Pages on every push to main.
+# Tests, builds and publishes the game to Firebase Hosting (echo-5ac14.web.app) on every push to main.
 name: deploy
 on:
   push:
@@ -6,13 +6,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: true
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -22,17 +20,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # Unit tests, typecheck, production build and the browser smoke test.
+      # Unit tests, typecheck, production build and the browser smoke tests.
       - run: npm test
-      - uses: actions/upload-pages-artifact@v5
+      # The service account key is the secret `firebase init hosting:github` saved in the repo.
+      - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
-    steps:
-      - id: pages
-        uses: actions/deploy-pages@v5
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ECHO_5AC14 }}
+          projectId: echo-5ac14
+          channelId: live

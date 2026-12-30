@@ -154,12 +154,13 @@ Acceptance:
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
 ## T84: Deploy to Firebase Hosting
-Status: todo (needs the Firebase project and its GitHub secret)
-Files: .github/workflows/deploy.yml, .firebaserc, src/online/firebaseConfig.ts, CLAUDE.md
+Status: done
+Files: .github/workflows/deploy.yml, .firebaserc, src/online/firebaseConfig.ts, src/online/sync.ts, src/logic/account.ts, CLAUDE.md, tests/unit/sync.test.ts, tests/unit/account.test.ts
 Depends: T83
 Acceptance:
 - src/online/firebaseConfig.ts holds the project's web config; guests sync online on the dev server.
 - A push to main runs the tests, then deploys dist/ to the project's web.app site; GitHub Pages is turned off.
+- A cloud that never answers (no database, offline) counts as failed after 15 s: the game saves on the device and tries again later.
 
 ## T83: Firebase project files
 Status: done

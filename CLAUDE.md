@@ -1,5 +1,5 @@
 # Echo (Phaser 4, TypeScript, Vite)
-Every round, a ghost of your previous round joins the arena. Touch any past version of yourself and you die. Live at https://muzhaqio.github.io/echo/
+Every round, a ghost of your previous round joins the arena. Touch any past version of yourself and you die. Live at https://echo-5ac14.web.app
 
 ## Commands
 Dev server: npm run dev · Tests: use the web-testing skill (`bash ~/.claude/skills/web-testing/scripts/run_tests.sh`) · Pushing to main deploys

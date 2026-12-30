@@ -16,7 +16,16 @@ export function cleanName(text: string): string {
     .join('')
     .replace(/\s+/gu, ' ')
     .trim();
-  return Array.from(plain).slice(0, NAME_MAX).join('').trim();
+  // At most NAME_MAX characters, and NAME_MAX UTF-16 units too (an emoji is two), as the
+  // account's rules count them (firestore.rules).
+  const kept: string[] = [];
+  let units = 0;
+  for (const ch of Array.from(plain)) {
+    if (kept.length >= NAME_MAX || units + ch.length > NAME_MAX) break;
+    kept.push(ch);
+    units += ch.length;
+  }
+  return kept.join('').trim();
 }
 
 /** A name for a guest who typed none: "Guest 4821" from any whole number (the caller picks it). */

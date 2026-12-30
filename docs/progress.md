@@ -75,3 +75,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T81 Welcome panel
 2026-12-30 T82 Profile panel
 2026-12-30 T83 Firebase project files
+2026-12-30 T84 Deploy to Firebase Hosting

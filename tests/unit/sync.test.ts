@@ -123,4 +123,21 @@ describe('account sync', () => {
     expect(sync.status).toBe('synced');
     expect(JSON.parse(cloud.docs.get('u1')?.save ?? '{}').progress.coins).toBe(9);
   });
+
+  it('gives up on a cloud that never answers, then tries again later', async () => {
+    const cloud = new FakeCloud();
+    let hang = true;
+    const load = cloud.load.bind(cloud);
+    cloud.load = (uid) => (hang ? new Promise(() => {}) : load(uid));
+    const { store, sync } = setup(cloud);
+    store.update((s) => named(s, 4));
+    const started = sync.start();
+    await vi.advanceTimersByTimeAsync(15000);
+    await started;
+    expect(sync.status).toBe('error');
+    hang = false;
+    store.update((s) => ({ ...s, progress: { ...s.progress, coins: 5 } }));
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(sync.status).toBe('synced');
+  });
 });

@@ -14,7 +14,9 @@ describe('names', () => {
     expect(cleanName('a\u0000b\u200bc')).toBe('abc');
     expect(cleanName('x'.repeat(40))).toHaveLength(NAME_MAX);
     expect(cleanName('    ')).toBe('');
-    expect(Array.from(cleanName('🙂'.repeat(20)))).toHaveLength(NAME_MAX);
+    expect(cleanName('🙂'.repeat(20))).toHaveLength(NAME_MAX);
+    expect(cleanName('🙂'.repeat(20))).toBe('🙂'.repeat(NAME_MAX / 2));
+    expect(cleanName('abcdefghijklmno🙂')).toBe('abcdefghijklmno');
   });
   it('makes guest names and shows a name', () => {
     expect(guestName(0)).toBe('Guest 1000');

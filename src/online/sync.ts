@@ -10,9 +10,29 @@ import type { Cloud } from './cloud';
 export type SyncStatus = 'offline' | 'connecting' | 'synced' | 'error';
 
 export const SYNC_DEBOUNCE_MS = 4000;
+/** A sign-in, read or write taking longer than this counts as failed (Firestore retries forever). */
+export const CLOUD_TIMEOUT_MS = 15000;
+
+/** `work`, or a rejection after `ms`. */
+function timed<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
 
 export interface SyncOptions {
   readonly debounceMs?: number;
+  readonly timeoutMs?: number;
   /** Called when the account's copy replaced the device's (the menu redraws). */
   readonly onCloudWin?: () => void;
   /** Called whenever the status changes. */
@@ -28,6 +48,7 @@ export class AccountSync {
   #dirty = false;
   #pushing: Promise<void> | null = null;
   readonly #debounceMs: number;
+  readonly #timeoutMs: number;
 
   constructor(
     private readonly store: SaveStore,
@@ -36,6 +57,7 @@ export class AccountSync {
     private readonly options: SyncOptions = {},
   ) {
     this.#debounceMs = options.debounceMs ?? SYNC_DEBOUNCE_MS;
+    this.#timeoutMs = options.timeoutMs ?? CLOUD_TIMEOUT_MS;
     store.onWrite(() => this.#changed());
   }
 
@@ -69,8 +91,8 @@ export class AccountSync {
     this.#setStatus('connecting');
     try {
       this.#cloud ??= await makeCloud();
-      const uid = await this.#cloud.signIn();
-      const doc = await this.#cloud.load(uid);
+      const uid = await timed(this.#cloud.signIn(), this.#timeoutMs);
+      const doc = await timed(this.#cloud.load(uid), this.#timeoutMs);
       const cloudSave = doc ? parseSave(doc.save) : null;
       this.#uid = uid;
       if (cloudSave && pickSave(this.store.save, cloudSave) === 'cloud') {
@@ -83,7 +105,8 @@ export class AccountSync {
       }
       if (this.#dirty) await this.#push();
       else this.#setStatus('synced');
-    } catch {
+    } catch (error) {
+      console.warn('Echo: could not reach the account', error);
       this.#setStatus('error');
     }
   }
@@ -108,10 +131,10 @@ export class AccountSync {
     if (!this.#dirty) return;
     this.#dirty = false;
     const save = this.store.save;
-    this.#pushing = cloud
-      .store(uid, { name: save.profile.name, save: JSON.stringify(save), savedAt: save.savedAt })
+    this.#pushing = timed(cloud.store(uid, { name: save.profile.name, save: JSON.stringify(save), savedAt: save.savedAt }), this.#timeoutMs)
       .then(() => this.#setStatus(this.#dirty ? 'connecting' : 'synced'))
-      .catch(() => {
+      .catch((error: unknown) => {
+        console.warn('Echo: could not save to the account', error);
         this.#dirty = true;
         this.#setStatus('error');
       })
