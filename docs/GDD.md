@@ -78,7 +78,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - Three a UTC day, picked from 8 by the day (the same for everyone): catch 15 stars, 5 Close! pops, 4 Quick! catches, clear 3 rounds, a 3-star clear, a clear on round 5+ without a shield, play the daily, 10 s alive with a hunter out. 15 to 30 coins each, paid the moment it completes ("Mission done!" pop). Every mode counts, practice too. The Menu's Missions button shows k / 3 and opens a panel with progress bars and the time to new missions.
 
 ## Start on the first move
-- Every fresh run (each round attempt, the daily and practice) waits after its intro: nothing ticks, the timer included, until the first move. A "Move to start" bubble with an arrow to the star shows meanwhile. A shield revive and a resume from pause go on at once.
+- Every fresh run (each round attempt, the daily and practice) waits after its intro: nothing ticks, the timer included, until the first move. A "Move to start" bubble with an arrow to the star shows meanwhile. A shield revive and a resume from pause go on at once. The pause banner reminds the round's goal (with the echoes so far), the 2- and 3-star times and the best stars; a boss round adds its twist on wide screens. Endless shows the catches and the best; the daily says Menu ends the try.
 
 ## First-time hints
 - Once per save (`seen` in the save): round 1's clock waits for the first move under "Hold anywhere and steer, or use the arrows, to catch the star" with an arrow to the star; after the first catch a bubble over the echo says it replays your last run; when a hunter first moves, a bubble over it says it hunts you.

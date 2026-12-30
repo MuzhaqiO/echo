@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T66: Pause shows the goal
+Status: done
+Files: src/scenes/PlayScene.ts
+Depends: T65
+Acceptance:
+- Pausing a round shows its goal and echoes so far, the star times and the best stars; Endless shows catches and best.
+- No wrapping at 360x640; the boss twist line shows on wide screens.
+
 ## T65: Chapters on round select
 Status: done
 Files: src/logic/chapters.ts, src/logic/config.ts, src/logic/save.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/chapters.test.ts

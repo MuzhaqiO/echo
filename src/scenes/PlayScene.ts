@@ -28,7 +28,7 @@ import {
 } from '../logic/config';
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
-import { addCoins, applyClear, nextUnplayedRound, spendShield, starTimes } from '../logic/progress';
+import { addCoins, applyClear, nextUnplayedRound, spendShield, starsOf, starTimes } from '../logic/progress';
 import { claimChapters } from '../logic/chapters';
 import { goalFor, nextRound, radiusFor, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
@@ -953,10 +953,28 @@ export class PlayScene extends Phaser.Scene {
     this.music.setPlaying(false);
     this.controls.discard();
     this.enter('paused', 0);
-    this.hud.banner('Paused', this.mode === 'daily' ? "Menu ends today's try" : '');
+    this.hud.banner('Paused', this.pausedLine());
     this.placeButtons();
     this.showChoice(true);
     this.publishState();
+  }
+
+  /** What the pause banner reminds: the round's goal, its star times and the best so far (or the run's best). */
+  private pausedLine(): string {
+    if (this.mode === 'daily') return "Menu ends today's try";
+    if (this.mode === 'endless') {
+      const best = this.store.save.endless.best[this.difficulty];
+      return `${this.run.loopsSurvived} caught  ·  best ${best}`;
+    }
+    if (this.mode !== 'rounds') return '';
+    const goal = goalFor(this.round);
+    const [, two, three] = starTimes(this.round);
+    const best = starsOf(this.store.save.progress, this.round);
+    const goalLine = `Goal: ${goal} ${goal === 1 ? 'echo' : 'echoes'} (${this.run.ghostCount} so far)`;
+    // Narrow screens: short lines, no twist line (the intro said it).
+    if (this.scale.width < 520) return `${goalLine}\n2 stars < ${seconds(two)}\n3 stars < ${seconds(three)}  ·  best ${best} / 3`;
+    const twist = this.run.boss ? `${BOSS_LINES[this.run.boss]}\n` : '';
+    return `${twist}${goalLine}\n2 stars < ${seconds(two)}  ·  3 stars < ${seconds(three)}  ·  best ${best} / 3`;
   }
 
   /** Back to where the pause stopped: the intro starts again, play goes on from the same tick. */
