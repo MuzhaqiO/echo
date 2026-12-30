@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T65: Chapters on round select
+Status: done
+Files: src/logic/chapters.ts, src/logic/config.ts, src/logic/save.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/chapters.test.ts
+Depends: T64
+Acceptance:
+- The round select shows one chapter (10 rounds) a page with its stars out of 30.
+- Earning all 30 stars pays 100 coins once, on the clear (or when the select opens for an older save), and says so.
+- Fits at 960x540, 844x390 and 360x640.
+
 ## T64: Echo skins
 Status: done
 Files: src/logic/cosmetics.ts, src/logic/progress.ts, src/logic/save.ts, src/objects/textures.ts, src/objects/Arena.ts, src/scenes/MenuScene.ts, tests/unit/cosmetics.test.ts, tests/unit/storage.test.ts

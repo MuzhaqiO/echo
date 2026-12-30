@@ -137,6 +137,9 @@ export const DAILY_STREAK_CAP = 7;
 export const ENDLESS_COINS_PER_CATCH = 2;
 /** Endless: extra coins for each modifier switched on, in percent of the usual. */
 export const MODIFIER_COIN_PERCENT = 25;
+/** Chapters: rounds in each, and the coins for earning all of a chapter's stars (once). */
+export const CHAPTER_ROUNDS = 10;
+export const CHAPTER_REWARD = 100;
 
 
 // Game feel (docs/GDD.md "Progress and economy" and T19). Drawing and sound only.

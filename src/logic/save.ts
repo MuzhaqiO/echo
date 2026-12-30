@@ -1,4 +1,5 @@
 // The saved game as one JSON value: parsing never throws, and anything broken falls back to defaults.
+import { parseChapters } from './chapters';
 import { COSMETICS, withBadgeRewards } from './cosmetics';
 import { FRESH_ENDLESS, parseEndless, type EndlessState } from './endless';
 import { parseBestRun, type BestRun } from './race';
@@ -58,6 +59,8 @@ export interface Save {
   readonly stats: Stats;
   /** Badges earned (ids from src/logic/achievements.ts): each pays once. */
   readonly badges: readonly string[];
+  /** Chapters whose all-stars reward is paid (src/logic/chapters.ts). */
+  readonly chapters: readonly number[];
 }
 
 export function freshSave(): Save {
@@ -72,6 +75,7 @@ export function freshSave(): Save {
     missions: NO_MISSIONS,
     stats: NO_STATS,
     badges: [],
+    chapters: [],
   };
 }
 
@@ -189,6 +193,7 @@ export function parseSave(text: string | null): Save {
     },
     endless: parseEndless(raw.endless),
     race: parseBestRun(raw.race),
+    chapters: parseChapters(raw.chapters),
     settings: {
       sound: flag(settings.sound, fresh.settings.sound),
       music: flag(settings.music, fresh.settings.music),

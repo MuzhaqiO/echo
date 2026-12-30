@@ -3,7 +3,8 @@ import { setAccess } from '../objects/access';
 import { markSeen, nextHint } from '../logic/tutorial';
 import { DIFFICULTIES, MODIFIERS, toggleModifier, type Difficulty, type Modifier } from '../logic/endless';
 import Phaser from 'phaser';
-import { CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, MODIFIER_COIN_PERCENT, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
+import { chapterOf, chapterRounds, chapterStars, claimChapters } from '../logic/chapters';
+import { CHAPTER_REWARD, CHAPTER_ROUNDS, CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, MODIFIER_COIN_PERCENT, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
 import { POWERS, powerTicks, type Power } from '../logic/powers';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
 import { dayKey } from '../logic/seed';
@@ -95,7 +96,10 @@ export class MenuScene extends Phaser.Scene {
   private startPanel: Panel = 'none';
   /** Everything of the open panel, destroyed when it closes or the screen resizes. */
   private panelObjects: Phaser.GameObjects.GameObject[] = [];
+  /** The chapter shown on the round select, from 0. */
   private page = 0;
+  /** A chapter reward just paid, shown once in its header. */
+  private chapterMessage = '';
   private titleGhostX = 0;
   private shopMessage = '';
   private shopTab: ShopTab = 'shields';
@@ -425,8 +429,17 @@ export class MenuScene extends Phaser.Scene {
     for (const object of this.panelObjects) object.destroy();
     this.panelObjects = [];
     if (panel === 'rounds' && this.panel !== 'rounds') {
-      // Open at the page of the next round to play.
-      this.page = Math.floor((nextUnplayedRound(this.store.save.progress) - 1) / this.perPage());
+      // Open at the chapter of the next round to play.
+      this.page = chapterOf(nextUnplayedRound(this.store.save.progress)) - 1;
+    }
+    if (panel === 'rounds') {
+      // A chapter whose stars were all earned before chapters paid out pays now.
+      const claim = claimChapters(this.store.save.progress, this.store.save.chapters);
+      if (claim.paid.length > 0) {
+        this.store.update((save) => ({ ...save, progress: claim.progress, chapters: claim.claimed }));
+        this.chapterMessage = `Chapter ${claim.paid.join(', ')} complete!  +${CHAPTER_REWARD * claim.paid.length} coins`;
+        this.page = (claim.paid[0] ?? 1) - 1;
+      }
     }
     if (panel !== 'settings') this.resetArmedUntil = 0;
     if (panel === 'shop' && this.panel !== 'shop') {
@@ -445,19 +458,6 @@ export class MenuScene extends Phaser.Scene {
     else if (panel === 'endless') this.buildEndless();
     if (panel !== 'none') this.fitPanel();
     this.refresh();
-  }
-
-  private columns(): number {
-    return this.scale.width < 480 ? 4 : 5;
-  }
-
-  /** Short screens (landscape phones, small laptops) fit 3 rows of tiles. */
-  private rows(): number {
-    return this.scale.height < 620 ? 3 : 4;
-  }
-
-  private perPage(): number {
-    return this.columns() * this.rows();
   }
 
   /** A dark panel that swallows taps, with a title and a Back button; returns its top y. */
@@ -604,42 +604,62 @@ export class MenuScene extends Phaser.Scene {
     return { top, bottom: top + panelHeight };
   }
 
+  /** One chapter of rounds a page: a header with its stars and reward, 2 rows of 5 tiles, and arrows. */
   private buildRounds(): void {
-    const { progress } = this.store.save;
-    const columns = this.columns();
-    const gridWidth = columns * TILE_PX + (columns - 1) * TILE_GAP_PX;
-    const rows = this.rows();
-    const gridHeight = rows * TILE_PX + (rows - 1) * TILE_GAP_PX;
-    const { top } = this.frame('Rounds', gridHeight + 190);
-    const left = this.scale.width / 2 - gridWidth / 2 + TILE_PX / 2;
-    const first = this.page * this.perPage() + 1;
-    for (let i = 0; i < this.perPage(); i++) {
+    const { width } = this.scale;
+    const { progress, chapters } = this.store.save;
+    const chapter = this.page + 1;
+    const [first, last] = chapterRounds(chapter);
+    const columns = 5;
+    const rows = Math.ceil(CHAPTER_ROUNDS / columns);
+    const panelWidth = Math.min(width - 24, 440);
+    const gap = width < 480 ? 6 : TILE_GAP_PX;
+    const tile = Math.min(TILE_PX, Math.floor((panelWidth - 20 - (columns - 1) * gap) / columns));
+    const gridWidth = columns * tile + (columns - 1) * gap;
+    const gridHeight = rows * tile + (rows - 1) * gap;
+    const headerPx = 56;
+    const { top } = this.frame('Rounds', gridHeight + 190 + headerPx);
+    const { earned, most } = chapterStars(progress, chapter);
+    const paid = chapters.includes(chapter);
+    const header = this.add
+      .text(width / 2, top + 66, `Chapter ${chapter}  ·  ${earned} / ${most}`, { ...TEXT, fontSize: '20px', strokeThickness: 4 })
+      .setOrigin(0.5);
+    // A star after the count, as the tiles show them.
+    const headerStar = this.add.image(width / 2 + header.width / 2 + 14, top + 66, SPARK_TEXTURE).setDisplaySize(24, 24);
+    const rewardLine = this.chapterMessage || (paid ? 'All stars earned!' : `Earn all ${most} stars: +${CHAPTER_REWARD} coins`);
+    const reward = this.add
+      .text(width / 2, top + 92, rewardLine, { ...TEXT, fontSize: '14px', fontStyle: 'normal', strokeThickness: 3, color: '#ffe36b' })
+      .setOrigin(0.5);
+    this.chapterMessage = '';
+    this.panelObjects.push(header, headerStar, reward);
+    const left = width / 2 - gridWidth / 2 + tile / 2;
+    const gridTop = top + 90 + headerPx;
+    for (let i = 0; i <= last - first; i++) {
       const round = first + i;
       const unlocked = isUnlocked(progress, round);
-      const tile = new Button(
+      const button = new Button(
         this,
         String(round),
-        { width: TILE_PX, height: TILE_PX, color: themeFor(round).base, fontPx: 24, labelY: -8 },
+        { width: tile, height: tile, color: themeFor(round).base, fontPx: 24, labelY: -8 },
         () => this.startPlay(round),
       ).setEnabled(unlocked);
-      tile.setPosition(left + (i % columns) * (TILE_PX + TILE_GAP_PX), top + 90 + Math.floor(i / columns) * (TILE_PX + TILE_GAP_PX));
-      const earned = starsOf(progress, round);
+      button.setPosition(left + (i % columns) * (tile + gap), gridTop + Math.floor(i / columns) * (tile + gap));
+      const stars = starsOf(progress, round);
+      const step = Math.min(15, tile / 4.2);
       for (let s = 0; s < 3; s++) {
-        const star = this.add.image((s - 1) * 15, 17, SPARK_TEXTURE).setDisplaySize(20, 20).setAlpha(s < earned ? 1 : 0.25);
-        tile.add(star);
+        const star = this.add.image((s - 1) * step, 17, SPARK_TEXTURE).setDisplaySize(20, 20).setAlpha(s < stars ? 1 : 0.25);
+        button.add(star);
       }
-      this.panelObjects.push(tile);
+      this.panelObjects.push(button);
     }
-    // Pages: back to page 1, on to the page after the next unplayed round.
-    const lastPage = Math.floor((nextUnplayedRound(progress) - 1) / this.perPage());
-    const arrowY = top + 90 + gridHeight + 8;
+    // Chapters: back to the first, on to the chapter of the next unplayed round.
+    const lastPage = chapterOf(nextUnplayedRound(progress)) - 1;
+    const arrowY = gridTop + gridHeight + 8;
     const prev = new Button(this, '<', { width: 52, height: 44, color: 0x4caf50 }, () => this.turn(-1)).setEnabled(this.page > 0);
     const next = new Button(this, '>', { width: 52, height: 44, color: 0x4caf50 }, () => this.turn(1)).setEnabled(this.page < lastPage);
-    prev.setPosition(this.scale.width / 2 - gridWidth / 2 + 26, arrowY);
-    next.setPosition(this.scale.width / 2 + gridWidth / 2 - 26, arrowY);
-    const label = this.add
-      .text(this.scale.width / 2, arrowY, `${first}–${first + this.perPage() - 1}`, { ...TEXT, fontSize: '18px', strokeThickness: 4 })
-      .setOrigin(0.5);
+    prev.setPosition(width / 2 - gridWidth / 2 + 26, arrowY);
+    next.setPosition(width / 2 + gridWidth / 2 - 26, arrowY);
+    const label = this.add.text(width / 2, arrowY, `Rounds ${first}–${last}`, { ...TEXT, fontSize: '18px', strokeThickness: 4 }).setOrigin(0.5);
     this.panelObjects.push(prev, next, label);
   }
 
