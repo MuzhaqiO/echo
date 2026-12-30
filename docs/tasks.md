@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T73: How to play
+Status: done
+Files: src/scenes/MenuScene.ts, src/global.d.ts
+Depends: T72
+Acceptance:
+- A ? button in the menu opens a How to play panel: 4 pages with a picture and a line for each rule and hazard, turned with arrows.
+- Fits at 960x540 and 360x640.
+
 ## T72: Weekly challenge
 Status: done
 Files: src/logic/weekly.ts, src/logic/config.ts, src/logic/save.ts, src/logic/stats.ts, src/logic/achievements.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/weekly.test.ts, tests/unit/achievements.test.ts

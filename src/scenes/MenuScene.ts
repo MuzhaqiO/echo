@@ -21,7 +21,7 @@ import { FONT, STROKE } from '../objects/Hud';
 import { Music } from '../objects/Music';
 import { PlayerLook } from '../objects/PlayerLook';
 import { Sfx } from '../objects/Sfx';
-import { COIN_TEXTURE, echoTexture, GHOST_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
+import { COIN_TEXTURE, echoTexture, GHOST_TEXTURE, PLAYER_TEXTURE, SHIELD_TEXTURE, SPARK_TEXTURE } from '../objects/textures';
 import { badgeProgress, BADGES } from '../logic/achievements';
 import { favouritePower, formatPlayTime } from '../logic/stats';
 import { POWER_COLORS, POWER_NAMES } from '../objects/PowerButton';
@@ -30,7 +30,7 @@ import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
 
-type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly';
+type Panel = 'none' | 'rounds' | 'shop' | 'settings' | 'missions' | 'stats' | 'badges' | 'endless' | 'weekly' | 'help';
 /** What the menu starts with. */
 interface MenuData {
   readonly panel?: Panel;
@@ -56,6 +56,38 @@ const POWER_ROW_PX = 54;
 
 /** The Rounds / Endless / Shop row: each button's width. */
 const ROW3_PX = 100;
+/** The How to play button (?), at the end of the Missions and Badges row. */
+const HELP_PX = 50;
+type HelpIcon = 'player' | 'star' | 'echo' | 'clock' | 'hunter' | 'power' | 'shield' | 'coin' | 'pad' | 'mud' | 'portal' | 'bar' | 'ice' | 'wind';
+/** Rows on each How to play page. */
+const HELP_ROWS = 4;
+const HELP_PAGES: readonly (readonly { readonly icon: HelpIcon; readonly text: string }[])[] = [
+  [
+    { icon: 'player', text: 'This is you. Hold anywhere and drag to steer, or use the arrow keys.' },
+    { icon: 'star', text: 'Catch the star. Each catch starts a new loop.' },
+    { icon: 'echo', text: 'Each loop leaves an echo that replays your path. Never touch an echo!' },
+    { icon: 'clock', text: 'The ring round the field is your time. Clear the round by surviving its goal of echoes.' },
+  ],
+  [
+    { icon: 'hunter', text: 'From a few echoes on, one dark echo hunts you. Keep moving.' },
+    { icon: 'power', text: '5 stars in a row earn a superpower: tap its button or press Space.' },
+    { icon: 'shield', text: 'A shield brings you back on the spot, echoes kept. Buy them or earn one every 5 rounds.' },
+    { icon: 'coin', text: 'Coins buy shields, upgrades and looks. Pick up the coin on the field for 2 more.' },
+  ],
+  [
+    { icon: 'pad', text: 'Pads push you the way their arrows point.' },
+    { icon: 'mud', text: 'Mud slows you down.' },
+    { icon: 'portal', text: 'Step in a portal to come out of its twin of the same colour.' },
+    { icon: 'bar', text: "Spinning bars push you aside. They can't hurt you." },
+  ],
+  [
+    { icon: 'ice', text: 'Ice: you slide a little.' },
+    { icon: 'wind', text: 'Wind gives you a soft push. You can always walk against it.' },
+    { icon: 'star', text: 'Stars: 1 for a clear, 2 and 3 for a fast one. The clear banner shows the times.' },
+    { icon: 'echo', text: 'Stuck? Shields, superpowers and the Shop help. Every 10th round has a twist.' },
+  ],
+];
+
 /** The Daily and Weekly buttons, side by side. */
 const DAILY_PX = 182;
 const WEEKLY_PX = 100;
@@ -102,6 +134,9 @@ export class MenuScene extends Phaser.Scene {
   private settingsButton!: Button;
   private statsButton!: Button;
   private badgesButton!: Button;
+  private helpButton!: Button;
+  /** The How to play page shown, from 0. */
+  private helpPage = 0;
   private badgePage = 0;
   /** The last panel frame's height, to fit it on short screens. */
   private panelHeight = 0;
@@ -158,6 +193,10 @@ export class MenuScene extends Phaser.Scene {
     );
     this.missions = new Button(this, '', { width: 130, height: 50, color: 0xe08a1e, fontPx: 18 }, () => this.open('missions'));
     this.badgesButton = new Button(this, '', { width: 130, height: 50, color: 0x2e9e8f, fontPx: 18 }, () => this.open('badges'));
+    this.helpButton = new Button(this, '?', { width: HELP_PX, height: 50, color: 0x3d8bff, fontPx: 24 }, () => {
+      this.helpPage = 0;
+      this.open('help');
+    });
     this.statsButton = new Button(this, 'Stats', { width: 120, height: 40, color: 0x3d8bff, fontPx: 18 }, () => this.open('stats'));
     this.settingsButton = new Button(this, 'Settings', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.open('settings'));
 
@@ -300,6 +339,65 @@ export class MenuScene extends Phaser.Scene {
     for (const b of toggles) b.matchLabelScale(toggleScale);
     const about2 = this.add.text(width / 2, modsY + 74, MODIFIER_LINE, small).setOrigin(0.5);
     this.panelObjects.push(...toggles, about2);
+  }
+
+  /** How to play: a few pages of pictures and one-line rules, turned with the arrows. */
+  private buildHelp(): void {
+    const { width } = this.scale;
+    const pages = HELP_PAGES;
+    this.helpPage = Math.max(0, Math.min(this.helpPage, pages.length - 1));
+    const page = pages[this.helpPage] ?? [];
+    // Narrow screens wrap the lines more: taller rows.
+    const rowPx = width < 520 ? 80 : 62;
+    const panelHeight = 190 + HELP_ROWS * rowPx;
+    const panelWidth = Math.min(width - 24, 460);
+    const { top } = this.frame('How to play', panelHeight, panelWidth);
+    const left = width / 2 - panelWidth / 2;
+    const textX = left + 78;
+    page.forEach((item, i) => {
+      const y = top + 88 + i * rowPx;
+      this.panelObjects.push(...this.helpIcon(item.icon, left + 42, y));
+      const text = this.add
+        .text(textX, y, item.text, { ...TEXT, fontSize: '15px', fontStyle: 'normal', strokeThickness: 3, wordWrap: { width: left + panelWidth - textX - 14 } })
+        .setOrigin(0, 0.5);
+      this.panelObjects.push(text);
+    });
+    const arrowY = top + 88 + HELP_ROWS * rowPx - 4;
+    const prev = new Button(this, '<', { width: 52, height: 44, color: 0x3d8bff }, () => this.turnHelp(-1)).setEnabled(this.helpPage > 0);
+    const next = new Button(this, '>', { width: 52, height: 44, color: 0x3d8bff }, () => this.turnHelp(1)).setEnabled(this.helpPage < pages.length - 1);
+    prev.setPosition(left + 46, arrowY);
+    next.setPosition(left + panelWidth - 46, arrowY);
+    const label = this.add.text(width / 2, arrowY, `${this.helpPage + 1} / ${pages.length}`, { ...TEXT, fontSize: '18px', strokeThickness: 4 }).setOrigin(0.5);
+    this.panelObjects.push(prev, next, label);
+  }
+
+  private turnHelp(step: number): void {
+    this.helpPage += step;
+    this.open('help');
+  }
+
+  /** A small picture for a How to play line, centred at (x, y). */
+  private helpIcon(icon: HelpIcon, x: number, y: number): Phaser.GameObjects.GameObject[] {
+    const image = (key: string, size: number, tint?: number): Phaser.GameObjects.Image => {
+      const picture = this.add.image(x, y, key).setDisplaySize(size, size);
+      return tint === undefined ? picture : picture.setTint(tint);
+    };
+    if (icon === 'player') return [image(PLAYER_TEXTURE, 46)];
+    if (icon === 'echo') return [image(GHOST_TEXTURE, 46, 0xd9d2ff)];
+    if (icon === 'hunter') return [image(GHOST_TEXTURE, 46, 0x4b3b78)];
+    if (icon === 'star') return [image(SPARK_TEXTURE, 44)];
+    if (icon === 'coin') return [image(COIN_TEXTURE, 34)];
+    if (icon === 'shield') return [image(SHIELD_TEXTURE, 34)];
+    const g = this.add.graphics();
+    if (icon === 'power') g.fillStyle(0x3d8bff, 1).fillCircle(x, y, 18).lineStyle(3, 0xffffff, 1).strokeCircle(x, y, 18);
+    else if (icon === 'clock') g.lineStyle(5, 0xffd23f, 1).strokeCircle(x, y, 17).lineBetween(x, y, x, y - 11).lineBetween(x, y, x + 8, y);
+    else if (icon === 'pad') g.fillStyle(0x37e0c8, 0.5).fillCircle(x, y, 19).lineStyle(3, 0x37e0c8, 1).strokeCircle(x, y, 19);
+    else if (icon === 'mud') g.fillStyle(0x7a5230, 1).fillCircle(x, y, 19).fillStyle(0x4a3119, 1).fillCircle(x - 6, y - 4, 5).fillCircle(x + 6, y + 5, 4);
+    else if (icon === 'portal') g.fillStyle(0xb05cff, 0.3).fillCircle(x, y, 18).lineStyle(4, 0xb05cff, 1).strokeCircle(x, y, 12).lineStyle(2, 0xffffff, 1).strokeCircle(x, y, 18);
+    else if (icon === 'bar') g.lineStyle(10, 0xffb347, 1).lineBetween(x - 20, y + 10, x + 20, y - 10).fillStyle(0x7a4a12, 1).fillCircle(x, y, 6);
+    else if (icon === 'ice') g.fillStyle(0xbfeeff, 0.9).fillCircle(x, y, 19).lineStyle(3, 0xffffff, 1).strokeCircle(x, y, 19).lineBetween(x - 8, y + 4, x - 2, y - 4);
+    else if (icon === 'wind') g.fillStyle(0x9fd6ff, 0.5).fillCircle(x, y, 19).lineStyle(4, 0x2f8fe0, 1).lineBetween(x - 11, y - 5, x + 9, y - 5).lineBetween(x - 7, y + 5, x + 11, y + 5);
+    return [g];
   }
 
   /** The weekly challenge: this week's twist, the best and tries so far, the time left, and Play. */
@@ -469,8 +567,11 @@ export class MenuScene extends Phaser.Scene {
     const pair = DAILY_PX + 8 + WEEKLY_PX;
     this.daily.setPosition(cx - pair / 2 + DAILY_PX / 2, cy + 44);
     this.weekly.setPosition(cx + pair / 2 - WEEKLY_PX / 2, cy + 44);
-    this.missions.setPosition(cx - 72, cy + 110);
-    this.badgesButton.setPosition(cx + 72, cy + 110);
+    // Missions, Badges and How to play (?), centred as a row.
+    const row = 130 + 8 + 130 + 8 + HELP_PX;
+    this.missions.setPosition(cx - row / 2 + 65, cy + 110);
+    this.badgesButton.setPosition(cx - row / 2 + 130 + 8 + 65, cy + 110);
+    this.helpButton.setPosition(cx + row / 2 - HELP_PX / 2, cy + 110);
     // Panels are built for one screen size.
     if (this.panel !== 'none') this.open(this.panel);
   }
@@ -498,7 +599,7 @@ export class MenuScene extends Phaser.Scene {
       this.shopTab = 'shields';
     }
     this.panel = panel;
-    const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.weekly, this.missions, this.badgesButton, this.settingsButton, this.statsButton];
+    const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.weekly, this.missions, this.badgesButton, this.helpButton, this.settingsButton, this.statsButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
@@ -508,6 +609,7 @@ export class MenuScene extends Phaser.Scene {
     else if (panel === 'badges') this.buildBadges();
     else if (panel === 'endless') this.buildEndless();
     else if (panel === 'weekly') this.buildWeekly();
+    else if (panel === 'help') this.buildHelp();
     if (panel !== 'none') this.fitPanel();
     this.refresh();
   }
