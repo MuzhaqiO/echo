@@ -29,7 +29,7 @@ import { findMission, missionsOn, progressText, type MissionState } from '../log
 import { resetProgress, stepMusicVolume } from '../logic/save';
 import { storage, type SaveStore } from '../storage';
 import type { PlayData } from './PlayScene';
-import { cleanName, displayName, guestName, isWelcomed } from '../logic/account';
+import { cleanName, displayName, guestName, isWelcomed, profileSummary } from '../logic/account';
 import { nameField } from '../objects/NameField';
 import { accountSync } from '../online/account';
 import { ACCOUNT_EVENT } from '../online/events';
@@ -148,6 +148,9 @@ export class MenuScene extends Phaser.Scene {
   private nameBox: { x: number; y: number; width: number; height: number } | null = null;
   /** A line under the welcome or profile panel's buttons. */
   private accountMessage = '';
+  /** The profile's name is being edited. */
+  private editingName = false;
+  private profileButton!: Button;
   private missions!: Button;
   private sfx!: Sfx;
   private music!: Music;
@@ -207,6 +210,11 @@ export class MenuScene extends Phaser.Scene {
     });
     this.statsButton = new Button(this, 'Stats', { width: 120, height: 40, color: 0x3d8bff, fontPx: 18 }, () => this.open('stats'));
     this.settingsButton = new Button(this, 'Settings', { width: 120, height: 40, color: 0x6b5ca5, fontPx: 18 }, () => this.open('settings'));
+    this.profileButton = new Button(this, '', { width: 120, height: 40, color: 0xe0559a, fontPx: 18 }, () => {
+      this.editingName = false;
+      this.accountMessage = '';
+      this.open('profile');
+    });
 
     this.input.keyboard?.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKey, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
@@ -259,6 +267,11 @@ export class MenuScene extends Phaser.Scene {
     // The welcome panel closes only by choosing how to play.
     if (this.panel === 'welcome') {
       if (event.code === 'Enter') this.enterAsGuest();
+      return;
+    }
+    if (this.panel === 'profile' && this.editingName) {
+      if (event.code === 'Enter') this.saveName();
+      else if (event.code === 'Escape') this.cancelName();
       return;
     }
     if (event.code === 'Escape' && this.panel !== 'none') this.open('none');
@@ -536,6 +549,7 @@ export class MenuScene extends Phaser.Scene {
     const done = today.done.filter(Boolean).length;
     this.missions.setLabel(done === today.ids.length ? 'Missions ✓' : `Missions ${done}/${today.ids.length}`);
     this.badgesButton.setLabel(`Badges ${this.store.save.badges.length}/${BADGES.length}`);
+    this.profileButton.setLabel(displayName(this.store.save));
     window.__GAME_STATE__ = {
       scene: 'Menu',
       nextRound: next,
@@ -576,6 +590,8 @@ export class MenuScene extends Phaser.Scene {
     this.starIcon.setPosition(iconX, 92);
     this.stars.setPosition(iconX + ICON_PX / 2 + 6, 92);
     this.settingsButton.setPosition(width - 16 - 60, 30);
+    // Narrow screens: beside Stats, clear of the coin count.
+    this.profileButton.setPosition(width - 16 - 60 - 128, narrow ? 30 + 48 : 30);
     this.statsButton.setPosition(width - 16 - 60, 30 + 48);
 
     this.play.setPosition(cx, cy - 110);
@@ -619,7 +635,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.panel = panel;
     this.nameBox = null;
-    const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.weekly, this.missions, this.badgesButton, this.helpButton, this.settingsButton, this.statsButton];
+    const menu = [this.play, this.rounds, this.endless, this.shop, this.daily, this.weekly, this.missions, this.badgesButton, this.helpButton, this.settingsButton, this.statsButton, this.profileButton];
     for (const button of menu) button.setVisible(panel === 'none');
     if (panel === 'rounds') this.buildRounds();
     else if (panel === 'shop') this.buildShop();
@@ -631,6 +647,7 @@ export class MenuScene extends Phaser.Scene {
     else if (panel === 'weekly') this.buildWeekly();
     else if (panel === 'help') this.buildHelp();
     else if (panel === 'welcome') this.buildWelcome();
+    else if (panel === 'profile') this.buildProfile();
     if (panel !== 'none') this.fitPanel();
     this.placeNameBox();
     this.refresh();
@@ -805,6 +822,156 @@ export class MenuScene extends Phaser.Scene {
       .text(width / 2, top + 338, this.accountMessage || 'Leave it empty for a guest name. You can\nchange it any time in your profile.', small)
       .setOrigin(0.5);
     this.panelObjects.push(ask, guest, email, soon, note);
+  }
+
+  /** The player's profile: name (editable), money, ghosts, looks, bests and where the save is kept. */
+  private buildProfile(): void {
+    const { width } = this.scale;
+    const panelWidth = Math.min(width - 24, 460);
+    const panelHeight = 500;
+    const { top } = this.frame('Profile', panelHeight, panelWidth, false);
+    const left = width / 2 - panelWidth / 2;
+    const right = width / 2 + panelWidth / 2;
+    const save = this.store.save;
+    const summary = profileSummary(save);
+    const style = { ...TEXT, fontSize: '16px', strokeThickness: 3 };
+    const small = { ...TEXT, fontSize: '13px', fontStyle: 'normal', strokeThickness: 3 };
+    const objects: Phaser.GameObjects.GameObject[] = [];
+
+    // Header: the player's ghost, the name (or the box to change it) and the account.
+    const look = new PlayerLook(this, save.progress.equipped, 0);
+    look.place(left + 46, top + 92, 64, false);
+    objects.push(...look.parts);
+    const nameLeft = left + 90;
+    const editPx = 84;
+    if (this.editingName) {
+      const boxWidth = right - 16 - editPx - 10 - nameLeft;
+      this.nameBox = { x: nameLeft + boxWidth / 2, y: top + 80, width: boxWidth, height: 42 };
+      nameField.show(save.profile.name, { onEnter: () => this.saveName(), onEscape: () => this.cancelName() }, true);
+    } else {
+      const name = this.add.text(nameLeft, top + 80, summary.name, { ...TEXT, fontSize: '24px', strokeThickness: 5 }).setOrigin(0, 0.5);
+      const room = right - 16 - editPx - 10 - nameLeft;
+      if (name.width > room) name.setScale(room / name.width);
+      objects.push(name);
+    }
+    const editButton = new Button(this, this.editingName ? 'Save' : 'Edit', { width: editPx, height: 40, color: this.editingName ? 0x3fae5a : 0x3d8bff, fontPx: 17 }, () =>
+      this.editingName ? this.saveName() : this.startName(),
+    );
+    editButton.setPosition(right - 16 - editPx / 2, top + 80);
+    const account = this.add.text(nameLeft, top + 112, 'Guest account  ·  email sign-in coming soon', { ...small, color: '#c9c2e8' }).setOrigin(0, 0.5);
+    const accountRoom = right - 16 - nameLeft;
+    if (account.width > accountRoom) account.setScale(accountRoom / account.width);
+    objects.push(editButton, account);
+
+    // Numbers: money and progress.
+    const cells: { icon: string | null; value: string; label: string }[] = [
+      { icon: COIN_TEXTURE, value: `${summary.coins}`, label: 'Coins' },
+      { icon: SHIELD_TEXTURE, value: `${summary.shields}`, label: 'Shields' },
+      { icon: SPARK_TEXTURE, value: `${summary.stars}`, label: 'Stars' },
+      { icon: null, value: `${summary.roundsCleared}`, label: 'Rounds' },
+      { icon: null, value: `${summary.badges.owned}/${summary.badges.total}`, label: 'Badges' },
+    ];
+    const cellWidth = (panelWidth - 24) / cells.length;
+    cells.forEach((cell, i) => {
+      const x = left + 12 + cellWidth * (i + 0.5);
+      const value = this.add.text(x, top + 162, cell.value, { ...TEXT, fontSize: '20px', strokeThickness: 4 }).setOrigin(0.5);
+      if (cell.icon) {
+        const icon = this.add.image(x - value.width / 2 - 13, top + 162, cell.icon).setDisplaySize(22, 22);
+        value.setX(x + 12);
+        icon.setX(x + 12 - value.width / 2 - 14);
+        objects.push(icon);
+      }
+      objects.push(value, this.add.text(x, top + 188, cell.label, { ...small, color: '#c9c2e8' }).setOrigin(0.5));
+    });
+
+    // Ghosts: every echo skin, owned ones lit, the worn one ringed.
+    const skins = summary.echoSkins;
+    objects.push(this.add.text(width / 2, top + 226, `Your ghosts  ${summary.looks.echo.owned} / ${summary.looks.echo.total}`, style).setOrigin(0.5));
+    const slot = Math.min(58, (panelWidth - 24) / skins.length);
+    const icon = slot - 8;
+    const rowLeft = width / 2 - (slot * skins.length) / 2;
+    const ring = this.add.graphics();
+    objects.push(ring);
+    skins.forEach((skin, i) => {
+      const x = rowLeft + slot * (i + 0.5);
+      const y = top + 268;
+      const item = COSMETICS.find((c) => c.id === skin.id);
+      if (skin.worn) ring.lineStyle(3, 0xffd23f, 1).strokeCircle(x, y, icon / 2 + 3);
+      const image = this.add.image(x, y, echoTexture(skin.id)).setDisplaySize(icon, icon).setTint(themeFor(1).ghostTint).setAlpha(skin.owned ? 1 : 0.3);
+      const caption = skin.owned ? skin.name : item?.badge !== undefined ? 'Badge' : item?.stars !== undefined ? `${item.stars}★` : `${item?.price ?? 0}c`;
+      const text = this.add.text(x, y + icon / 2 + 10, caption, { ...small, fontSize: '11px', color: skin.owned ? '#ffffff' : '#ffe36b' }).setOrigin(0.5);
+      if (text.width > slot - 2) text.setScale((slot - 2) / text.width);
+      objects.push(image, text);
+    });
+
+    // Looks owned, then bests.
+    const { colour, hat, trail } = summary.looks;
+    const lines = [
+      `Colours ${colour.owned}/${colour.total}   ·   Hats ${hat.owned}/${hat.total}   ·   Trails ${trail.owned}/${trail.total}`,
+      `Endless best   Easy ${summary.endlessBest.easy}  ·  Normal ${summary.endlessBest.normal}  ·  Hard ${summary.endlessBest.hard}`,
+      `Daily streak ${summary.dailyStreak}   ·   Best daily ${summary.bestDaily}`,
+    ];
+    lines.forEach((line, i) => {
+      const text = this.add.text(width / 2, top + 330 + i * 28, line, style).setOrigin(0.5);
+      if (text.width > panelWidth - 24) text.setScale((panelWidth - 24) / text.width);
+      objects.push(text);
+    });
+
+    // Where the save is kept.
+    const status = accountSync().status;
+    const where = !accountSync().available
+      ? 'Saved on this device only'
+      : status === 'synced'
+        ? 'Saved online ✓'
+        : status === 'connecting'
+          ? 'Connecting to your account…'
+          : status === 'error'
+            ? "Can't reach your account: saved on this device for now"
+            : 'Saved on this device only';
+    const statusText = this.add
+      .text(width / 2, top + 418, this.accountMessage || where, { ...small, fontSize: '14px', color: status === 'synced' ? '#8be08b' : '#ffe36b' })
+      .setOrigin(0.5);
+    if (statusText.width > panelWidth - 24) statusText.setScale((panelWidth - 24) / statusText.width);
+    objects.push(statusText);
+
+    const stats = new Button(this, 'Stats', { width: 120, height: 48, color: 0x3d8bff, fontPx: 20 }, () => {
+      this.cancelName();
+      this.open('stats');
+    });
+    const back = new Button(this, 'Back', { width: 120, height: 48, color: 0x6b5ca5, fontPx: 20 }, () => {
+      this.cancelName();
+      this.open('none');
+    });
+    stats.setPosition(width / 2 - 66, top + panelHeight - 36);
+    back.setPosition(width / 2 + 66, top + panelHeight - 36);
+    objects.push(stats, back);
+    this.panelObjects.push(...objects);
+  }
+
+  private startName(): void {
+    this.editingName = true;
+    this.accountMessage = '';
+    this.open('profile');
+  }
+
+  /** Keeps the typed name (an empty one keeps the old name). */
+  private saveName(): void {
+    if (!this.editingName) return;
+    const name = cleanName(nameField.value);
+    this.editingName = false;
+    nameField.hide();
+    if (name !== '' && name !== this.store.save.profile.name) {
+      this.store.update((save) => ({ ...save, profile: { ...save.profile, name } }));
+      this.accountMessage = 'Name saved!';
+    }
+    this.open('profile');
+  }
+
+  private cancelName(): void {
+    if (!this.editingName) return;
+    this.editingName = false;
+    nameField.hide();
+    this.open('profile');
   }
 
   /** Saves the name typed (or a guest name), signs in as a guest and shows the menu. */

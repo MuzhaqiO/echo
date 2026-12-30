@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T82: Profile panel
+Status: done
+Files: src/scenes/MenuScene.ts, src/logic/account.ts
+Depends: T81
+Acceptance:
+- A Profile button (the player's name) opens the profile: name with Edit, coins, shields, stars, rounds, badges, every echo skin owned or locked, looks owned, bests and the save's status.
+- Renaming keeps the name after a reload; the panel fits at 960x540, 844x390 and 360x640.
+
 ## T81: Welcome panel
 Status: done
 Files: src/scenes/MenuScene.ts, src/objects/NameField.ts, src/online/account.ts, src/global.d.ts, tests/smoke/play.mjs
