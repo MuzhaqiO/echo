@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T68: New sounds
+Status: done
+Files: src/objects/Sfx.ts, src/logic/sim.ts, src/scenes/PlayScene.ts, tests/unit/bars.test.ts, tests/unit/sim.test.ts
+Depends: T67
+Acceptance:
+- Portals, pads, Dash, Decoy and the hunter starting each have their own generated sound; sound off mutes them.
+- StepResult.onPad says once when the dot steps onto a pad.
+
 ## T67: Left-handed layout
 Status: done
 Files: src/logic/save.ts, src/objects/PowerButton.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/storage.test.ts

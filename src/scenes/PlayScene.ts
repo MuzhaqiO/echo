@@ -396,8 +396,9 @@ export class PlayScene extends Phaser.Scene {
       this.popAtPlayer(value > 0 ? `+${value}` : 'Coin!', QUICK_COLOR);
       this.stat('fieldCoins');
     }
+    if (result.onPad) this.sfx.pad();
     if (result.teleported) {
-      this.sfx.pop();
+      this.sfx.portal();
       this.arena.popPlayer(this.time.now);
     }
     this.bestStat('mostEchoes', this.run.ghostCount);
@@ -417,6 +418,7 @@ export class PlayScene extends Phaser.Scene {
     if (chaser !== null && result.tick === GHOST_PHASE_IN_TICKS && this.huntAnnounced !== this.run) {
       // Once a run: the moment the chaser starts to move.
       this.huntAnnounced = this.run;
+      this.sfx.hunter();
       const hint = nextHint(this.store.save.seen, 'hunter-moves');
       if (hint) {
         this.showHint(hint, chaser);
@@ -1188,7 +1190,9 @@ export class PlayScene extends Phaser.Scene {
     const charged = this.run.heldFromStart;
     if (power === null || !this.run.usePower()) return;
     if (charged) this.store.update((save) => ({ ...save, progress: spendCharge(save.progress) }));
-    this.sfx.shield();
+    if (power === 'dash') this.sfx.dash();
+    else if (power === 'decoy') this.sfx.decoy();
+    else this.sfx.shield();
     this.effects.vibrate(VIBRATE_CATCH_MS, this.store.save.settings.vibration);
     this.popAtPlayer(`${POWER_NAMES[power]}!`, hexColor(POWER_COLORS[power]));
     this.stat(POWER_STAT[power]);

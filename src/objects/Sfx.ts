@@ -87,6 +87,35 @@ export class Sfx {
     this.tone(1_319, 'square', 0.06, 0.16, 0.22);
   }
 
+  /** Through a portal: a quick wobbling swoop down and back up. */
+  portal(): void {
+    this.sweep(880, 330, 'sine', 0, 0.12, 0.5);
+    this.sweep(330, 1_100, 'sine', 0.12, 0.18, 0.5);
+  }
+
+  /** Dash: a short rushing whoosh up. */
+  dash(): void {
+    this.sweep(220, 1_320, 'sawtooth', 0, 0.16, 0.3);
+    this.tone(1_760, 'sine', 0.12, 0.1, 0.25);
+  }
+
+  /** Decoy: two soft bubbly blips, as a copy pops out. */
+  decoy(): void {
+    this.sweep(520, 780, 'sine', 0, 0.08, 0.45);
+    this.sweep(390, 620, 'sine', 0.09, 0.1, 0.4);
+  }
+
+  /** Onto a speed pad: a low springy boing. */
+  pad(): void {
+    this.sweep(180, 420, 'triangle', 0, 0.14, 0.45);
+  }
+
+  /** The hunter starts to move: a low two-note warning. */
+  hunter(): void {
+    this.tone(196, 'square', 0, 0.14, 0.28);
+    this.tone(147, 'square', 0.16, 0.26, 0.28);
+  }
+
   /** A soft pluck for "Quick!" and "Close!" pops. */
   pop(): void {
     this.tone(1_320, 'sine', 0, 0.07, 0.35);

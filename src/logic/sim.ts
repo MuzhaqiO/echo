@@ -117,6 +117,8 @@ export interface StepResult {
   readonly teleported: boolean;
   /** A field coin was picked up this tick. */
   readonly coin: boolean;
+  /** The dot stepped onto a speed pad this tick (it was off one the tick before). */
+  readonly onPad: boolean;
 }
 
 
@@ -186,6 +188,8 @@ export class Run {
   readonly #coinSq: number;
   #coin: Vec | null = null;
   #coinsPicked = 0;
+  /** On a pad at the end of the last tick (for StepResult.onPad; not part of the rules). */
+  #wasOnPad = false;
   /** The dot's and the ghosts' radius. */
   readonly #radius: number;
   readonly #radiusSet: boolean;
@@ -537,6 +541,9 @@ export class Run {
     this.#path[tick * 2] = this.#dot.x;
     this.#path[tick * 2 + 1] = this.#dot.y;
     this.#moveChaser(tick);
+    const padNow = this.#hazards.length > 0 && padPushAt(this.#hazards, this.#dot) !== null;
+    const onPad = padNow && !this.#wasOnPad;
+    this.#wasOnPad = padNow;
     const coin = this.#coin !== null && distanceSq(this.#dot, this.#coin) <= this.#coinSq;
     if (coin) {
       this.#coin = null;
@@ -572,7 +579,7 @@ export class Run {
     } else {
       this.#death = { cause: 'missed-spark', loop, tick, ghost: null };
     }
-    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned, teleported, coin };
+    return { loop, tick, pickedSpark, cleared: this.#cleared, death: this.#death, nearMiss, earned, teleported, coin, onPad };
   }
 
   /** A catch builds the streak (a death ends it, in revive); its last catch earns a power. Held: it waits. */

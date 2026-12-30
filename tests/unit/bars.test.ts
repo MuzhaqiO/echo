@@ -46,3 +46,16 @@ describe('spinning bars', () => {
     expect(replay).toMatchObject({ valid: true, checksum: run.checksum() });
   });
 });
+
+describe('pad sound cue', () => {
+  it('says onPad once, on the tick the dot steps onto a pad', () => {
+    const pad = { kind: 'pad', x: 1_500, y: 0, r: 600, push: { x: 0, y: 165 } } as const;
+    const run = createRun(3, { hazards: [pad], sparkFor: () => ({ x: 15_000, y: 0 }) });
+    const ticks: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const result = step(run, { x: 140, y: 0 });
+      if (result?.onPad) ticks.push(result.tick);
+    }
+    expect(ticks).toHaveLength(1);
+  });
+});
