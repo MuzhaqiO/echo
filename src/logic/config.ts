@@ -180,7 +180,13 @@ export const MAX_CHARGES = 3;
 export const MAGNET_REACH = 3;
 
 /** Field hazards: the first round with speed pads, with mud, with portals. */
-export const HAZARDS_FROM: readonly number[] = [7, 13, 19, 25];
+export const HAZARDS_FROM: readonly number[] = [7, 13, 19, 25, 31, 37];
+/** Ice (from round 31): you keep ICE_KEEP of your last move each tick, so you slide a little. */
+export const ICE_RADIUS = 1_500;
+export const ICE_KEEP: readonly [number, number] = [3, 4];
+/** Wind (from round 37): a soft push, well under top speed, so walking against it always works. */
+export const WIND_RADIUS = 1_700;
+export const WIND_PUSH = 55;
 /** Spinning bars: half length and half thickness, and ticks for one slow turn (10 s). */
 export const BAR_HALF_LENGTH = 2_600;
 export const BAR_HALF_WIDTH = 300;

@@ -36,7 +36,7 @@ import {
 } from './powers';
 import { FIELD_ORDER, fieldStart, insideField, moveInField, type FieldShape } from './fields';
 import { BOSS_ORDER, driftFor, driftStep, pullInside, shrinkInset, type Boss } from './boss';
-import { barPush, clearOfPortals, hazardAt, hazardMove, hazardSpeed, nearBar, padPushAt, type Hazard } from './hazards';
+import { barPush, clearOfPortals, hazardAt, hazardMove, hazardSpeed, iceMove, nearBar, onIce, padPushAt, type Hazard } from './hazards';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
 import { capInput, distanceSq, limitLength, type MutableVec, type Vec } from './vec';
@@ -190,6 +190,8 @@ export class Run {
   #coinsPicked = 0;
   /** On a pad at the end of the last tick (for StepResult.onPad; not part of the rules). */
   #wasOnPad = false;
+  /** The last move, which carries on on ice. */
+  #slide: Vec = { x: 0, y: 0 };
   /** The dot's and the ghosts' radius. */
   readonly #radius: number;
   readonly #radiusSet: boolean;
@@ -521,7 +523,10 @@ export class Run {
     if (move.x !== 0 || move.y !== 0) this.#lastMove = move;
     // Dash: full speed and more, the way it is steered (or last went).
     const steer = power === 'dash' ? dashMove(move.x !== 0 || move.y !== 0 ? move : this.#lastMove) : move;
-    const moved = moveInField(this.#field, this.#dot, hazardMove(this.#hazards, this.#dot, steer), this.#radius);
+    // Ice: the last move carries on for a while, so you slide a little.
+    const slid = this.#hazards.length > 0 && onIce(this.#hazards, this.#dot) ? iceMove(this.#slide, steer) : steer;
+    this.#slide = slid;
+    const moved = moveInField(this.#field, this.#dot, hazardMove(this.#hazards, this.#dot, slid), this.#radius);
     let teleported = false;
     const zone = this.#hazards.length === 0 ? null : hazardAt(this.#hazards, moved);
     if (zone?.kind === 'portal') {
@@ -629,6 +634,7 @@ export class Run {
       return ahead;
     });
     this.#dot = safeSpot(threats, 0, REVIVE_LOOK_AHEAD_TICKS, this.#dot, this.#field);
+    this.#slide = { x: 0, y: 0 };
     this.#graceLeft = REVIVE_GRACE_TICKS;
     // A safe spot on a portal does not send the dot through it.
     this.#portalLock = hazardAt(this.#hazards, this.#dot)?.kind === 'portal';

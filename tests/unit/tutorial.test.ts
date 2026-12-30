@@ -18,7 +18,7 @@ describe('tutorial hints', () => {
   it('adds a seen hint without duplicates', () => {
     expect(markSeen([], 'echo')).toEqual(['echo']);
     expect(markSeen(['echo'], 'echo')).toEqual(['echo']);
-    expect(HINT_IDS).toEqual(['move', 'echo', 'hunter', 'power', 'pad', 'mud', 'portal', 'bar', 'winding', 'shop-powers']);
+    expect(HINT_IDS).toEqual(['move', 'echo', 'hunter', 'power', 'pad', 'mud', 'portal', 'bar', 'ice', 'wind', 'winding', 'shop-powers']);
   });
 
   it("explains a field's first unseen hazard, then a winding path, once each", () => {

@@ -1,5 +1,21 @@
-// Field hazards from later rounds: speed pads, mud, portal pairs and spinning bars, placed by hand per shape.
-import { BAR_HALF_LENGTH, BAR_HALF_WIDTH, BAR_TURN_TICKS, HAZARDS_FROM, MUD_RADIUS, MUD_SPEED, PAD_MAX_SPEED, PAD_PUSH, PAD_RADIUS, PORTAL_RADIUS } from './config';
+// Field hazards from later rounds: speed pads, mud, portal pairs, spinning bars, ice and wind, placed by hand per shape.
+import {
+  BAR_HALF_LENGTH,
+  BAR_HALF_WIDTH,
+  BAR_TURN_TICKS,
+  HAZARDS_FROM,
+  ICE_KEEP,
+  ICE_RADIUS,
+  MUD_RADIUS,
+  MUD_SPEED,
+  PAD_MAX_SPEED,
+  PAD_PUSH,
+  PAD_RADIUS,
+  PORTAL_RADIUS,
+  SPEED_CAP,
+  WIND_PUSH,
+  WIND_RADIUS,
+} from './config';
 import { TURN, TURN_SCALE, TURN_STEPS } from './fieldTables';
 import { isWinding, type FieldShape } from './fields';
 import { limitLength, type Vec } from './vec';
@@ -14,7 +30,11 @@ export type Hazard =
    * A bar `r` long each way from its pivot (x, y) and `w` thick each side, turning once every
    * `period` ticks of run time from step `phase`. It pushes the dot aside; it never kills.
    */
-  | { readonly kind: 'bar'; readonly x: number; readonly y: number; readonly r: number; readonly w: number; readonly period: number; readonly phase: number };
+  | { readonly kind: 'bar'; readonly x: number; readonly y: number; readonly r: number; readonly w: number; readonly period: number; readonly phase: number }
+  /** Ice: on it you keep most of your last move, so you slide a little. */
+  | { readonly kind: 'ice'; readonly x: number; readonly y: number; readonly r: number }
+  /** Wind: a soft steady push `push` a tick, never more than walking can beat. */
+  | { readonly kind: 'wind'; readonly x: number; readonly y: number; readonly r: number; readonly push: Vec };
 
 export type BarHazard = Extract<Hazard, { kind: 'bar' }>;
 
@@ -24,6 +44,9 @@ interface Layout {
   readonly portals: readonly (readonly [Vec, Vec])[];
   /** Spinning bars' pivots (none on the narrow fields). */
   readonly bars: readonly Vec[];
+  /** Ice patches and wind zones (none on the narrow fields). */
+  readonly ice: readonly Vec[];
+  readonly wind: readonly Vec[];
 }
 
 const v = (x: number, y: number): Vec => ({ x, y });
@@ -34,6 +57,8 @@ const WIDE: Layout = {
   mud: [v(9_000, -4_500), v(-9_000, 4_500)],
   portals: [[v(-13_500, 0), v(13_500, 0)]],
   bars: [v(0, -5_000)],
+  ice: [v(0, 5_200)],
+  wind: [v(-4_800, 0)],
 };
 
 const LAYOUTS: Record<FieldShape, Layout> = {
@@ -46,6 +71,8 @@ const LAYOUTS: Record<FieldShape, Layout> = {
     mud: [v(6_000, -3_000), v(-6_000, 3_000)],
     portals: [[v(-12_000, 0), v(12_000, 0)]],
     bars: [v(0, -4_200)],
+    ice: [v(0, 4_300)],
+    wind: [v(3_600, 0)],
   },
   blob: WIDE,
   ripple: mirror(WIDE),
@@ -55,6 +82,8 @@ const LAYOUTS: Record<FieldShape, Layout> = {
     mud: [v(-3_500, -3_220), v(3_500, 3_220)],
     portals: [[v(-13_000, 1_312), v(13_000, -1_312)]],
     bars: [],
+    ice: [],
+    wind: [],
   },
   // On the top and bottom lanes (the middle one, where you start, has only portals). The path is
   // long, so it has three portal pairs: end to end, and the middle lane to each of the others.
@@ -67,6 +96,8 @@ const LAYOUTS: Record<FieldShape, Layout> = {
       [v(8_000, 0), v(-1_000, 6_400)],
     ],
     bars: [],
+    ice: [],
+    wind: [],
   },
   // Along the arms.
   cross: {
@@ -74,6 +105,8 @@ const LAYOUTS: Record<FieldShape, Layout> = {
     mud: [v(10_000, 0), v(0, 6_500)],
     portals: [[v(-14_500, 0), v(14_500, 0)]],
     bars: [],
+    ice: [],
+    wind: [],
   },
 };
 
@@ -85,6 +118,8 @@ function mirror(layout: Layout): Layout {
     mud: layout.mud.map(flip),
     portals: layout.portals.map(([a, b]) => [flip(a), flip(b)] as const),
     bars: layout.bars.map(flip),
+    ice: layout.ice.map(flip),
+    wind: layout.wind.map(flip),
   };
 }
 
@@ -115,7 +150,7 @@ export function padPush(round: number, index: number): Vec {
  */
 export function hazardsFor(round: number, shape: FieldShape): Hazard[] {
   const layout = LAYOUTS[shape];
-  const [padsFrom = Infinity, mudFrom = Infinity, portalsFrom = Infinity, barsFrom = Infinity] = HAZARDS_FROM;
+  const [padsFrom = Infinity, mudFrom = Infinity, portalsFrom = Infinity, barsFrom = Infinity, iceFrom = Infinity, windFrom = Infinity] = HAZARDS_FROM;
   const out: Hazard[] = [];
   if (round >= padsFrom) layout.pads.forEach((p, i) => out.push({ kind: 'pad', x: p.x, y: p.y, r: PAD_RADIUS, push: padPush(round, i) }));
   if (round >= mudFrom) for (const p of layout.mud) out.push({ kind: 'mud', x: p.x, y: p.y, r: MUD_RADIUS });
@@ -130,7 +165,29 @@ export function hazardsFor(round: number, shape: FieldShape): Hazard[] {
       out.push({ kind: 'bar', x: p.x, y: p.y, r: BAR_HALF_LENGTH, w: BAR_HALF_WIDTH, period: BAR_TURN_TICKS, phase: (round * 37 + i * 101) % TURN_STEPS }),
     );
   }
+  if (round >= iceFrom) for (const p of layout.ice) out.push({ kind: 'ice', x: p.x, y: p.y, r: ICE_RADIUS });
+  if (round >= windFrom) layout.wind.forEach((p, i) => out.push({ kind: 'wind', x: p.x, y: p.y, r: WIND_RADIUS, push: windPush(round, i) }));
   return out;
+}
+
+/** The way a round's `index`-th wind blows: like a pad's, from its own hash. */
+export function windPush(round: number, index: number): Vec {
+  const way = padPush(round + 1_000, index + 7);
+  return { x: Math.trunc((way.x * WIND_PUSH) / PAD_PUSH) + 0, y: Math.trunc((way.y * WIND_PUSH) / PAD_PUSH) + 0 };
+}
+
+/** Whether `p` is on ice. */
+export function onIce(hazards: readonly Hazard[], p: Vec): boolean {
+  return hazards.length > 0 && hazardAt(hazards, p)?.kind === 'ice';
+}
+
+/** One tick on ice: ICE_KEEP of the last move `slide` carries on, the rest is the new move. */
+export function iceMove(slide: Vec, move: Vec): Vec {
+  const [keep, of] = ICE_KEEP;
+  return {
+    x: Math.trunc((slide.x * keep + move.x * (of - keep)) / of) + 0,
+    y: Math.trunc((slide.y * keep + move.y * (of - keep)) / of) + 0,
+  };
 }
 
 /** A bar's two ends at run time `time` (integer table, no trigonometry at run time). */
@@ -195,7 +252,9 @@ export function hazardAt(hazards: readonly Hazard[], p: Vec): Hazard | null {
  */
 export function hazardMove(hazards: readonly Hazard[], at: Vec, move: Vec): Vec {
   const h = hazards.length === 0 ? null : hazardAt(hazards, at);
-  if (!h || h.kind === 'portal') return move;
+  if (!h || h.kind === 'portal' || h.kind === 'ice') return move;
+  // Wind adds its push, but never past top speed: against it you are only slowed.
+  if (h.kind === 'wind') return limitLength({ x: move.x + h.push.x, y: move.y + h.push.y }, SPEED_CAP);
   if (h.kind === 'pad') return limitLength({ x: move.x + h.push.x, y: move.y + h.push.y }, PAD_MAX_SPEED);
   const [num, den] = MUD_SPEED;
   return { x: Math.trunc((move.x * num) / den) + 0, y: Math.trunc((move.y * num) / den) + 0 };

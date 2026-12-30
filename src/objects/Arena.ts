@@ -62,6 +62,15 @@ const MUD_DARK = 0x4a3119;
 /** Spinning bars: a warm wooden orange with a dark rim, unlike every other hazard. */
 const BAR_COLOR = 0xffb347;
 const BAR_DARK = 0x7a4a12;
+/** Ice: pale blue with white glints (centre offsets and lengths, in radii). Wind: white-blue streaks. */
+const ICE_COLOR = 0xbfeeff;
+const ICE_GLINTS: readonly (readonly [number, number, number])[] = [
+  [-0.5, 0.2, 0.25],
+  [0.05, -0.35, 0.3],
+  [0.3, 0.4, 0.2],
+];
+const WIND_COLOR = 0x9fd6ff;
+const WIND_STREAK = 0x2f8fe0;
 /** Lights out (boss): the dark's colour and strength, the light's reach around the player (arena units), its texture. */
 const DARK_COLOR = 0x080a18;
 const DARK_ALPHA = 0.8;
@@ -314,7 +323,28 @@ export class Arena {
       const x = this.placeX(h);
       const y = this.placeY(h);
       const r = this.toPx(h.r);
-      if (h.kind === 'bar') {
+      if (h.kind === 'ice') {
+        // A pale sheet with a few glints.
+        g.fillStyle(ICE_COLOR, 0.6).fillCircle(x, y, r);
+        g.lineStyle(Math.max(2, r * 0.05), 0xffffff, 0.9).strokeCircle(x, y, r);
+        g.lineStyle(Math.max(2, r * 0.06), 0xffffff, 0.75);
+        for (const [dx, dy, s] of ICE_GLINTS) g.lineBetween(x + dx * r, y + dy * r, x + (dx + s) * r, y + (dy - s) * r);
+      } else if (h.kind === 'wind') {
+        // A faint zone with streaks drifting the way it blows.
+        g.fillStyle(WIND_COLOR, 0.3).fillCircle(x, y, r);
+        g.lineStyle(Math.max(2, r * 0.04), WIND_STREAK, 0.55).strokeCircle(x, y, r);
+        const length = Math.hypot(h.push.x, h.push.y) || 1;
+        const ux = h.push.x / length;
+        const uy = h.push.y / length;
+        for (let k = 0; k < 4; k++) {
+          const t = ((timeMs / 1_100 + k / 4) % 1) * 1.4 - 0.7;
+          const across = (k - 1.5) * r * 0.32;
+          const cx = x + ux * t * r - uy * across;
+          const cy = y + uy * t * r + ux * across;
+          g.lineStyle(Math.max(3, r * 0.06), WIND_STREAK, 0.85 * (1 - Math.abs(t) / 0.7));
+          g.lineBetween(cx - ux * r * 0.22, cy - uy * r * 0.22, cx + ux * r * 0.22, cy + uy * r * 0.22);
+        }
+      } else if (h.kind === 'bar') {
         // Where it sweeps (faint), the bar itself (where the rules have it) and its hub.
         const [a, b] = barEnds(h, runTime);
         const w = this.toPx(h.w);

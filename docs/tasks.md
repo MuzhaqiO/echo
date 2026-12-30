@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T71: Gentle new hazards: ice and wind
+Status: done
+Files: src/logic/hazards.ts, src/logic/config.ts, src/logic/sim.ts, src/logic/tutorial.ts, src/objects/Arena.ts, tests/unit/hazards.test.ts, tests/unit/tutorial.test.ts
+Depends: T70
+Acceptance:
+- Ice patches from round 31 and wind zones from round 37 on the open fields, inside them and clear of the other hazards and the start.
+- Ice slides you a little; wind pushes softly and can always be walked against. Neither kills; one-time hints explain them.
+
 ## T70: Collect-all bonus
 Status: done
 Files: src/logic/coins.ts, src/logic/config.ts, src/logic/stats.ts, src/scenes/PlayScene.ts, tests/unit/coins.test.ts

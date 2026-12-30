@@ -1,6 +1,6 @@
 // First-time hints: which one to show for a moment of play, once per save.
 
-export type HintId = 'move' | 'echo' | 'hunter' | 'power' | 'pad' | 'mud' | 'portal' | 'bar' | 'winding' | 'shop-powers';
+export type HintId = 'move' | 'echo' | 'hunter' | 'power' | 'pad' | 'mud' | 'portal' | 'bar' | 'ice' | 'wind' | 'winding' | 'shop-powers';
 
 /** What just happened in play (or the menu) that a hint may explain. */
 export type TutorialEvent =
@@ -12,6 +12,8 @@ export type TutorialEvent =
   | 'meet-mud'
   | 'meet-portal'
   | 'meet-bar'
+  | 'meet-ice'
+  | 'meet-wind'
   | 'winding-field'
   | 'shop-powers';
 
@@ -32,16 +34,20 @@ export const HINTS: readonly Hint[] = [
   { id: 'mud', event: 'meet-mud', text: 'Mud slows you down', ms: 2_800 },
   { id: 'portal', event: 'meet-portal', text: 'Step in a portal to come out of its twin', ms: 3_200 },
   { id: 'bar', event: 'meet-bar', text: "Spinning bars push you aside.\nThey can't hurt you", ms: 3_200 },
+  { id: 'ice', event: 'meet-ice', text: 'Ice: you slide a little', ms: 2_800 },
+  { id: 'wind', event: 'meet-wind', text: 'Wind gives you a soft push', ms: 2_800 },
   { id: 'winding', event: 'winding-field', text: 'A winding path: the star may be round the bend', ms: 3_200 },
   { id: 'shop-powers', event: 'shop-powers', text: 'Upgrades make a power last longer.\nA charge starts a round holding one.', ms: 0 },
 ];
 
 /** The hazard kinds, in the order a run's start explains them, and their events. */
-const MEET: readonly (readonly ['pad' | 'mud' | 'portal' | 'bar', TutorialEvent])[] = [
+const MEET: readonly (readonly ['pad' | 'mud' | 'portal' | 'bar' | 'ice' | 'wind', TutorialEvent])[] = [
   ['pad', 'meet-pad'],
   ['mud', 'meet-mud'],
   ['portal', 'meet-portal'],
   ['bar', 'meet-bar'],
+  ['ice', 'meet-ice'],
+  ['wind', 'meet-wind'],
 ];
 
 /**

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_RADIUS, PAD_MAX_SPEED, PAD_PUSH, SPEED_CAP } from '../../src/logic/config';
+import { DOT_RADIUS, PAD_MAX_SPEED, PAD_PUSH, SPEED_CAP, WIND_PUSH } from '../../src/logic/config';
+import { createRun, simulate, step } from '../../src/logic/sim';
 import { FIELD_ORDER, fieldStart, insideField, type FieldShape } from '../../src/logic/fields';
-import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, hazardsFor, PAD_PUSHES, padPush } from '../../src/logic/hazards';
+import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, hazardsFor, iceMove, PAD_PUSHES, padPush } from '../../src/logic/hazards';
 
 describe('hazardsFor', () => {
   it('gives the winding fields their portals from the first round: 3 pairs on the serpentine, 1 on the snake', () => {
@@ -22,7 +23,7 @@ describe('hazardsFor', () => {
   });
   it('fits every hazard inside every field, clear of the start and of each other', () => {
     for (const shape of FIELD_ORDER) {
-      const hazards = hazardsFor(30, shape);
+      const hazards = hazardsFor(40, shape);
       const start = fieldStart(shape);
       for (const h of hazards) {
         expect(insideField(shape, h.x, h.y, h.r), `${shape} ${h.kind} at ${h.x},${h.y}`).toBe(true);
@@ -80,5 +81,54 @@ describe('hazard effects', () => {
     const moved = clearOfPortals(hazards, { x: portal.x + 100, y: portal.y }, keep, (p) => insideField('oval', p.x, p.y, 500));
     expect(Math.hypot(moved.x - portal.x, moved.y - portal.y)).toBeGreaterThanOrEqual(portal.r + keep - 1);
     expect(clearOfPortals(hazards, { x: 0, y: 0 }, keep, () => true)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('ice and wind', () => {
+  it('come on the open fields from rounds 31 and 37, never on the narrow ones', () => {
+    const kinds = (round: number, shape: Parameters<typeof hazardsFor>[1]): string[] => hazardsFor(round, shape).map((h) => h.kind);
+    expect(kinds(30, 'oval')).not.toContain('ice');
+    expect(kinds(31, 'oval')).toContain('ice');
+    expect(kinds(36, 'oval')).not.toContain('wind');
+    expect(kinds(37, 'oval')).toContain('wind');
+    for (const shape of ['snake', 'serpentine', 'cross'] as const) {
+      expect(kinds(45, shape).filter((k) => k === 'ice' || k === 'wind')).toEqual([]);
+    }
+  });
+
+  it('slide: ice keeps 3/4 of the last move, and a still player slows to a stop', () => {
+    expect(iceMove({ x: 140, y: 0 }, { x: 0, y: 0 })).toEqual({ x: 105, y: 0 });
+    expect(iceMove({ x: 140, y: 0 }, { x: -140, y: 0 })).toEqual({ x: 70, y: 0 });
+    let slide = { x: 140, y: 0 };
+    let travelled = 0;
+    for (let i = 0; i < 60; i++) {
+      slide = iceMove(slide, { x: 0, y: 0 });
+      travelled += slide.x;
+    }
+    expect(slide).toEqual({ x: 0, y: 0 });
+    expect(travelled).toBeLessThan(500);
+  });
+
+  it('wind pushes softly: against it you still walk, with it you go no faster than top speed', () => {
+    const wind = hazardsFor(37, 'oval').find((h) => h.kind === 'wind');
+    expect(wind?.kind).toBe('wind');
+    if (wind?.kind !== 'wind') return;
+    expect(Math.hypot(wind.push.x, wind.push.y)).toBeLessThanOrEqual(WIND_PUSH + 1);
+    const against = hazardMove([wind], wind, { x: -wind.push.x * 3, y: -wind.push.y * 3 });
+    expect(against.x * -wind.push.x + against.y * -wind.push.y).toBeGreaterThan(0);
+    const along = hazardMove([wind], wind, { x: Math.trunc((wind.push.x * SPEED_CAP) / WIND_PUSH), y: Math.trunc((wind.push.y * SPEED_CAP) / WIND_PUSH) });
+    expect(Math.hypot(along.x, along.y)).toBeLessThanOrEqual(SPEED_CAP + 1);
+    expect(hazardMove([wind], wind, { x: 0, y: 0 })).toEqual(wind.push);
+  });
+
+  it('a run on ice drifts on after the player lets go, and replays the same', () => {
+    const ice = { kind: 'ice', x: 2_000, y: 0, r: 1_500 } as const;
+    const options = { hazards: [ice], sparkFor: () => ({ x: 15_000, y: 0 }) };
+    const run = createRun(5, options);
+    for (let i = 0; i < 14; i++) step(run, { x: SPEED_CAP, y: 0 });
+    const letGo = run.dot.x;
+    step(run, { x: 0, y: 0 });
+    expect(run.dot.x).toBeGreaterThan(letGo);
+    expect(simulate(5, run.inputLog, options)).toMatchObject({ valid: true, checksum: run.checksum() });
   });
 });
