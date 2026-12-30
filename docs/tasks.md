@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T62: New boss twists: Lights out and Reverse
+Status: done
+Files: src/logic/boss.ts, src/logic/fields.ts, src/logic/config.ts, src/logic/sim.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/boss.test.ts, tests/unit/fields.test.ts
+Depends: T61
+Acceptance:
+- Round 40 is Lights out: dark but for a light round the player; star and coin always visible.
+- Round 50 is Reverse: echoes start where their star was caught and walk back; harmless for twice as long.
+- Rounds 10 to 30 keep their twists; the cycle then repeats from round 60.
+
 ## T61: Spinning bars
 Status: done
 Files: src/logic/hazards.ts, src/logic/config.ts, src/logic/fieldTables.ts, scripts/gen-fields.mjs, src/logic/sim.ts, src/logic/endless.ts, src/logic/tutorial.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/bars.test.ts, tests/unit/endless.test.ts, tests/unit/tutorial.test.ts

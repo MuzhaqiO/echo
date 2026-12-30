@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { ROUND_TICKS, SHRINK_MAX, STAR_DRIFT_SPEED } from '../../src/logic/config';
+import { GHOST_PHASE_IN_TICKS, REVERSE_PHASE_IN_TICKS, ROUND_TICKS, SHRINK_MAX, STAR_DRIFT_SPEED } from '../../src/logic/config';
 import { bossFor, driftFor, driftStep, pullInside, shrinkInset } from '../../src/logic/boss';
 import { fieldFor, insideField } from '../../src/logic/fields';
+import { createRun, step } from '../../src/logic/sim';
+
+const ORIGIN = { x: 0, y: 0 };
 
 describe('bossFor', () => {
-  it('makes every 10th round a boss, in turn', () => {
-    expect([9, 10, 11, 20, 30, 40, 0].map(bossFor)).toEqual([null, 'drift', null, 'shrink', 'rush', 'drift', null]);
+  it('makes every 10th round a boss, in turn, with lights out and reverse from round 40', () => {
+    expect([9, 10, 11, 20, 30, 40, 50, 60, 0].map(bossFor)).toEqual([null, 'drift', null, 'shrink', 'rush', 'dark', 'reverse', 'drift', null]);
   });
-  it('puts drift on the oval, shrink on the rect and rush on the cross', () => {
-    expect([fieldFor(10), fieldFor(20), fieldFor(30), fieldFor(40), fieldFor(50)]).toEqual(['oval', 'rect', 'cross', 'oval', 'rect']);
+  it('puts drift on the oval, shrink on the rect, rush on the cross, lights out on the blob and reverse on the hexagon', () => {
+    expect([10, 20, 30, 40, 50, 60].map(fieldFor)).toEqual(['oval', 'rect', 'cross', 'blob', 'hexagon', 'oval']);
   });
 });
 
@@ -38,5 +41,24 @@ describe('drifting star', () => {
   });
   it('picks the same drift for the same seed and loop', () => {
     expect(driftFor(3, 4)).toEqual(driftFor(3, 4));
+  });
+});
+
+describe('reverse', () => {
+  it('replays an echo from its end, backwards, and keeps it harmless twice as long', () => {
+    const star = { x: 4_200, y: 0 };
+    const options = { sparkFor: (loop: number) => (loop === 1 ? star : { x: -12_000, y: 0 }), noChaser: true } as const;
+    const plain = createRun(1, options);
+    const reverse = createRun(1, { ...options, boss: 'reverse' });
+    for (const run of [plain, reverse]) {
+      expect(run.nextEchoSpot()).toEqual(run === reverse ? star : ORIGIN);
+      for (let i = 0; i < 60 && run.loop === 1; i++) step(run, { x: 110, y: 0 });
+      expect(run.loop).toBe(2);
+    }
+    expect(plain.ghostPosition(0, 0)).toEqual({ x: 110, y: 0 }); // its first step
+    expect(reverse.ghostPosition(0, 0)).toEqual(reverse.dot);
+    expect(reverse.ghostPosition(0, 10).x).toBeLessThan(reverse.dot.x);
+    expect([plain.ghostSolid(0, GHOST_PHASE_IN_TICKS), reverse.ghostSolid(0, GHOST_PHASE_IN_TICKS)]).toEqual([true, false]);
+    expect(reverse.ghostSolid(0, REVERSE_PHASE_IN_TICKS)).toBe(true);
   });
 });

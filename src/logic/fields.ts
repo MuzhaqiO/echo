@@ -19,7 +19,7 @@ export type FieldDef =
 export const FIELD_ORDER: readonly FieldShape[] = ['oval', 'rect', 'blob', 'hexagon', 'diamond', 'snake', 'cross', 'ripple', 'serpentine'];
 
 /** Boss rounds have their own field, one per twist in BOSS_ORDER (src/logic/boss.ts): drift, shrink, rush. */
-export const BOSS_FIELDS: readonly FieldShape[] = ['oval', 'rect', 'cross'];
+export const BOSS_FIELDS: readonly FieldShape[] = ['oval', 'rect', 'cross', 'blob', 'hexagon'];
 
 export function fieldFor(round: number): FieldShape {
   if (Number.isInteger(round) && round >= BOSS_EVERY && round % BOSS_EVERY === 0) {

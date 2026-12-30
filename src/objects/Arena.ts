@@ -61,6 +61,15 @@ const MUD_DARK = 0x4a3119;
 /** Spinning bars: a warm wooden orange with a dark rim, unlike every other hazard. */
 const BAR_COLOR = 0xffb347;
 const BAR_DARK = 0x7a4a12;
+/** Lights out (boss): the dark's colour and strength, the light's reach around the player (arena units), its texture. */
+const DARK_COLOR = 0x080a18;
+const DARK_ALPHA = 0.8;
+const LIGHT_RADIUS = 6_500;
+const LIGHT_TEXTURE = 'lights-out';
+const LIGHT_TEXTURE_PX = 256;
+/** Above the ghosts and the player, under the star and the coin (raised while it is dark) and the HUD. */
+const DARK_DEPTH = 3;
+const LIT_DEPTH = 4;
 /** Darker blots in the mud: offset (in radii) and size. */
 const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
   [-0.35, -0.2, 0.22],
@@ -186,6 +195,10 @@ export class Arena {
   private playerPx = 0;
   /** Scene time of the last catch pop, in ms. */
   private poppedAt = -Infinity;
+  /** Lights out: a hole of light around the player and the dark filled in around it; made on first use. */
+  private darkness: Phaser.GameObjects.Image | null = null;
+  private darkFill: Phaser.GameObjects.Graphics | null = null;
+  private lightsOut = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -220,6 +233,52 @@ export class Arena {
   }
   get centerYPx(): number {
     return this.centerY;
+  }
+
+  /** The lights-out boss: dark but for a soft light around the player; the star and the coin still show. */
+  setLightsOut(on: boolean): void {
+    this.lightsOut = on;
+    if (on && !this.darkness) {
+      if (!this.scene.textures.exists(LIGHT_TEXTURE)) {
+        const texture = this.scene.textures.createCanvas(LIGHT_TEXTURE, LIGHT_TEXTURE_PX, LIGHT_TEXTURE_PX);
+        const ctx = texture?.getContext();
+        if (texture && ctx) {
+          const c = LIGHT_TEXTURE_PX / 2;
+          const rgb = `${(DARK_COLOR >> 16) & 0xff}, ${(DARK_COLOR >> 8) & 0xff}, ${DARK_COLOR & 0xff}`;
+          const glow = ctx.createRadialGradient(c, c, 0, c, c, c);
+          glow.addColorStop(0, `rgba(${rgb}, 0)`);
+          glow.addColorStop(0.55, `rgba(${rgb}, 0)`);
+          glow.addColorStop(1, `rgba(${rgb}, ${DARK_ALPHA})`);
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, LIGHT_TEXTURE_PX, LIGHT_TEXTURE_PX);
+          texture.refresh();
+        }
+      }
+      this.darkness = this.scene.add.image(0, 0, LIGHT_TEXTURE).setDepth(DARK_DEPTH);
+      this.darkFill = this.scene.add.graphics().setDepth(DARK_DEPTH);
+    }
+    this.darkness?.setVisible(on);
+    this.darkFill?.setVisible(on);
+    this.spark.setDepth(on ? LIT_DEPTH : 0);
+    this.coin.setDepth(on ? LIT_DEPTH : 0.5);
+  }
+
+  /** Lights out: the light follows the player at (x, y) on screen; the rest of the screen is dark. */
+  private drawDark(x: number, y: number): void {
+    const darkness = this.darkness;
+    const fill = this.darkFill;
+    if (!this.lightsOut || !darkness || !fill) return;
+    const size = this.toPx(LIGHT_RADIUS * 2);
+    darkness.setPosition(x, y).setDisplaySize(size, size);
+    const left = x - size / 2;
+    const top = y - size / 2;
+    const w = this.lastWidth;
+    const h = this.lastHeight;
+    fill.clear().fillStyle(DARK_COLOR, DARK_ALPHA);
+    fill.fillRect(0, 0, w, Math.max(0, top));
+    fill.fillRect(0, top + size, w, Math.max(0, h - top - size));
+    fill.fillRect(0, top, Math.max(0, left), size);
+    fill.fillRect(left + size, top, Math.max(0, w - left - size), size);
   }
 
   /** Fits the arena into the screen below the HUD band. */
@@ -369,6 +428,7 @@ export class Arena {
     // Ghost walk: the player shimmers, half there.
     const alpha = view.power === 'phase' ? 0.42 + 0.14 * Math.sin(timeMs * 0.02) : blinkAlpha;
     this.player.place(x, this.placeY(view.dot), this.playerPx * swell, this.player.body.flipX, alpha);
+    this.drawDark(x, this.placeY(view.dot));
     this.coin.setVisible(view.coin !== null);
     if (view.coin) {
       // Drawn a little larger than its reach, so it reads at a glance.

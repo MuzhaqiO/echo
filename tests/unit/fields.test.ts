@@ -11,7 +11,7 @@ describe('field shapes', () => {
   it('starts on the oval and cycles through every shape; boss rounds have their own', () => {
     expect(fieldFor(1)).toBe('oval');
     expect(FIELD_ORDER.map((_, i) => fieldFor(i + 1))).toEqual(FIELD_ORDER);
-    expect([10, 20, 30, 40].map(fieldFor)).toEqual([...BOSS_FIELDS, BOSS_FIELDS[0]]);
+    expect([10, 20, 30, 40, 50, 60].map(fieldFor)).toEqual([...BOSS_FIELDS, BOSS_FIELDS[0]]);
     expect(new Set(FIELD_ORDER)).toEqual(new Set(ALL));
   });
 

@@ -27,6 +27,8 @@ export const SPARK_RADIUS = 420;
 export const SPEED_CAP = 140;
 /** Ghosts are harmless during ticks 0 to GHOST_PHASE_IN_TICKS - 1. */
 export const GHOST_PHASE_IN_TICKS = 20;
+/** The reverse boss: an echo starts where you caught the star, so it waits twice as long to turn solid. */
+export const REVERSE_PHASE_IN_TICKS = 40;
 export const REAPPEAR_MARKER_TICKS = 60;
 export const GHOST_LOOK_AHEAD_TICKS = 20;
 /** A solid ghost passing this close (centre to centre) without a hit is a near miss. */

@@ -121,6 +121,8 @@ const BOSS_LINES: Record<Boss, string> = {
   drift: "The star won't sit still",
   shrink: 'The walls close in: stay off the red edge',
   rush: 'Rush: your echoes move 1.5x faster',
+  dark: 'Lights out: you only see near you',
+  reverse: 'Reverse: echoes walk your path backwards',
 };
 
 
@@ -790,6 +792,7 @@ export class PlayScene extends Phaser.Scene {
     this.runOptions = options;
     const run = createRun(seed, options);
     this.arena.setBodyRadius(run.radius);
+    this.arena.setLightsOut(run.boss === 'dark');
     return run;
   }
 

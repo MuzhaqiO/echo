@@ -39,6 +39,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## Boss rounds
 - Every 10th round is a boss round with one twist, in turn (src/logic/boss.ts): 10, 40, 70: the star drifts (32 units a tick, bouncing off the walls; on the oval); 20, 50, 80: the walls close in (a deadly red band grows from the edge from 1 s into each loop to 2,600 units by its end; stars sit inside its last line; on the rect); 30, 60, 90: rush (echoes replay 1.5x faster; on the cross). Boss rounds keep these fields whatever the cycle.
+- From round 40 the cycle has two more twists (BOSS_ORDER drift, shrink, rush, dark, reverse; each on its own field: oval, rect, cross, blob, hexagon). **Lights out** (round 40, 90, ...): the field is dark but for a soft light 6 500 units round the player; far echoes still show faintly, and the star and the coin always show. It changes nothing in the rules. **Reverse** (round 50, 100, ...): each echo starts where its loop's star was caught and walks the path backwards (then forwards, ping-pong); it stays harmless for 40 ticks instead of 20 (REVERSE_PHASE_IN_TICKS), and the next-echo ring sits on the star.
 - The intro says "Round N · Boss!" and the twist; beating it pays double coins ("Boss round N beaten!"). A death by the walls reads "The walls closed in" and counts in the stats. Revive grace also holds off the walls.
 
 ## Field hazards

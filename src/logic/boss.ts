@@ -1,10 +1,11 @@
-// Boss rounds: every BOSS_EVERY-th round gets one twist, in turn: a drifting star, closing walls, rushing echoes.
+// Boss rounds: every BOSS_EVERY-th round gets one twist, in turn: a drifting star, closing walls, rushing echoes,
+// then (from round 40) lights out and echoes that replay backwards.
 import { BOSS_EVERY, ROUND_TICKS, SHRINK_MAX, SHRINK_START_TICKS, STAR_DRIFT_SPEED } from './config';
 import { insideField, type FieldShape } from './fields';
 import type { Vec } from './vec';
 
-export type Boss = 'drift' | 'shrink' | 'rush';
-export const BOSS_ORDER: readonly Boss[] = ['drift', 'shrink', 'rush'];
+export type Boss = 'drift' | 'shrink' | 'rush' | 'dark' | 'reverse';
+export const BOSS_ORDER: readonly Boss[] = ['drift', 'shrink', 'rush', 'dark', 'reverse'];
 
 /** The boss twist of a round, or null for an ordinary round. */
 export function bossFor(round: number): Boss | null {

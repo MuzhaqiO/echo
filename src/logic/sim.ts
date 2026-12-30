@@ -2,6 +2,7 @@
 import {
   DOT_RADIUS,
   GHOST_PHASE_IN_TICKS,
+  REVERSE_PHASE_IN_TICKS,
   GHOST_RADIUS,
   MAGNET_REACH,
   NEAR_MISS_DISTANCE,
@@ -260,6 +261,8 @@ export class Run {
     const becomesChaser =
       this.#chaser === null && this.#chaserAllowed && count === this.#tune.chaserFrom - 1 && pickChaser(this.seed, this.#tune.chaserFrom) === count;
     if (becomesChaser) return null;
+    // Reverse: the echo will start where this loop ends, at the star.
+    if (this.#boss === 'reverse') return this.#spark;
     return this.#tick > 0 ? { x: this.#path[0] ?? 0, y: this.#path[1] ?? 0 } : this.#dot;
   }
 
@@ -446,7 +449,10 @@ export class Run {
    */
   ghostFrame(index: number, tick: number): number {
     if (index === this.#chaser) return tick;
-    return pingPongFrame(this.ghostAge(index, tick), this.ghostLength(index));
+    const length = this.ghostLength(index);
+    const frame = pingPongFrame(this.ghostAge(index, tick), length);
+    // Reverse: it starts at its path's end (where that loop's star was caught) and walks it back.
+    return this.#boss === 'reverse' ? length - 1 - frame : frame;
   }
 
   /**
@@ -455,7 +461,8 @@ export class Run {
    */
   ghostSolid(index: number, tick: number): boolean {
     if (index === this.#chaser) return this.#ghostTime(this.#loopStart + tick) - this.#ghostTime(this.#chaserSince) >= GHOST_PHASE_IN_TICKS;
-    return this.ghostAge(index, tick) >= GHOST_PHASE_IN_TICKS && this.#ghostCalm[index]?.[this.ghostFrame(index, tick)] !== 1;
+    const phaseIn = this.#boss === 'reverse' ? REVERSE_PHASE_IN_TICKS : GHOST_PHASE_IN_TICKS;
+    return this.ghostAge(index, tick) >= phaseIn && this.#ghostCalm[index]?.[this.ghostFrame(index, tick)] !== 1;
   }
 
   /**
