@@ -42,6 +42,14 @@ for (let k = 1; k < 12; k++) {
 }
 for (let x = -end; x <= end; x += 1_000) serpentine.push({ x, y: lane });
 
+const TURN_STEPS = 256;
+const TURN_SCALE = 10_000;
+const turn = [];
+for (let k = 0; k < TURN_STEPS; k++) {
+  const a = (2 * Math.PI * k) / TURN_STEPS;
+  turn.push({ x: Math.round(Math.cos(a) * TURN_SCALE) + 0, y: Math.round(Math.sin(a) * TURN_SCALE) + 0 });
+}
+
 const list = (points) => points.map((p) => `  { x: ${p.x}, y: ${p.y} },`).join('\n');
 writeFileSync(
   new URL('../src/logic/fieldTables.ts', import.meta.url),
@@ -67,6 +75,13 @@ ${list(snake)}
 export const SERPENTINE: readonly Vec[] = [
 ${list(serpentine)}
 ];
+
+/** A turn in TURN_STEPS steps: cos and sin of each step, times TURN_SCALE (spinning bars). */
+export const TURN_STEPS = ${TURN_STEPS};
+export const TURN_SCALE = ${TURN_SCALE};
+export const TURN: readonly Vec[] = [
+${list(turn)}
+];
 `,
 );
-console.log('points', blob.length, ripple.length, snake.length, serpentine.length);
+console.log('points', blob.length, ripple.length, snake.length, serpentine.length, turn.length);

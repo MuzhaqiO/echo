@@ -91,9 +91,9 @@ describe('endless records', () => {
     expect(endlessRound(-1)).toBe(29);
     expect(new Set(rounds.map(fieldFor)).size).toBe(9);
     expect(rounds.every((r) => bossFor(r) === null)).toBe(true);
-    const all = hazardsFor(21, fieldFor(21));
+    const all = hazardsFor(26, fieldFor(26));
     for (const difficulty of ['easy', 'normal', 'hard'] as const) {
-      const kinds = new Set(endlessHazards(difficulty, all, fieldFor(21)).map((h) => h.kind));
+      const kinds = new Set(endlessHazards(difficulty, all, fieldFor(26)).map((h) => h.kind));
       expect([...kinds].sort()).toEqual([...TUNES[difficulty].hazards].sort());
     }
     // A winding field keeps its portals on every difficulty.

@@ -35,7 +35,7 @@ import {
 } from './powers';
 import { FIELD_ORDER, fieldStart, insideField, moveInField, type FieldShape } from './fields';
 import { BOSS_ORDER, driftFor, driftStep, pullInside, shrinkInset, type Boss } from './boss';
-import { clearOfPortals, hazardAt, hazardMove, hazardSpeed, padPushAt, type Hazard } from './hazards';
+import { barPush, clearOfPortals, hazardAt, hazardMove, hazardSpeed, nearBar, padPushAt, type Hazard } from './hazards';
 import { safeSpot } from './safeSpot';
 import { createSparkSequence } from './sparks';
 import { capInput, distanceSq, limitLength, type MutableVec, type Vec } from './vec';
@@ -402,6 +402,11 @@ export class Run {
     return this.#difficulty;
   }
 
+  /** Ticks of run time so far (what spinning bars turn by). */
+  get time(): number {
+    return this.#loopStart + this.#tick;
+  }
+
   /** This loop's field coin, until it is picked up. */
   get coin(): Vec | null {
     return this.#coin;
@@ -416,7 +421,7 @@ export class Run {
   #placeCoin(loop: number): Vec | null {
     if (!this.#coinsOn) return null;
     const hazards = this.#hazards;
-    return placeCoin(this.#field, this.seed, loop, this.#dot, this.#spark, (p) => hazards.length === 0 || hazardAt(hazards, p) === null);
+    return placeCoin(this.#field, this.seed, loop, this.#dot, this.#spark, (p) => hazards.length === 0 || (hazardAt(hazards, p) === null && !nearBar(hazards, p, COIN_RADIUS)));
   }
 
   /** The dot's and the ghosts' radius. */
@@ -504,6 +509,9 @@ export class Run {
       this.#dot = moved;
       this.#portalLock = false;
     }
+    // Spinning bars push the dot out of their way (never a death).
+    const barShove = this.#hazards.length === 0 ? null : barPush(this.#hazards, this.#dot, this.#loopStart + tick, this.#radius);
+    if (barShove) this.#dot = moveInField(this.#field, this.#dot, barShove, this.#radius);
     this.#path[tick * 2] = this.#dot.x;
     this.#path[tick * 2 + 1] = this.#dot.y;
     this.#moveChaser(tick);

@@ -1,5 +1,6 @@
-// Field hazards from later rounds: speed pads, mud and portal pairs, placed by hand per shape.
-import { HAZARDS_FROM, MUD_RADIUS, MUD_SPEED, PAD_MAX_SPEED, PAD_PUSH, PAD_RADIUS, PORTAL_RADIUS } from './config';
+// Field hazards from later rounds: speed pads, mud, portal pairs and spinning bars, placed by hand per shape.
+import { BAR_HALF_LENGTH, BAR_HALF_WIDTH, BAR_TURN_TICKS, HAZARDS_FROM, MUD_RADIUS, MUD_SPEED, PAD_MAX_SPEED, PAD_PUSH, PAD_RADIUS, PORTAL_RADIUS } from './config';
+import { TURN, TURN_SCALE, TURN_STEPS } from './fieldTables';
 import { isWinding, type FieldShape } from './fields';
 import { limitLength, type Vec } from './vec';
 
@@ -8,12 +9,21 @@ export type Hazard =
   | { readonly kind: 'pad'; readonly x: number; readonly y: number; readonly r: number; readonly push: Vec }
   | { readonly kind: 'mud'; readonly x: number; readonly y: number; readonly r: number }
   /** One end of a portal pair: stepping in comes out at `to`. `pair` tells the pairs apart. */
-  | { readonly kind: 'portal'; readonly x: number; readonly y: number; readonly r: number; readonly to: Vec; readonly pair: number };
+  | { readonly kind: 'portal'; readonly x: number; readonly y: number; readonly r: number; readonly to: Vec; readonly pair: number }
+  /**
+   * A bar `r` long each way from its pivot (x, y) and `w` thick each side, turning once every
+   * `period` ticks of run time from step `phase`. It pushes the dot aside; it never kills.
+   */
+  | { readonly kind: 'bar'; readonly x: number; readonly y: number; readonly r: number; readonly w: number; readonly period: number; readonly phase: number };
+
+export type BarHazard = Extract<Hazard, { kind: 'bar' }>;
 
 interface Layout {
   readonly pads: readonly Vec[];
   readonly mud: readonly Vec[];
   readonly portals: readonly (readonly [Vec, Vec])[];
+  /** Spinning bars' pivots (none on the narrow fields). */
+  readonly bars: readonly Vec[];
 }
 
 const v = (x: number, y: number): Vec => ({ x, y });
@@ -23,6 +33,7 @@ const WIDE: Layout = {
   pads: [v(-9_000, -4_500), v(9_000, 4_500)],
   mud: [v(9_000, -4_500), v(-9_000, 4_500)],
   portals: [[v(-13_500, 0), v(13_500, 0)]],
+  bars: [v(0, -5_000)],
 };
 
 const LAYOUTS: Record<FieldShape, Layout> = {
@@ -34,6 +45,7 @@ const LAYOUTS: Record<FieldShape, Layout> = {
     pads: [v(-6_000, -3_000), v(6_000, 3_000)],
     mud: [v(6_000, -3_000), v(-6_000, 3_000)],
     portals: [[v(-12_000, 0), v(12_000, 0)]],
+    bars: [v(0, -4_200)],
   },
   blob: WIDE,
   ripple: mirror(WIDE),
@@ -42,6 +54,7 @@ const LAYOUTS: Record<FieldShape, Layout> = {
     pads: [v(-9_000, -2_683), v(9_000, 2_683)],
     mud: [v(-3_500, -3_220), v(3_500, 3_220)],
     portals: [[v(-13_000, 1_312), v(13_000, -1_312)]],
+    bars: [],
   },
   // On the top and bottom lanes (the middle one, where you start, has only portals). The path is
   // long, so it has three portal pairs: end to end, and the middle lane to each of the others.
@@ -53,12 +66,14 @@ const LAYOUTS: Record<FieldShape, Layout> = {
       [v(-8_000, 0), v(1_000, -6_400)],
       [v(8_000, 0), v(-1_000, 6_400)],
     ],
+    bars: [],
   },
   // Along the arms.
   cross: {
     pads: [v(-10_000, 0), v(0, -6_500)],
     mud: [v(10_000, 0), v(0, 6_500)],
     portals: [[v(-14_500, 0), v(14_500, 0)]],
+    bars: [],
   },
 };
 
@@ -69,6 +84,7 @@ function mirror(layout: Layout): Layout {
     pads: layout.pads.map(flip),
     mud: layout.mud.map(flip),
     portals: layout.portals.map(([a, b]) => [flip(a), flip(b)] as const),
+    bars: layout.bars.map(flip),
   };
 }
 
@@ -99,7 +115,7 @@ export function padPush(round: number, index: number): Vec {
  */
 export function hazardsFor(round: number, shape: FieldShape): Hazard[] {
   const layout = LAYOUTS[shape];
-  const [padsFrom = Infinity, mudFrom = Infinity, portalsFrom = Infinity] = HAZARDS_FROM;
+  const [padsFrom = Infinity, mudFrom = Infinity, portalsFrom = Infinity, barsFrom = Infinity] = HAZARDS_FROM;
   const out: Hazard[] = [];
   if (round >= padsFrom) layout.pads.forEach((p, i) => out.push({ kind: 'pad', x: p.x, y: p.y, r: PAD_RADIUS, push: padPush(round, i) }));
   if (round >= mudFrom) for (const p of layout.mud) out.push({ kind: 'mud', x: p.x, y: p.y, r: MUD_RADIUS });
@@ -109,12 +125,63 @@ export function hazardsFor(round: number, shape: FieldShape): Hazard[] {
       out.push({ kind: 'portal', x: b.x, y: b.y, r: PORTAL_RADIUS, to: a, pair });
     });
   }
+  if (round >= barsFrom) {
+    layout.bars.forEach((p, i) =>
+      out.push({ kind: 'bar', x: p.x, y: p.y, r: BAR_HALF_LENGTH, w: BAR_HALF_WIDTH, period: BAR_TURN_TICKS, phase: (round * 37 + i * 101) % TURN_STEPS }),
+    );
+  }
   return out;
 }
 
-/** The first hazard whose zone holds the point `p`. */
+/** A bar's two ends at run time `time` (integer table, no trigonometry at run time). */
+export function barEnds(h: BarHazard, time: number): readonly [Vec, Vec] {
+  const step = (h.phase + Math.floor((Math.max(0, time) * TURN_STEPS) / h.period)) % TURN_STEPS;
+  const turn = TURN[step] ?? { x: TURN_SCALE, y: 0 };
+  const dx = Math.trunc((turn.x * h.r) / TURN_SCALE);
+  const dy = Math.trunc((turn.y * h.r) / TURN_SCALE);
+  return [
+    { x: h.x - dx + 0, y: h.y - dy + 0 },
+    { x: h.x + dx + 0, y: h.y + dy + 0 },
+  ];
+}
+
+/**
+ * The move that takes a body of `radius` at `at` clear of every bar at run time `time`: straight
+ * out from the bar's nearest point (sideways when it sits on the bar's line). Null when clear.
+ */
+export function barPush(hazards: readonly Hazard[], at: Vec, time: number, radius: number): Vec | null {
+  let x = 0;
+  let y = 0;
+  for (const h of hazards) {
+    if (h.kind !== 'bar') continue;
+    const need = h.w + radius;
+    if ((at.x - h.x) ** 2 + (at.y - h.y) ** 2 > (h.r + need) ** 2) continue;
+    const [a, b] = barEnds(h, time);
+    const abx = b.x - a.x;
+    const aby = b.y - a.y;
+    const lengthSq = abx * abx + aby * aby;
+    const t = lengthSq === 0 ? 0 : Math.min(1, Math.max(0, ((at.x - a.x) * abx + (at.y - a.y) * aby) / lengthSq));
+    const dx = at.x - (a.x + abx * t);
+    const dy = at.y - (a.y + aby * t);
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d >= need) continue;
+    const length = Math.sqrt(lengthSq) || 1;
+    const [ux, uy] = d > 0 ? [dx / d, dy / d] : [-aby / length, abx / length];
+    x += Math.trunc(ux * (need - d + 1));
+    y += Math.trunc(uy * (need - d + 1));
+  }
+  return x === 0 && y === 0 ? null : { x: x + 0, y: y + 0 };
+}
+
+/** Whether `p` is within `margin` of where a bar sweeps. */
+export function nearBar(hazards: readonly Hazard[], p: Vec, margin: number): boolean {
+  return hazards.some((h) => h.kind === 'bar' && (p.x - h.x) ** 2 + (p.y - h.y) ** 2 <= (h.r + h.w + margin) ** 2);
+}
+
+/** The first hazard whose zone holds the point `p` (bars, which move, have none). */
 export function hazardAt(hazards: readonly Hazard[], p: Vec): Hazard | null {
   for (const h of hazards) {
+    if (h.kind === 'bar') continue;
     const dx = p.x - h.x;
     const dy = p.y - h.y;
     if (dx * dx + dy * dy <= h.r * h.r) return h;

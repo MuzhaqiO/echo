@@ -25,7 +25,7 @@ export interface DifficultyTune {
 export const TUNES: Readonly<Record<Difficulty, DifficultyTune>> = {
   easy: { loopTicks: 600, echoSpeed: [3, 4], chaserFrom: 8, chaserPercent: 80, coinPercent: 50, hazards: ['pad'] },
   normal: { loopTicks: ROUND_TICKS, echoSpeed: [1, 1], chaserFrom: CHASER_MIN_GHOSTS, chaserPercent: 100, coinPercent: 100, hazards: ['pad', 'mud'] },
-  hard: { loopTicks: 420, echoSpeed: [5, 4], chaserFrom: 3, chaserPercent: 120, coinPercent: 150, hazards: ['pad', 'mud', 'portal'] },
+  hard: { loopTicks: 420, echoSpeed: [5, 4], chaserFrom: 3, chaserPercent: 120, coinPercent: 150, hazards: ['pad', 'mud', 'portal', 'bar'] },
 };
 
 /** The campaign's rhythm, for rounds and the daily. */

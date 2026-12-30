@@ -171,7 +171,11 @@ export const MAX_CHARGES = 3;
 export const MAGNET_REACH = 3;
 
 /** Field hazards: the first round with speed pads, with mud, with portals. */
-export const HAZARDS_FROM: readonly number[] = [7, 13, 19];
+export const HAZARDS_FROM: readonly number[] = [7, 13, 19, 25];
+/** Spinning bars: half length and half thickness, and ticks for one slow turn (10 s). */
+export const BAR_HALF_LENGTH = 2_600;
+export const BAR_HALF_WIDTH = 300;
+export const BAR_TURN_TICKS = 600;
 export const PAD_RADIUS = 1_100;
 export const MUD_RADIUS = 1_400;
 export const PORTAL_RADIUS = 800;

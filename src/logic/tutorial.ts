@@ -1,6 +1,6 @@
 // First-time hints: which one to show for a moment of play, once per save.
 
-export type HintId = 'move' | 'echo' | 'hunter' | 'power' | 'pad' | 'mud' | 'portal' | 'winding' | 'shop-powers';
+export type HintId = 'move' | 'echo' | 'hunter' | 'power' | 'pad' | 'mud' | 'portal' | 'bar' | 'winding' | 'shop-powers';
 
 /** What just happened in play (or the menu) that a hint may explain. */
 export type TutorialEvent =
@@ -11,6 +11,7 @@ export type TutorialEvent =
   | 'meet-pad'
   | 'meet-mud'
   | 'meet-portal'
+  | 'meet-bar'
   | 'winding-field'
   | 'shop-powers';
 
@@ -30,15 +31,17 @@ export const HINTS: readonly Hint[] = [
   { id: 'pad', event: 'meet-pad', text: 'Pads push you the way their arrows point', ms: 3_200 },
   { id: 'mud', event: 'meet-mud', text: 'Mud slows you down', ms: 2_800 },
   { id: 'portal', event: 'meet-portal', text: 'Step in a portal to come out of its twin', ms: 3_200 },
+  { id: 'bar', event: 'meet-bar', text: "Spinning bars push you aside.\nThey can't hurt you", ms: 3_200 },
   { id: 'winding', event: 'winding-field', text: 'A winding path: the star may be round the bend', ms: 3_200 },
   { id: 'shop-powers', event: 'shop-powers', text: 'Upgrades make a power last longer.\nA charge starts a round holding one.', ms: 0 },
 ];
 
 /** The hazard kinds, in the order a run's start explains them, and their events. */
-const MEET: readonly (readonly ['pad' | 'mud' | 'portal', TutorialEvent])[] = [
+const MEET: readonly (readonly ['pad' | 'mud' | 'portal' | 'bar', TutorialEvent])[] = [
   ['pad', 'meet-pad'],
   ['mud', 'meet-mud'],
   ['portal', 'meet-portal'],
+  ['bar', 'meet-bar'],
 ];
 
 /**

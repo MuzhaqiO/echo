@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T61: Spinning bars
+Status: done
+Files: src/logic/hazards.ts, src/logic/config.ts, src/logic/fieldTables.ts, scripts/gen-fields.mjs, src/logic/sim.ts, src/logic/endless.ts, src/logic/tutorial.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/bars.test.ts, tests/unit/endless.test.ts, tests/unit/tutorial.test.ts
+Depends: T60
+Acceptance:
+- From round 25 a slow bar turns on the open fields and stays inside them; it pushes the player aside and never kills.
+- Deterministic (integer table), replays match; a one-time hint says it cannot hurt.
+
 ## T60: Field coins
 Status: done
 Files: src/logic/coins.ts, src/logic/sim.ts, src/logic/config.ts, src/logic/stats.ts, src/objects/Arena.ts, src/objects/Sfx.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/coins.test.ts, tests/unit/sim.test.ts

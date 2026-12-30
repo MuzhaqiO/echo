@@ -18,7 +18,7 @@ import {
   SPARK_RADIUS,
 } from '../logic/config';
 import type { FieldShape } from '../logic/fields';
-import type { Hazard } from '../logic/hazards';
+import { barEnds, type Hazard } from '../logic/hazards';
 import type { Power } from '../logic/powers';
 import type { Look } from '../logic/progress';
 import type { MutableVec, Vec } from '../logic/vec';
@@ -58,6 +58,9 @@ const MAGNET_COLOR = 0xffc93c;
 const PAD_COLOR = 0x37e0c8;
 const MUD_COLOR = 0x6b4a2b;
 const MUD_DARK = 0x4a3119;
+/** Spinning bars: a warm wooden orange with a dark rim, unlike every other hazard. */
+const BAR_COLOR = 0xffb347;
+const BAR_DARK = 0x7a4a12;
 /** Darker blots in the mud: offset (in radii) and size. */
 const MUD_SPOTS: readonly (readonly [number, number, number])[] = [
   [-0.35, -0.2, 0.22],
@@ -112,6 +115,8 @@ export interface HintDot extends MutableVec {
 
 export interface ArenaView {
   readonly dot: Vec;
+  /** Run time in ticks: where the spinning bars are. */
+  readonly time: number;
   /** null once the round is cleared. */
   readonly spark: Vec | null;
   readonly ghosts: readonly GhostView[];
@@ -240,13 +245,23 @@ export class Arena {
   }
 
   /** Pads (bright, with chevrons), mud (dark blots) and portal pairs (swirling rings, one colour per pair). */
-  private drawHazards(timeMs: number): void {
+  private drawHazards(timeMs: number, runTime: number): void {
     const g = this.hazardLayer.clear();
     for (const h of this.hazards) {
       const x = this.placeX(h);
       const y = this.placeY(h);
       const r = this.toPx(h.r);
-      if (h.kind === 'pad') {
+      if (h.kind === 'bar') {
+        // Where it sweeps (faint), the bar itself (where the rules have it) and its hub.
+        const [a, b] = barEnds(h, runTime);
+        const w = this.toPx(h.w);
+        g.fillStyle(BAR_COLOR, 0.08).fillCircle(x, y, r + w);
+        g.lineStyle(w * 2 + 4, BAR_DARK, 0.9).lineBetween(this.placeX(a), this.placeY(a), this.placeX(b), this.placeY(b));
+        g.lineStyle(w * 2, BAR_COLOR, 1).lineBetween(this.placeX(a), this.placeY(a), this.placeX(b), this.placeY(b));
+        g.fillStyle(BAR_COLOR, 1).fillCircle(this.placeX(a), this.placeY(a), w).fillCircle(this.placeX(b), this.placeY(b), w);
+        g.fillStyle(BAR_DARK, 1).fillCircle(x, y, w * 1.4);
+        g.fillStyle(0xffffff, 0.85).fillCircle(x, y, w * 0.6);
+      } else if (h.kind === 'pad') {
         g.fillStyle(PAD_COLOR, 0.28).fillCircle(x, y, r);
         g.lineStyle(Math.max(2, r * 0.08), PAD_COLOR, 0.85).strokeCircle(x, y, r);
         // Chevrons sliding the way the pad pushes.
@@ -371,7 +386,7 @@ export class Arena {
     }
     this.drawTimer(view.timeLeft, view.warning, timeMs);
     // Reduced motion: hazards hold still (no sliding arrows, no spinning portals).
-    this.drawHazards(access.reducedMotion ? 0 : timeMs);
+    this.drawHazards(access.reducedMotion ? 0 : timeMs, view.time);
     this.drawEdge(view.edgeInset, timeMs);
 
     const pulse = 1 + PULSE_FRACTION * Math.sin(timeMs * PULSE_SPEED);

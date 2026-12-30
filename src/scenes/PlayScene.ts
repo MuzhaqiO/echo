@@ -236,6 +236,7 @@ export class PlayScene extends Phaser.Scene {
     power: null as Power | null,
     decoy: null as Vec | null,
     coin: null as Vec | null,
+    time: 0,
     rival: null as (Vec & { alpha: number }) | null,
     edgeInset: 0,
   };
@@ -1095,6 +1096,7 @@ export class PlayScene extends Phaser.Scene {
     view.power = active?.power ?? null;
     view.decoy = run.over ? null : run.decoy;
     view.coin = run.over ? null : run.coin;
+    view.time = run.time;
     const rival = this.phase === 'replay' ? null : this.rival;
     view.rival = rival ? { x: rival.run.dot.x, y: rival.run.dot.y, alpha: Math.max(0, 1 - rival.goneTicks / RIVAL_FADE_TICKS) } : null;
     view.edgeInset = run.over && run.death?.cause !== 'edge' ? 0 : run.edgeInset;
