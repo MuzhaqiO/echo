@@ -2,17 +2,21 @@
 // slides along the edge. Every field is data (a polygon, or a corridor round a line) and fits the
 // box from -FIELD_HALF_W to FIELD_HALF_W across and -FIELD_HALF_H to FIELD_HALF_H down.
 import { BOSS_EVERY, DOT_RADIUS, FIELD_HALF_H, FIELD_HALF_W } from './config';
+import { BLOB, RIPPLE, SERPENTINE, SNAKE } from './fieldTables';
 import type { Vec } from './vec';
 
-export type FieldShape = 'oval' | 'rect' | 'hexagon' | 'diamond' | 'cross';
+export type FieldShape = 'oval' | 'rect' | 'blob' | 'hexagon' | 'diamond' | 'snake' | 'cross' | 'ripple' | 'serpentine';
 
 /** A field: a closed polygon, or every point within `half` of a line (a corridor with round ends). */
 export type FieldDef =
   | { readonly kind: 'poly'; readonly points: readonly Vec[]; readonly start: Vec }
   | { readonly kind: 'path'; readonly points: readonly Vec[]; readonly half: number; readonly start: Vec };
 
-/** Round 1 is the oval; the shapes cycle from there. */
-export const FIELD_ORDER: readonly FieldShape[] = ['oval', 'rect', 'hexagon', 'diamond', 'cross'];
+/**
+ * Round 1 is the oval; the shapes cycle from there. The first winding corridor (6) comes after the
+ * hunter's first round (5) alone; pads start on the cross (7).
+ */
+export const FIELD_ORDER: readonly FieldShape[] = ['oval', 'rect', 'blob', 'hexagon', 'diamond', 'snake', 'cross', 'ripple', 'serpentine'];
 
 /** Boss rounds have their own field, one per twist in BOSS_ORDER (src/logic/boss.ts): drift, shrink, rush. */
 export const BOSS_FIELDS: readonly FieldShape[] = ['oval', 'rect', 'cross'];
@@ -48,6 +52,12 @@ export const FIELDS: Record<FieldShape, FieldDef> = {
     start: MIDDLE,
   },
   rect: { kind: 'poly', points: box(16_400, 9_200), start: MIDDLE },
+  // Wavy edges (src/logic/fieldTables.ts, from scripts/gen-fields.mjs).
+  blob: { kind: 'poly', points: BLOB, start: MIDDLE },
+  ripple: { kind: 'poly', points: RIPPLE, start: MIDDLE },
+  // Winding corridors.
+  snake: { kind: 'path', points: SNAKE, half: 2_600, start: MIDDLE },
+  serpentine: { kind: 'path', points: SERPENTINE, half: 2_200, start: MIDDLE },
   hexagon: {
     kind: 'poly',
     points: [
@@ -94,6 +104,43 @@ export const FIELDS: Record<FieldShape, FieldDef> = {
 /** Where a run starts. */
 export function fieldStart(shape: FieldShape): Vec {
   return FIELDS[shape].start;
+}
+
+/** How far along a corridor's line the point nearest to `p` is (in units from its first point). */
+export function alongPath(points: readonly Vec[], p: Vec): number {
+  let best = Infinity;
+  let at = 0;
+  let walked = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    // Both indexes are inside the list.
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const length = Math.sqrt(ex * ex + ey * ey);
+    const lengthSq = ex * ex + ey * ey;
+    let t = lengthSq === 0 ? 0 : ((p.x - a.x) * ex + (p.y - a.y) * ey) / lengthSq;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = p.x - (a.x + t * ex);
+    const dy = p.y - (a.y + t * ey);
+    const d = dx * dx + dy * dy;
+    if (d < best) {
+      best = d;
+      at = walked + t * length;
+    }
+    walked += length;
+  }
+  return at;
+}
+
+/**
+ * How far apart two points are along a winding corridor (along its line); for any other field,
+ * the straight distance.
+ */
+export function walkDistance(shape: FieldShape, a: Vec, b: Vec): number {
+  const field = FIELDS[shape];
+  if (field.kind !== 'path' || field.points.length < 3) return Math.hypot(a.x - b.x, a.y - b.y);
+  return Math.abs(alongPath(field.points, a) - alongPath(field.points, b));
 }
 
 /** Squared distance from (x, y) to the segment a-b (plain IEEE math: the same on every run). */

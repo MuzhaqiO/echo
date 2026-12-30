@@ -34,6 +34,8 @@ export const REVIVE_LOOK_AHEAD_TICKS = 60;
 /** Revive candidates: a square grid with this spacing, inside SPARK_EDGE_MARGIN of the edge. */
 export const REVIVE_GRID_STEP = 1_100;
 export const SPARK_MIN_DISTANCE = 6_500;
+/** On a winding corridor a spark is at most this far from the last one along the corridor (about 3.8 s at the cap). */
+export const SPARK_MAX_WALK = 32_000;
 export const SPARK_PLACEMENT_ATTEMPTS = 64;
 export const DAILY_ATTEMPTS = 3;
 export const DAILY_SEED_PREFIX = 'echo-v3-';

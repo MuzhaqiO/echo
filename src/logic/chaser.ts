@@ -1,6 +1,6 @@
 // The chasing ghost: which one, how fast, and one step toward the player.
 import { CHASER_FASTER_AT, CHASER_SPEED_PERCENT, DOT_RADIUS, SPEED_CAP } from './config';
-import { FIELDS, insideField, moveInField, type FieldShape } from './fields';
+import { alongPath, FIELDS, insideField, moveInField, type FieldShape } from './fields';
 
 /** On a corridor, the chaser aims at the line's next point at least this far ahead of it. */
 const CORRIDOR_STEP_AHEAD = 200;
@@ -35,33 +35,6 @@ export function inSight(shape: FieldShape, a: Vec, b: Vec): boolean {
   return true;
 }
 
-/** How far along a corridor's line the point nearest to `p` is (in units from its first point). */
-export function along(points: readonly Vec[], p: Vec): number {
-  let best = Infinity;
-  let at = 0;
-  let walked = 0;
-  for (let i = 0; i + 1 < points.length; i++) {
-    // Both indexes are inside the list.
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const ex = b.x - a.x;
-    const ey = b.y - a.y;
-    const length = Math.sqrt(ex * ex + ey * ey);
-    const lengthSq = ex * ex + ey * ey;
-    let t = lengthSq === 0 ? 0 : ((p.x - a.x) * ex + (p.y - a.y) * ey) / lengthSq;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const dx = p.x - (a.x + t * ex);
-    const dy = p.y - (a.y + t * ey);
-    const d = dx * dx + dy * dy;
-    if (d < best) {
-      best = d;
-      at = walked + t * length;
-    }
-    walked += length;
-  }
-  return at;
-}
-
 /**
  * Where the chaser heads: straight for the target when it can see it; on a corridor field, when a
  * bend is in the way, the corridor line's next point toward the target.
@@ -70,8 +43,8 @@ export function chaseTarget(shape: FieldShape, from: Vec, target: Vec): Vec {
   const field = FIELDS[shape];
   if (field.kind !== 'path' || field.points.length < 3 || inSight(shape, from, target)) return target;
   const points = field.points;
-  const here = along(points, from);
-  const goal = along(points, target);
+  const here = alongPath(points, from);
+  const goal = alongPath(points, target);
   const forward = goal > here;
   let walked = 0;
   let next: Vec = target;

@@ -40,3 +40,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T46 Pads push one way
 2026-12-30 T47 Clears wait for the player
 2026-12-30 T48 Wide fields, bigger ghost, no track
+2026-12-30 T49 Wiggly fields

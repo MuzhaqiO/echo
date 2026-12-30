@@ -28,3 +28,4 @@ One line per decision: date, decision, reason.
 - 2026-12-29: The replay re-simulates the attempt from its inputs instead of recording positions: the sim is deterministic, so it costs nothing to keep and is exact.
 - 2026-12-30: Pads push (add a vector) instead of scaling speed: the push (130) beats top speed (110) so going against one is pushed back, as asked; the direction is hashed from round and pad index so retries and replays match.
 - 2026-12-30: Fields became data (polygon or corridor) in a wide 34 000 x 20 000 box. Distances to edges use plain float math on integer points: IEEE results are the same every run, so replays stay exact. The circle's exact projection rule went with the circle; every field now slides.
+- 2026-12-30: Wiggly field shapes are generated once (scripts/gen-fields.mjs) into committed integer tables rather than computed with sin at load: Math.sin may differ in the last bit between browsers, and rules must give every player the same field.

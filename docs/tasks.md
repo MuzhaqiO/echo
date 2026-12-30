@@ -153,6 +153,17 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T49: Wiggly fields
+Status: done
+Files: scripts/gen-fields.mjs, src/logic/fieldTables.ts, src/logic/fields.ts, src/logic/chaser.ts, src/logic/sparks.ts, src/logic/hazards.ts, src/logic/config.ts, tests/unit/fields.test.ts, tests/unit/chaser.test.ts
+Depends: T48
+Acceptance:
+- Two wavy-edged fields (blob, ripple) and two winding corridors (snake, serpentine) in a 9-round cycle; their points are generated integer tables, so rules never call sin or cos.
+- The hunter follows a corridor's line round its bends when it cannot see you.
+- On a corridor each spark is at most SPARK_MAX_WALK along it from the last, so it can be reached in a loop.
+- Every new shape keeps its start, sparks, revive grid and hazards inside.
+Notes: Player feedback (2026-12-30): "add some wigly fields" (both kinds).
+
 ## T48: Wide fields, bigger ghost, no track
 Status: done
 Files: src/logic/fields.ts, src/logic/config.ts, src/logic/chaser.ts, src/logic/sparks.ts, src/logic/safeSpot.ts, src/logic/hazards.ts, src/logic/vec.ts, src/objects/fieldOutlines.ts, src/objects/Arena.ts, src/objects/Backdrop.ts, src/objects/PowerButton.ts, tests/unit/*

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_RADIUS, FIELD_HALF_H, FIELD_HALF_W, SPEED_CAP } from '../../src/logic/config';
-import { BOSS_FIELDS, FIELD_ORDER, FIELDS, fieldFor, fieldStart, insideField, moveInField, type FieldShape } from '../../src/logic/fields';
+import { DOT_RADIUS, FIELD_HALF_H, FIELD_HALF_W, SPARK_MAX_WALK, SPEED_CAP } from '../../src/logic/config';
+import { BOSS_FIELDS, FIELD_ORDER, FIELDS, fieldFor, fieldStart, insideField, moveInField, walkDistance, type FieldShape } from '../../src/logic/fields';
 import { createRng } from '../../src/logic/rng';
 import { reviveCandidates } from '../../src/logic/safeSpot';
 import { createSparkSequence } from '../../src/logic/sparks';
@@ -69,5 +69,21 @@ describe('field shapes', () => {
       expect(spots.length).toBeGreaterThan(40);
       for (const p of spots) expect(insideField(shape, p.x, p.y, DOT_RADIUS)).toBe(true);
     }
+  });
+
+  it('keeps each spark on a winding corridor a walk of at most SPARK_MAX_WALK from the last', () => {
+    for (const shape of ['snake', 'serpentine'] as const) {
+      for (let seed = 0; seed < 40; seed++) {
+        const sparkFor = createSparkSequence(seed, shape);
+        let previous = fieldStart(shape);
+        for (let loop = 1; loop <= 20; loop++) {
+          const spark = sparkFor(loop);
+          expect(walkDistance(shape, previous, spark)).toBeLessThanOrEqual(SPARK_MAX_WALK);
+          previous = spark;
+        }
+      }
+    }
+    // Along the corridor, not across its walls: the top and middle lanes' right ends are 6 400 apart but a bend apart to walk.
+    expect(walkDistance('serpentine', { x: 11_000, y: -6_400 }, { x: 11_000, y: 0 })).toBeGreaterThan(10_000);
   });
 });

@@ -35,6 +35,20 @@ const LAYOUTS: Record<FieldShape, Layout> = {
     mud: [v(6_000, -3_000), v(-6_000, 3_000)],
     portals: [[v(-12_000, 0), v(12_000, 0)]],
   },
+  blob: WIDE,
+  ripple: mirror(WIDE),
+  // On the corridor's line: pads and mud on the bends' sides, portals near its ends.
+  snake: {
+    pads: [v(-9_000, -2_683), v(9_000, 2_683)],
+    mud: [v(-3_500, -3_220), v(3_500, 3_220)],
+    portals: [[v(-13_000, 1_312), v(13_000, -1_312)]],
+  },
+  // On the top and bottom lanes (the middle one, where you start, is clear); the portals cut the lanes short.
+  serpentine: {
+    pads: [v(-4_500, -6_400), v(4_500, 6_400)],
+    mud: [v(5_500, -6_400), v(-5_500, 6_400)],
+    portals: [[v(-10_500, -6_400), v(10_500, 6_400)]],
+  },
   // Along the arms.
   cross: {
     pads: [v(-10_000, 0), v(0, -6_500)],

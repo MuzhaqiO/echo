@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOT_RADIUS, GHOST_PHASE_IN_TICKS, SPEED_CAP } from '../../src/logic/config';
-import { chaseStep, chaserSpeed, inSight, pickChaser } from '../../src/logic/chaser';
+import { chaseStep, chaseTarget, chaserSpeed, inSight, pickChaser } from '../../src/logic/chaser';
+import { reviveCandidates } from '../../src/logic/safeSpot';
 import { FIELD_ORDER, fieldStart, insideField } from '../../src/logic/fields';
 import { createRun, step, type Run, type RunOptions } from '../../src/logic/sim';
 import { distanceSq, type Vec } from '../../src/logic/vec';
@@ -16,19 +17,25 @@ describe('chaser rules', () => {
     expect([5, 9, 10, 14, 15, 30].map(chaserSpeed)).toEqual([66, 66, 77, 77, 88, 88].map((v) => (v * SPEED_CAP) / 110));
   });
 
-  it('reaches a still target on every field', () => {
+  it('reaches the farthest spot of every field, round the bends of the winding ones', () => {
     for (const shape of FIELD_ORDER) {
       let p = fieldStart(shape);
-      const target = { x: -p.x + 1_000, y: 5_000 };
-      if (!insideField(shape, target.x, target.y, DOT_RADIUS)) throw new Error(`bad target on ${shape}`);
+      // The revive spot farthest from the start: on the serpentine, the far end of another lane.
+      const target = reviveCandidates(shape).reduce((best, q) => (distanceSq(q, p) > distanceSq(best, p) ? q : best));
       let steps = 0;
-      while (distanceSq(p, target) > 200 * 200 && steps < 1_000) {
-        p = chaseStep(shape, p, target, 66);
+      while (distanceSq(p, target) > 200 * 200 && steps < 2_000) {
+        p = chaseStep(shape, p, target, 84);
         expect(insideField(shape, p.x, p.y, DOT_RADIUS)).toBe(true);
         steps += 1;
       }
-      expect(steps, shape).toBeLessThan(1_000);
+      expect(steps, shape).toBeLessThan(2_000);
     }
+  });
+
+  it('follows the serpentine round its bend instead of pressing on the wall', () => {
+    // From the middle lane's right end to the top lane's: blocked straight up, so it heads round the bend.
+    const aim = chaseTarget('serpentine', { x: 9_000, y: 0 }, { x: 9_000, y: -6_400 });
+    expect(aim.x).toBeGreaterThan(9_000);
   });
 
   it("sees across the field but not round the cross's corners", () => {
