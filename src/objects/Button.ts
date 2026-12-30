@@ -25,6 +25,8 @@ export class Button extends Phaser.GameObjects.Container {
   private enabled = true;
   /** The pointer that pressed this button; only its release on the button counts as a click. */
   private pressedBy: number | null = null;
+  /** The size it is shown at (fitted to a short screen); a press shrinks it a little from this. */
+  private baseScale = 1;
 
   constructor(scene: Phaser.Scene, text: string, style: ButtonStyle, private readonly action: () => void) {
     super(scene, 0, 0);
@@ -48,20 +50,26 @@ export class Button extends Phaser.GameObjects.Container {
     this.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
       if (!this.enabled) return;
       this.pressedBy = pointer.id;
-      this.setScale(0.96);
+      this.setScale(this.baseScale * 0.96);
     });
     this.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
       this.pressedBy = null;
-      this.setScale(1);
+      this.setScale(this.baseScale);
     });
     this.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {
       // A drag that started elsewhere and ends here is not a click.
       const pressed = this.pressedBy === pointer.id;
       this.pressedBy = null;
-      this.setScale(1);
+      this.setScale(this.baseScale);
       if (pressed && this.enabled && this.visible) this.action();
     });
     scene.add.existing(this);
+  }
+
+  /** Shows it at this size (1: as styled), e.g. to fit a short screen. */
+  fitScale(scale: number): this {
+    this.baseScale = scale;
+    return this.setScale(scale);
   }
 
   setLabel(text: string): this {

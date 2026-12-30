@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T89: The menu fits a phone held sideways
+Status: done
+Files: src/scenes/MenuScene.ts, src/objects/Button.ts
+Depends: T88
+Acceptance:
+- At 844x390, 844x340, 740x320, 667x300, 568x320 and 520x300 every menu button is fully on screen, and the title doesn't touch the top buttons.
+- 960x540 and upright phones are unchanged; the shrunk buttons still respond to taps.
+
 ## T88: Centred end buttons; open tabs update
 Status: done
 Files: src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/update.ts, src/main.ts, src/global.d.ts, vite.config.ts, tests/unit/update.test.ts

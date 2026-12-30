@@ -62,6 +62,10 @@ const POWER_ROW_PX = 54;
 const ROW3_PX = 100;
 /** The How to play button (?), at the end of the Missions and Badges row. */
 const HELP_PX = 50;
+/** Wide screens shorter than this get the compact menu (smaller title, fitted buttons). */
+const MENU_SHORT_PX = 440;
+/** The menu's button stack, Play's top to the last row's bottom, at full size. */
+const MENU_STACK_PX = 147 + 135;
 type HelpIcon = 'player' | 'star' | 'echo' | 'clock' | 'hunter' | 'power' | 'shield' | 'coin' | 'pad' | 'mud' | 'portal' | 'bar' | 'ice' | 'wind';
 /** Rows on each How to play page. */
 const HELP_ROWS = 4;
@@ -571,21 +575,41 @@ export class MenuScene extends Phaser.Scene {
   private layout(width: number, height: number): void {
     // The field of the round "Play" continues at, with the clearing as the menu's stage.
     // Narrow screens put the title under the wallet and the sound button.
+    // Short wide screens (a phone sideways, its browser bars showing) get a smaller title, and the
+    // buttons shrink until the whole stack fits.
     const narrow = width < 520;
-    const titleY = narrow ? 142 : 68;
-    const top = narrow ? 196 : 120;
-    const bottom = height - 16;
+    const short = !narrow && height < MENU_SHORT_PX;
+    const titleY = narrow ? 142 : short ? 50 : 68;
+    const top = narrow ? 196 : short ? 90 : 120;
+    const bottom = height - (short ? 8 : 16);
     const r = Math.max(60, Math.min(width * 0.46, (bottom - top) / 2));
     const cx = width / 2;
-    const cy = top + (bottom - top) / 2;
+    // The stack runs from Play's top (147 px above its centre line) to the last row's bottom (135 below).
+    const fit = Phaser.Math.Clamp((bottom - top) / MENU_STACK_PX, 0.55, 1);
+    const cy = top + (bottom - top) / 2 + 6 * fit;
     // The next round's theme, in the round clearing: the menu buttons sit on it.
     this.backdrop.show(nextUnplayedRound(this.store.save.progress), 0);
     this.backdrop.layout({ width, height, cx, cy, r });
 
-    this.title.setFontSize(narrow ? '60px' : '76px').setPosition(cx, titleY);
-    this.titleGhostX = cx - this.title.width / 2 - 44;
+    // On short screens the title shares the top band with the wallet (left) and the Profile and
+    // Settings buttons (right): it slides left to clear them, then drops its two ghosts, then shrinks.
+    let titleX = cx;
+    let ghosts = true;
+    this.title.setFontSize(narrow || short ? '60px' : '76px');
+    if (short) {
+      const walletRight = 120;
+      const room = width - 16 - 60 - 128 - 60 - 8 - walletRight;
+      const withGhosts = (): number => this.title.width + 2 * (44 + TITLE_GHOST_PX / 2);
+      if (withGhosts() > room) ghosts = false;
+      if (!ghosts && this.title.width > room) this.title.setFontSize('46px');
+      const half = (ghosts ? withGhosts() : this.title.width) / 2;
+      titleX = Math.max(walletRight + half, Math.min(cx, walletRight + room - half));
+    }
+    this.title.setPosition(titleX, titleY);
+    this.titleGhostX = titleX - this.title.width / 2 - 44;
     this.player.place(this.titleGhostX, titleY, TITLE_GHOST_PX, false);
-    this.ghost.setDisplaySize(TITLE_GHOST_PX, TITLE_GHOST_PX).setPosition(cx + this.title.width / 2 + 44, titleY);
+    this.player.setVisible(ghosts);
+    this.ghost.setDisplaySize(TITLE_GHOST_PX, TITLE_GHOST_PX).setPosition(titleX + this.title.width / 2 + 44, titleY).setVisible(ghosts);
 
     const iconX = 16 + ICON_PX / 2;
     this.coinIcon.setPosition(iconX, 24);
@@ -599,19 +623,23 @@ export class MenuScene extends Phaser.Scene {
     this.profileButton.setPosition(width - 16 - 60 - 128, narrow ? 30 + 48 : 30);
     this.statsButton.setPosition(width - 16 - 60, 30 + 48);
 
-    this.play.setPosition(cx, cy - 110);
-    this.rounds.setPosition(cx - ROW3_PX - 8, cy - 30);
-    this.endless.setPosition(cx, cy - 30);
-    this.shop.setPosition(cx + ROW3_PX + 8, cy - 30);
+    // Offsets from the stack's centre, at full size; `at` scales them with the buttons.
+    const at = (button: Button, dx: number, dy: number): void => {
+      button.fitScale(fit).setPosition(cx + dx * fit, cy + dy * fit);
+    };
+    at(this.play, 0, -110);
+    at(this.rounds, -ROW3_PX - 8, -30);
+    at(this.endless, 0, -30);
+    at(this.shop, ROW3_PX + 8, -30);
     // Daily and Weekly side by side, centred as a pair.
     const pair = DAILY_PX + 8 + WEEKLY_PX;
-    this.daily.setPosition(cx - pair / 2 + DAILY_PX / 2, cy + 44);
-    this.weekly.setPosition(cx + pair / 2 - WEEKLY_PX / 2, cy + 44);
+    at(this.daily, -pair / 2 + DAILY_PX / 2, 44);
+    at(this.weekly, pair / 2 - WEEKLY_PX / 2, 44);
     // Missions, Badges and How to play (?), centred as a row.
     const row = 130 + 8 + 130 + 8 + HELP_PX;
-    this.missions.setPosition(cx - row / 2 + 65, cy + 110);
-    this.badgesButton.setPosition(cx - row / 2 + 130 + 8 + 65, cy + 110);
-    this.helpButton.setPosition(cx + row / 2 - HELP_PX / 2, cy + 110);
+    at(this.missions, -row / 2 + 65, 110);
+    at(this.badgesButton, -row / 2 + 130 + 8 + 65, 110);
+    at(this.helpButton, row / 2 - HELP_PX / 2, 110);
     // Panels are built for one screen size.
     if (this.panel !== 'none') this.open(this.panel);
   }
