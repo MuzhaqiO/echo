@@ -72,6 +72,28 @@ export function hatOn(step: number): boolean {
   return step % 2 === 1;
 }
 
+/** How a chapter changes the music: semitones up or down, and the tempo in percent. */
+export interface Mood {
+  readonly transpose: number;
+  readonly tempoPercent: number;
+}
+
+/** One mood a chapter, in turn: a new key and a slightly different pace each time. */
+const MOODS: readonly Mood[] = [
+  { transpose: 0, tempoPercent: 100 },
+  { transpose: 2, tempoPercent: 104 },
+  { transpose: -3, tempoPercent: 96 },
+  { transpose: 5, tempoPercent: 108 },
+  { transpose: -2, tempoPercent: 100 },
+  { transpose: 3, tempoPercent: 112 },
+];
+
+/** The mood of a chapter (from 1); it cycles after the last. */
+export function moodFor(chapter: number): Mood {
+  const index = (((Math.trunc(chapter) - 1) % MOODS.length) + MOODS.length) % MOODS.length;
+  return MOODS[index] ?? { transpose: 0, tempoPercent: 100 };
+}
+
 export function midiToHz(note: number): number {
   return 440 * 2 ** ((note - 69) / 12);
 }

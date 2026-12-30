@@ -25,7 +25,7 @@ interface PlayState {
   /** The current round's intro banner: title, then its lines (empty when there is nothing new). */
   intro: readonly [string, string];
   /** Background music: making notes now, and which layers. */
-  music: { running: boolean; layers: string };
+  music: { running: boolean; layers: string; mood: { transpose: number; tempoPercent: number } };
   /** The "Rotate your phone" cover shows (a phone held upright). */
   rotate: boolean;
   /** Superpowers: the held one, catches in a row toward the next, and the one in use. */

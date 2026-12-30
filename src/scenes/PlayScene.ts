@@ -30,7 +30,7 @@ import {
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starsOf, starTimes } from '../logic/progress';
-import { chapterFinished, chapterStars, claimChapters } from '../logic/chapters';
+import { chapterFinished, chapterOf, chapterStars, claimChapters } from '../logic/chapters';
 import { allCoinsCollected } from '../logic/coins';
 import { goalFor, nextRound, radiusFor, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey, weekKey } from '../logic/seed';
@@ -671,6 +671,7 @@ export class PlayScene extends Phaser.Scene {
     this.dailyResult = null;
     this.showChoice(false);
     this.backdrop.show(field, 0, shape);
+    this.music.setChapter(chapterOf(field));
     this.arena.setGhostTint(themeFor(field).ghostTint);
     this.enter('intro', ROUND_INTRO_MS * 2);
     this.introBanner =
@@ -719,6 +720,7 @@ export class PlayScene extends Phaser.Scene {
     this.dailyResult = null;
     this.showChoice(false);
     this.backdrop.show(round, 0, shape);
+    this.music.setChapter(chapterOf(round));
     this.arena.setGhostTint(themeFor(round).ghostTint);
     const best = this.store.save.endless.best[this.difficulty];
     const modLine = mods.length > 0 ? `${mods.map((m) => MODIFIER_NAMES[m]).join(' + ')}  ·  +${MODIFIER_COIN_PERCENT * mods.length}% coins` : '';
@@ -757,6 +759,7 @@ export class PlayScene extends Phaser.Scene {
     this.dailyResult = null;
     this.showChoice(false);
     this.backdrop.show(setup.round, 0, shape);
+    this.music.setChapter(chapterOf(setup.round));
     this.arena.setGhostTint(themeFor(setup.round).ghostTint);
     const best = weeklyBest(this.store.save.weekly, this.week);
     this.introBanner = ['Weekly challenge', `${BOSS_LINES[setup.twist]}\n${best > 0 ? `Best this week ${best}` : 'Every star adds an echo. Same field all week.'}`];
@@ -849,6 +852,7 @@ export class PlayScene extends Phaser.Scene {
     this.showChoice(false);
     // Already showing after a clear, which crossfades it in; at once on the first round.
     this.backdrop.show(this.round, 0, field);
+    this.music.setChapter(chapterOf(this.round));
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
     // Just the round, unless it is a boss round. New hazards are explained once, by a hint (fieldHint).
     const news = boss ? [BOSS_LINES[boss], `Beat it for ${BOSS_COIN_MULTIPLIER}x coins`] : [];
@@ -1487,7 +1491,7 @@ export class PlayScene extends Phaser.Scene {
       shields: progress.shields,
       spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
-      music: { running: this.music.running, layers: this.music.layerNames },
+      music: { running: this.music.running, layers: this.music.layerNames, mood: this.music.moodNow },
       rotate: document.body.classList.contains(ROTATE_CLASS),
       power: { held: run.heldPower, streak: run.streak, active: run.activePower?.power ?? null },
       // Where each ghost is this tick (frame of its path, and whether it can kill), for tests.

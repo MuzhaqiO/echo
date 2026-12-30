@@ -67,3 +67,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T73 How to play
 2026-12-30 T74 Chapter celebration
 2026-12-30 T75 More badges
+2026-12-30 T76 Music per chapter

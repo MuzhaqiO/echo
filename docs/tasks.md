@@ -153,6 +153,13 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T76: Music per chapter
+Status: done
+Files: src/logic/music.ts, src/objects/Music.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/music.test.ts
+Depends: T75
+Acceptance:
+- Each chapter plays the music in its own key and pace (six moods in turn); chapter 1 sounds as before.
+
 ## T75: More badges
 Status: done
 Files: src/logic/achievements.ts, src/logic/stats.ts, src/logic/cosmetics.ts, src/objects/textures.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/achievements.test.ts, tests/unit/cosmetics.test.ts

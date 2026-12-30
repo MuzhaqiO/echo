@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arpNote, bassNote, hatOn, layersFor, midiToHz, padNotes, stepSeconds } from '../../src/logic/music';
+import { arpNote, bassNote, hatOn, layersFor, midiToHz, moodFor, padNotes, stepSeconds } from '../../src/logic/music';
 
 describe('music', () => {
   it('adds layers and tempo as echoes pile up', () => {
@@ -26,5 +26,20 @@ describe('music', () => {
     expect(midiToHz(69)).toBe(440);
     expect(midiToHz(57)).toBeCloseTo(220);
     expect(stepSeconds(120)).toBe(0.25);
+  });
+});
+
+describe('chapter moods', () => {
+  it('gives each chapter its own key and pace, cycling, and leaves chapter 1 as it was', () => {
+    expect(moodFor(1)).toEqual({ transpose: 0, tempoPercent: 100 });
+    const six = [1, 2, 3, 4, 5, 6].map(moodFor);
+    expect(new Set(six.map((m) => m.transpose)).size).toBe(6);
+    expect(moodFor(7)).toEqual(moodFor(1));
+    expect(moodFor(0)).toEqual(moodFor(6));
+    for (const mood of six) {
+      expect(Math.abs(mood.transpose)).toBeLessThanOrEqual(5);
+      expect(mood.tempoPercent).toBeGreaterThanOrEqual(95);
+      expect(mood.tempoPercent).toBeLessThanOrEqual(115);
+    }
   });
 });

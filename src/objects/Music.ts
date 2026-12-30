@@ -1,7 +1,7 @@
 // Background music made with WebAudio on the Sfx's context: a lookahead scheduler plays the
 // steps of src/logic/music.ts. Silent until audio is unlocked, while off, paused or hidden.
 import { MUSIC_DUCK, MUSIC_VOLUME } from '../logic/config';
-import { arpNote, bassNote, hatOn, layersFor, midiToHz, padNotes, stepSeconds, STEPS_PER_BAR, type Layers } from '../logic/music';
+import { arpNote, bassNote, hatOn, layersFor, midiToHz, moodFor, padNotes, stepSeconds, STEPS_PER_BAR, type Layers, type Mood } from '../logic/music';
 import type { Sfx } from './Sfx';
 
 /** How often the scheduler wakes, and how far ahead it schedules notes. */
@@ -14,6 +14,8 @@ export class Music {
   private context: AudioContext | null = null;
   private timer: number | null = null;
   private layers: Layers = layersFor(0);
+  /** The chapter's key and pace. */
+  private mood: Mood = moodFor(1);
   /** The next step to schedule and when it starts, in context time. */
   private step = 0;
   private nextAt = 0;
@@ -63,6 +65,21 @@ export class Music {
   setPlaying(on: boolean): void {
     this.playing = on;
     this.apply();
+  }
+
+  /** Each chapter has its own key and pace (src/logic/music.ts moodFor). */
+  setChapter(chapter: number): void {
+    this.mood = moodFor(chapter);
+  }
+
+  /** The chapter's mood, for the test hooks. */
+  get moodNow(): Mood {
+    return this.mood;
+  }
+
+  /** Seconds a step lasts: the layers' tempo, times the chapter's pace. */
+  private stepLength(): number {
+    return stepSeconds((this.layers.bpm * this.mood.tempoPercent) / 100);
   }
 
   /** The number of echoes on the field picks the layers and the tempo. */
@@ -128,7 +145,7 @@ export class Music {
     if (this.nextAt < ctx.currentTime - 0.1) this.nextAt = ctx.currentTime + 0.02;
     while (this.nextAt < ctx.currentTime + AHEAD_S) {
       this.play(this.step, this.nextAt);
-      this.nextAt += stepSeconds(this.layers.bpm);
+      this.nextAt += this.stepLength();
       this.step += 1;
     }
   }
@@ -137,13 +154,14 @@ export class Music {
   private play(index: number, at: number): void {
     const bar = Math.floor(index / STEPS_PER_BAR);
     const step = index % STEPS_PER_BAR;
-    const stepS = stepSeconds(this.layers.bpm);
+    const stepS = this.stepLength();
+    const key = this.mood.transpose;
     if (this.layers.pad && step === 0) {
-      for (const note of padNotes(bar)) this.note(midiToHz(note), 'triangle', at, stepS * STEPS_PER_BAR, 0.28, 0.3);
+      for (const note of padNotes(bar)) this.note(midiToHz(note + key), 'triangle', at, stepS * STEPS_PER_BAR, 0.28, 0.3);
     }
-    if (this.layers.arp) this.note(midiToHz(arpNote(bar, step)), 'sine', at, stepS * 0.9, 0.32, 0.005);
+    if (this.layers.arp) this.note(midiToHz(arpNote(bar, step) + key), 'sine', at, stepS * 0.9, 0.32, 0.005);
     const bass = this.layers.bass ? bassNote(bar, step) : null;
-    if (bass !== null) this.note(midiToHz(bass), 'sawtooth', at, stepS * 0.8, 0.22, 0.005, 700);
+    if (bass !== null) this.note(midiToHz(bass + key), 'sawtooth', at, stepS * 0.8, 0.22, 0.005, 700);
     if (this.layers.hats && hatOn(step)) this.hat(at);
   }
 
