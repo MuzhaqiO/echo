@@ -17,6 +17,15 @@ import { distanceSq, type Vec } from './vec';
 const REACH_X = FIELD_HALF_W - COIN_EDGE_MARGIN;
 const REACH_Y = FIELD_HALF_H - COIN_EDGE_MARGIN;
 
+/**
+ * A round cleared with every coin it placed picked up: none left on the field and at least one
+ * picked up. A new coin comes only the loop after a pickup, so this means taking each one before
+ * the next star.
+ */
+export function allCoinsCollected(coinOnField: Vec | null, picked: number): boolean {
+  return coinOnField === null && picked > 0;
+}
+
 /** The seed stream of loop `loop`'s coin: its own, so coins never move the stars. */
 function coinSeed(seed: number, loop: number): number {
   let h = Math.imul((seed ^ 0x51ed270b) >>> 0, 0x9e3779b1) ^ Math.imul(loop + 7, 0x85ebca77);

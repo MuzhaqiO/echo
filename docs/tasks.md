@@ -153,6 +153,13 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T70: Collect-all bonus
+Status: done
+Files: src/logic/coins.ts, src/logic/config.ts, src/logic/stats.ts, src/scenes/PlayScene.ts, tests/unit/coins.test.ts
+Depends: T69
+Acceptance:
+- Clearing a round with every field coin it placed picked up pays +10 coins and says "All coins! +10" on the clear banner.
+
 ## T69: Field coins stay put
 Status: done
 Files: src/logic/sim.ts, tests/unit/coins.test.ts

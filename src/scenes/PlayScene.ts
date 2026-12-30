@@ -16,6 +16,7 @@ import {
   POP_COINS,
   ROUND_FADE_MS,
   CHAPTER_REWARD,
+  COLLECT_ALL_BONUS,
   FIELD_COIN_VALUE,
   MODIFIER_COIN_PERCENT,
   ROUND_INTRO_MS,
@@ -30,6 +31,7 @@ import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } f
 import { inWarning, isQuickCatch, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starsOf, starTimes } from '../logic/progress';
 import { claimChapters } from '../logic/chapters';
+import { allCoinsCollected } from '../logic/coins';
 import { goalFor, nextRound, radiusFor, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { beatsBest, packInputs, raceLead, unpackInputs } from '../logic/race';
@@ -466,7 +468,11 @@ export class PlayScene extends Phaser.Scene {
       // A boss round pays its coins again (and again) on top.
       const bossExtra = this.run.boss ? reward.coins * (BOSS_COIN_MULTIPLIER - 1) : 0;
       // A chapter whose stars are now all earned pays its reward.
-      const claim = claimChapters(addCoins(reward.progress, bossExtra), this.store.save.chapters);
+      // Every field coin picked up: a bonus on top.
+      const allCoins = allCoinsCollected(this.run.coin, this.run.coinsPicked);
+      const allBonus = allCoins ? COLLECT_ALL_BONUS : 0;
+      if (allCoins) this.stat('allCoinRounds');
+      const claim = claimChapters(addCoins(reward.progress, bossExtra + allBonus), this.store.save.chapters);
       this.store.update((save) => ({ ...save, progress: claim.progress, chapters: claim.claimed }));
       const chapterLine = claim.paid.length > 0 ? `\nChapter ${claim.paid.join(', ')} complete!  +${CHAPTER_REWARD * claim.paid.length}` : '';
       // It waits for the player: next round, the menu or a replay.
@@ -474,7 +480,9 @@ export class PlayScene extends Phaser.Scene {
       const shield = reward.shieldAwarded ? '  +1 shield' : '';
       const time = `Time ${seconds(this.run.sparkTicks)}`;
       const why = this.shieldsUsed > 0 ? `${time}  ·  a shield was used: 1 star` : time;
-      const coinLine = bossExtra > 0 ? `${coinText(reward.coins + bossExtra)} (boss x${BOSS_COIN_MULTIPLIER})` : coinText(reward.coins);
+      const coinLine =
+        (bossExtra > 0 ? `${coinText(reward.coins + bossExtra)} (boss x${BOSS_COIN_MULTIPLIER})` : coinText(reward.coins)) +
+        (allCoins ? `  ·  All coins! +${COLLECT_ALL_BONUS}` : '');
       this.shownBanner = [this.run.boss ? `Boss round ${this.round} beaten!` : `Round ${this.round} cleared!`, `${why}\n${coinLine}${shield}${chapterLine}`];
       this.hud.banner(...this.shownBanner);
       this.clearedStars = reward.stars;

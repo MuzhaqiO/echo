@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COIN_EDGE_MARGIN, COIN_MAX_FROM_STAR, COIN_MIN_FROM_START, COIN_MIN_FROM_STAR, COIN_RADIUS, DOT_RADIUS, SPEED_CAP } from '../../src/logic/config';
-import { placeCoin } from '../../src/logic/coins';
+import { allCoinsCollected, placeCoin } from '../../src/logic/coins';
 import { FIELD_ORDER, fieldStart, insideField } from '../../src/logic/fields';
 import { hazardAt, hazardsFor } from '../../src/logic/hazards';
 import { createRun, simulate, step } from '../../src/logic/sim';
@@ -80,5 +80,11 @@ describe('field coins', () => {
     }
     expect(fresh.loop).toBe(2);
     expect(fresh.coin).not.toBeNull();
+  });
+
+  it('counts all coins collected only with none left and at least one picked up', () => {
+    expect(allCoinsCollected(null, 3)).toBe(true);
+    expect(allCoinsCollected({ x: 1, y: 2 }, 3)).toBe(false);
+    expect(allCoinsCollected(null, 0)).toBe(false);
   });
 });

@@ -61,3 +61,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T67 Left-handed layout
 2026-12-30 T68 New sounds
 2026-12-30 T69 Field coins stay put
+2026-12-30 T70 Collect-all bonus

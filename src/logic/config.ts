@@ -42,6 +42,8 @@ export const COIN_MIN_FROM_START = 2_000;
 export const COIN_EDGE_MARGIN = 1_200;
 /** Coins a field coin is worth. */
 export const FIELD_COIN_VALUE = 2;
+/** Clearing a round with every field coin picked up pays this on top. */
+export const COLLECT_ALL_BONUS = 10;
 /** When this many ghosts are on the field, one of them (picked by the seed) starts to chase you. */
 export const CHASER_MIN_GHOSTS = 5;
 /** Chaser speed in percent of SPEED_CAP: from 5 ghosts, from 10, and from 15 on. */
