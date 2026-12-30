@@ -1,9 +1,9 @@
 // Menu: continue the rounds, pick a round, open the shop, change settings. Panels open over the field.
 import { setAccess } from '../objects/access';
 import { markSeen, nextHint } from '../logic/tutorial';
-import { DIFFICULTIES, type Difficulty } from '../logic/endless';
+import { DIFFICULTIES, MODIFIERS, toggleModifier, type Difficulty, type Modifier } from '../logic/endless';
 import Phaser from 'phaser';
-import { CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
+import { CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, MODIFIER_COIN_PERCENT, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
 import { POWERS, powerTicks, type Power } from '../logic/powers';
 import { canPlayScored, currentStreak, formatWait, msUntilUtcMidnight } from '../logic/daily';
 import { dayKey } from '../logic/seed';
@@ -54,6 +54,8 @@ const POWER_ROW_PX = 54;
 /** The Rounds / Endless / Shop row: each button's width. */
 const ROW3_PX = 100;
 const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const MODIFIER_NAMES: Record<Modifier, string> = { mirror: 'Mirror', dark: 'Lights out', rush: 'Rush' };
+const MODIFIER_LINE = 'Mirror swaps left and right. Lights out: you see\nonly near you. Rush: echoes move 1.5x faster.';
 const DIFFICULTY_LINES: Record<Difficulty, string> = {
   easy: '10 s a star · slow echoes · hunter at 8 · ½ coins',
   normal: '8 s a star · hunter at 5 · pads and mud',
@@ -225,10 +227,10 @@ export class MenuScene extends Phaser.Scene {
     return today;
   }
 
-  /** Endless: pick a difficulty to start; each shows its best. The last one played is lit. */
+  /** Endless: pick a difficulty to start; each shows its best. The last one played is lit. Modifiers below switch on and off. */
   private buildEndless(): void {
     const { width } = this.scale;
-    const panelHeight = 420;
+    const panelHeight = 540;
     const { top } = this.frame('Endless', panelHeight);
     const panelWidth = Math.min(width - 24, 440);
     const { endless } = this.store.save;
@@ -254,6 +256,26 @@ export class MenuScene extends Phaser.Scene {
       const line = this.add.text(width / 2, y + 34, DIFFICULTY_LINES[difficulty], small).setOrigin(0.5);
       this.panelObjects.push(button, line);
     });
+    // Modifiers: optional, each for 25 % more coins.
+    const modsY = top + 140 + DIFFICULTIES.length * 74 + 10;
+    const heading = this.add.text(width / 2, modsY, `Modifiers  ·  +${MODIFIER_COIN_PERCENT}% coins each`, small).setOrigin(0.5);
+    this.panelObjects.push(heading);
+    const gap = 8;
+    const buttonWidth = Math.min(120, (panelWidth - 40 - gap * (MODIFIERS.length - 1)) / MODIFIERS.length);
+    const left = width / 2 - ((buttonWidth + gap) * MODIFIERS.length - gap) / 2 + buttonWidth / 2;
+    const toggles = MODIFIERS.map((modifier, i) => {
+      const on = endless.modifiers.includes(modifier);
+      const toggle = new Button(this, `${on ? '✓ ' : ''}${MODIFIER_NAMES[modifier]}`, { width: buttonWidth, height: 42, color: on ? 0xd6453d : 0x4a4270, fontPx: 16 }, () => {
+        this.store.update((save) => ({ ...save, endless: { ...save.endless, modifiers: toggleModifier(save.endless.modifiers, modifier) } }));
+        this.open('endless');
+      });
+      toggle.setPosition(left + i * (buttonWidth + gap), modsY + 36);
+      return toggle;
+    });
+    const toggleScale = Math.min(...toggles.map((b) => b.labelScale));
+    for (const b of toggles) b.matchLabelScale(toggleScale);
+    const about2 = this.add.text(width / 2, modsY + 74, MODIFIER_LINE, small).setOrigin(0.5);
+    this.panelObjects.push(...toggles, about2);
   }
 
   private buildMissions(): void {

@@ -135,6 +135,8 @@ export const DAILY_STREAK_COINS = 5;
 export const DAILY_STREAK_CAP = 7;
 /** Endless coins per catch, before the difficulty's share (src/logic/endless.ts). */
 export const ENDLESS_COINS_PER_CATCH = 2;
+/** Endless: extra coins for each modifier switched on, in percent of the usual. */
+export const MODIFIER_COIN_PERCENT = 25;
 
 
 // Game feel (docs/GDD.md "Progress and economy" and T19). Drawing and sound only.

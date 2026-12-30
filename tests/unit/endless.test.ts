@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUND_TICKS, SPEED_CAP } from '../../src/logic/config';
-import { endlessCoins, endlessHazards, endlessRound, FRESH_ENDLESS, parseEndless, recordEndless, TUNES } from '../../src/logic/endless';
+import { endlessCoins, endlessHazards, endlessRound, FRESH_ENDLESS, parseEndless, recordEndless, toggleModifier, TUNES } from '../../src/logic/endless';
 import { bossFor } from '../../src/logic/boss';
 import { fieldFor } from '../../src/logic/fields';
 import { hazardsFor } from '../../src/logic/hazards';
@@ -77,12 +77,42 @@ describe('endless records', () => {
     let state = recordEndless(FRESH_ENDLESS, 'hard', 7);
     state = recordEndless(state, 'hard', 4);
     state = recordEndless(state, 'easy', 12);
-    expect(state).toEqual({ difficulty: 'easy', best: { easy: 12, normal: 0, hard: 7 } });
+    expect(state).toEqual({ difficulty: 'easy', best: { easy: 12, normal: 0, hard: 7 }, modifiers: [] });
   });
 
   it('repairs a broken save', () => {
     expect(parseEndless(undefined)).toEqual(FRESH_ENDLESS);
-    expect(parseEndless({ difficulty: 'insane', best: { easy: 3.7, normal: -1, hard: 'x' } })).toEqual({ difficulty: 'normal', best: { easy: 3, normal: 0, hard: 0 } });
+    expect(parseEndless({ difficulty: 'insane', best: { easy: 3.7, normal: -1, hard: 'x' } })).toEqual({ difficulty: 'normal', best: { easy: 3, normal: 0, hard: 0 }, modifiers: [] });
+    expect(parseEndless({ modifiers: ['rush', 'x', 'mirror', 'rush'] }).modifiers).toEqual(['mirror', 'rush']);
+    expect(parseEndless({ modifiers: 'rush' }).modifiers).toEqual([]);
+  });
+
+  it('switches modifiers, keeps them across records and pays 25 % more coins for each', () => {
+    let modifiers = toggleModifier([], 'rush');
+    modifiers = toggleModifier(modifiers, 'mirror');
+    expect(modifiers).toEqual(['mirror', 'rush']);
+    expect(toggleModifier(modifiers, 'rush')).toEqual(['mirror']);
+    expect(recordEndless({ ...FRESH_ENDLESS, modifiers }, 'easy', 3).modifiers).toEqual(['mirror', 'rush']);
+    expect(endlessCoins(10, 'normal')).toBe(20);
+    expect(endlessCoins(10, 'normal', ['dark'])).toBe(25);
+    expect(endlessCoins(10, 'normal', ['mirror', 'dark', 'rush'])).toBe(35);
+    expect(endlessCoins(10, 'easy', ['mirror', 'dark', 'rush'])).toBe(25);
+  });
+
+  it('mirrors the controls and rushes the echoes, and replays both the same', () => {
+    const options = { sparkFor: () => ({ x: 12_000, y: 0 }) } as const;
+    const plain = createRun(2, options);
+    const mirror = createRun(2, { ...options, mirror: true });
+    for (const run of [plain, mirror]) for (let i = 0; i < 10; i++) step(run, { x: 140, y: 30 });
+    expect(mirror.dot).toEqual({ x: -plain.dot.x, y: plain.dot.y });
+    expect(simulate(2, mirror.inputLog, { ...options, mirror: true })).toMatchObject({ valid: true, checksum: mirror.checksum() });
+    expect(mirror.checksum()).not.toBe(plain.checksum());
+    const rush = createRun(2, { ...options, rush: true });
+    const boss = createRun(2, { ...options, boss: 'rush' });
+    expect(rush.ghostAge(0, 100)).toBe(boss.ghostAge(0, 100));
+    expect(rush.ghostAge(0, 100)).toBeGreaterThan(plain.ghostAge(0, 100));
+    const hardRush = createRun(2, { ...options, rush: true, difficulty: 'hard' });
+    expect(hardRush.ghostAge(0, 100)).toBe(Math.floor((100 * 15) / 8));
   });
 
   it('borrows rounds 21 to 29, one of each field and no boss, and keeps hazards by difficulty', () => {

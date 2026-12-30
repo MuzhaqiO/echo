@@ -16,6 +16,7 @@ import {
   POP_COINS,
   ROUND_FADE_MS,
   FIELD_COIN_VALUE,
+  MODIFIER_COIN_PERCENT,
   ROUND_INTRO_MS,
   ROUND_QUIET_INTRO_MS,
   SPARK_RADIUS,
@@ -31,7 +32,7 @@ import { goalFor, nextRound, radiusFor, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { beatsBest, packInputs, raceLead, unpackInputs } from '../logic/race';
 import { badgeReward, withBadgeRewards } from '../logic/cosmetics';
-import { endlessCoins, endlessHazards, endlessRound, isDifficulty, recordEndless, type Difficulty } from '../logic/endless';
+import { endlessCoins, endlessHazards, endlessRound, isDifficulty, recordEndless, type Difficulty, type Modifier } from '../logic/endless';
 import { fieldFor, isWinding } from '../logic/fields';
 import { createRun, step, type Run, type RunOptions, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
@@ -82,6 +83,7 @@ export interface PlayData {
 type Mode = 'rounds' | 'daily' | 'practice' | 'endless';
 
 const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const MODIFIER_NAMES: Record<Modifier, string> = { mirror: 'Mirror', dark: 'Lights out', rush: 'Rush' };
 /** The best try's ghost fades out over this many ticks where it died. */
 const RIVAL_FADE_TICKS = 60;
 
@@ -180,8 +182,9 @@ export class PlayScene extends Phaser.Scene {
   private replayButton!: Button;
   /** Superpowers are part of this run (not in rounds too short for a streak, at first). */
   private powersOn = true;
-  /** Endless mode's difficulty. */
+  /** Endless mode's difficulty, and the modifiers of the run under way. */
   private difficulty: Difficulty = 'normal';
+  private modifiers: readonly Modifier[] = [];
   /** Race your best: today's best daily try, re-simulated a tick for each of the player's. */
   private rival: Rival | null = null;
   private nextButton!: Button;
@@ -662,7 +665,17 @@ export class PlayScene extends Phaser.Scene {
     const hazards = endlessHazards(this.difficulty, hazardsFor(round, shape), shape);
     const seed = Phaser.Math.RND.between(0, 0x7fffffff);
     const { powerLevels } = this.store.save.progress;
-    this.run = this.newRun(seed, { field: shape, hazards, powerLevels, difficulty: this.difficulty, fieldCoins: true });
+    const mods = this.store.save.endless.modifiers;
+    this.modifiers = mods;
+    this.run = this.newRun(seed, {
+      field: shape,
+      hazards,
+      powerLevels,
+      difficulty: this.difficulty,
+      fieldCoins: true,
+      mirror: mods.includes('mirror'),
+      rush: mods.includes('rush'),
+    });
     this.rival = null;
     this.stat('endlessRuns');
     this.arena.setField(shape);
@@ -681,7 +694,9 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop.show(round, 0, shape);
     this.arena.setGhostTint(themeFor(round).ghostTint);
     const best = this.store.save.endless.best[this.difficulty];
-    this.introBanner = [`Endless · ${DIFFICULTY_NAMES[this.difficulty]}`, best > 0 ? `Best ${best}` : 'Every star adds an echo. How long can you last?'];
+    const modLine = mods.length > 0 ? `${mods.map((m) => MODIFIER_NAMES[m]).join(' + ')}  ·  +${MODIFIER_COIN_PERCENT * mods.length}% coins` : '';
+    const bestLine = best > 0 ? `Best ${best}` : 'Every star adds an echo. How long can you last?';
+    this.introBanner = [`Endless · ${DIFFICULTY_NAMES[this.difficulty]}`, modLine ? `${modLine}\n${bestLine}` : bestLine];
     this.enter('intro', ROUND_INTRO_MS);
     this.hud.banner(...this.introBanner);
     this.publishState();
@@ -690,7 +705,7 @@ export class PlayScene extends Phaser.Scene {
   /** Ends an endless run: saves the best and the coins; returns the banner line. */
   private endEndless(): string {
     const catches = this.run.loopsSurvived;
-    const coins = endlessCoins(catches, this.difficulty) + this.bonusCoins;
+    const coins = endlessCoins(catches, this.difficulty, this.modifiers) + this.bonusCoins;
     this.bonusCoins = 0;
     const newBest = catches > this.store.save.endless.best[this.difficulty];
     this.store.update((save) => ({ ...save, endless: recordEndless(save.endless, this.difficulty, catches), progress: addCoins(save.progress, coins) }));
@@ -792,7 +807,7 @@ export class PlayScene extends Phaser.Scene {
     this.runOptions = options;
     const run = createRun(seed, options);
     this.arena.setBodyRadius(run.radius);
-    this.arena.setLightsOut(run.boss === 'dark');
+    this.arena.setLightsOut(run.boss === 'dark' || (this.mode === 'endless' && this.modifiers.includes('dark')));
     return run;
   }
 

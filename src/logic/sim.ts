@@ -89,6 +89,9 @@ export interface RunOptions {
   readonly radius?: number;
   /** A coin a loop on the field to pick up (src/logic/coins.ts); none by default. */
   readonly fieldCoins?: boolean;
+  /** Endless modifiers: left and right swapped; echoes replay at rush speed (as the rush boss). */
+  readonly mirror?: boolean;
+  readonly rush?: boolean;
 }
 
 export interface StepResult {
@@ -175,6 +178,11 @@ export class Run {
   readonly #difficulty: Difficulty | null;
   /** Field coins: on or off, this loop's coin (null once picked up) and how many were picked up. */
   readonly #coinsOn: boolean;
+  /** Endless modifiers. */
+  readonly #mirror: boolean;
+  readonly #rushOn: boolean;
+  /** How fast echoes replay: the difficulty's speed, times the rush speed with rush on. */
+  readonly #echoSpeed: readonly [number, number];
   readonly #coinSq: number;
   #coin: Vec | null = null;
   #coinsPicked = 0;
@@ -234,6 +242,11 @@ export class Run {
     }
     this.#spark = this.#sparkFor(1);
     this.#coinsOn = options.fieldCoins === true && this.#boss !== 'shrink';
+    this.#mirror = options.mirror === true;
+    this.#rushOn = options.rush === true;
+    const [tn, td] = this.#tune.echoSpeed;
+    const [rn, rd] = RUSH_SPEED;
+    this.#echoSpeed = this.#boss === 'rush' || this.#rushOn ? [rn * tn, rd * td] : [tn, td];
     this.#coinSq = (this.#radius + COIN_RADIUS) ** 2;
     this.#coin = this.#placeCoin(1);
     this.#drift = driftFor(seed, 1);
@@ -387,7 +400,7 @@ export class Run {
   ghostAge(index: number, tick: number): number {
     const age = this.#ghostTime(this.#loopStart + tick) - this.#ghostTime(this.#born[index] ?? 0);
     // Rush, or the difficulty: echoes replay faster (or slower).
-    const [num, den] = this.#boss === 'rush' ? RUSH_SPEED : this.#tune.echoSpeed;
+    const [num, den] = this.#echoSpeed;
     return num === den ? age : Math.floor((age * num) / den);
   }
 
@@ -496,8 +509,10 @@ export class Run {
     const loop = this.#loop;
     const tick = this.#tick;
 
-    const move = capInput({ x: toUnits(input.x), y: toUnits(input.y) });
-    this.#inputLog.push(move);
+    const raw = capInput({ x: toUnits(input.x), y: toUnits(input.y) });
+    this.#inputLog.push(raw);
+    // Mirror: left and right swapped (the log keeps what was pressed).
+    const move = this.#mirror ? { x: -raw.x + 0, y: raw.y } : raw;
     const power = this.#windows.length === 0 ? null : activePower(this.#windows, this.#loopStart + tick)?.power;
     if (move.x !== 0 || move.y !== 0) this.#lastMove = move;
     // Dash: full speed and more, the way it is steered (or last went).
@@ -642,6 +657,9 @@ export class Run {
       add(this.#chaserPos.y);
     }
     add(this.#loopStart);
+    // Likewise runs without the endless modifiers.
+    if (this.#mirror) add(17);
+    if (this.#rushOn) add(19);
     // Likewise runs without field coins.
     if (this.#coinsOn) {
       add(this.#coinsPicked);

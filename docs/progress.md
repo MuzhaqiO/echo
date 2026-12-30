@@ -54,3 +54,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T60 Field coins
 2026-12-30 T61 Spinning bars
 2026-12-30 T62 New boss twists: Lights out and Reverse
+2026-12-30 T63 Endless modifiers

@@ -105,6 +105,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## Endless
 - Menu row: Rounds · Endless · Shop. The Endless panel offers Easy, Normal and Hard, each with its best; the last one played is lit. A tap starts a run.
+- **Modifiers** (optional, on the Endless panel, remembered in `save.endless.modifiers`): Mirror (left and right swapped; the log keeps what was pressed), Lights out (as the boss: only near you is lit) and Rush (echoes at 1.5x, on top of the difficulty's speed). Each adds 25 % of the usual coins (MODIFIER_COIN_PERCENT); the bests stay per difficulty.
 - A run borrows a random round from 21 to 29 (one of each field, no boss) for its field and hazard layout, on a random seed. No goal, no shields, no stars: every catch adds an echo until you die. Powers are on (no power charge).
 - Difficulty (src/logic/endless.ts `TUNES`, passed to the sim as `RunOptions.difficulty`):
   - Easy: 600-tick loop (10 s), echoes at 3/4 speed, hunter from 8 echoes at 80 %, pads only, 1/2 coins.

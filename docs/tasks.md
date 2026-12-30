@@ -153,6 +153,15 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T63: Endless modifiers
+Status: done
+Files: src/logic/endless.ts, src/logic/config.ts, src/logic/sim.ts, src/scenes/MenuScene.ts, src/scenes/PlayScene.ts, tests/unit/endless.test.ts
+Depends: T62
+Acceptance:
+- The Endless panel has Mirror, Lights out and Rush toggles, remembered between visits; each pays +25 % coins.
+- Mirror swaps left and right, Rush speeds the echoes 1.5x, Lights out darkens the field; runs replay the same.
+- The panel fits at 960x540, 844x390 and 360x640.
+
 ## T62: New boss twists: Lights out and Reverse
 Status: done
 Files: src/logic/boss.ts, src/logic/fields.ts, src/logic/config.ts, src/logic/sim.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/boss.test.ts, tests/unit/fields.test.ts
