@@ -77,8 +77,10 @@ export const DRAG_GAIN_PERCENT = 100;
 /** Touch joystick: the base's radius in screen px, and the still zone in percent of it. */
 export const STICK_RADIUS_PX = 62;
 export const STICK_DEAD_PERCENT = 14;
-/** The fixed stick's gap from the screen's bottom corner, in px. */
+/** The resting stick's gap from the screen's bottom corner, in px. */
 export const STICK_CORNER_GAP_PX = 26;
+/** A touch this close to the player's ghost (px, at least) drags it instead of starting the stick. */
+export const GRAB_MIN_PX = 56;
 /** A slow frame runs at most this many ticks; the rest of its time is dropped. */
 export const MAX_TICKS_PER_FRAME = 5;
 /** The dot is drawn this much larger than its hitbox. */

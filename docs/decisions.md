@@ -45,3 +45,6 @@ Echo moves to Firebase: Hosting serves it, Authentication signs players in (anon
 
 ## 2026-12-30 A fixed joystick on one side
 The floating joystick (under the thumb anywhere) becomes a fixed one in a bottom corner, steered from its half of the screen, with the power button on the other side. Reason: user request after playing on a phone; fixed controls are easier to find by feel. "Left-handed" becomes "Joystick on right", which swaps the sides; it keeps the saved key, so players who had it on keep the power button on the left.
+
+## 2026-12-30 The joystick floats on its half; the ghost can be dragged
+Replaces the fixed joystick above: the user meant "only on one side", not "in one place". The joystick floats under the thumb again, but only on its half of the screen; a finger on the ghost drags it instead (on either half), as a mouse does. Reason: user request; dragging is the most direct control, the stick keeps the view clear.

@@ -78,3 +78,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T84 Deploy to Firebase Hosting
 2026-12-30 T85 End-of-round buttons on short screens
 2026-12-30 T86 Fixed joystick, powers on the other side
+2026-12-30 T87 Drag the ghost; the joystick floats on its half

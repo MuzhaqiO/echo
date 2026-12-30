@@ -1,4 +1,4 @@
-// Draws the touch joystick, fixed in its bottom corner: faint while no thumb is on it.
+// Draws the touch joystick under the thumb, and a faint resting stick in its side's bottom corner.
 import Phaser from 'phaser';
 import { STICK_RADIUS_PX } from '../logic/config';
 import { stickBase } from '../logic/stick';

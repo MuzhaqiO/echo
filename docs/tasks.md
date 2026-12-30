@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T87: Drag the ghost; the joystick floats on its half
+Status: done
+Files: src/logic/stick.ts, src/logic/config.ts, src/objects/Controls.ts, src/objects/Joystick.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/logic/tutorial.ts, src/global.d.ts, tests/unit/stick.test.ts
+Depends: T86
+Acceptance:
+- A finger on or near the ghost drags it, on either half of the screen.
+- Elsewhere on the joystick's half a floating stick appears under the thumb; the other half (the power button's) doesn't steer. "Joystick on right" swaps the halves.
+
 ## T86: Fixed joystick, powers on the other side
 Status: done
 Files: src/logic/stick.ts, src/logic/config.ts, src/objects/Controls.ts, src/objects/Joystick.ts, src/objects/PowerButton.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, src/logic/tutorial.ts, tests/unit/stick.test.ts

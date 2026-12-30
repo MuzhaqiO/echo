@@ -1,6 +1,6 @@
-// The touch joystick: fixed in a bottom corner, steered by a thumb on its half of the screen,
+// Touch steering: a floating joystick on its half of the screen, or a finger dragging the ghost;
 // and the move a stick offset gives.
-import { SPEED_CAP, STICK_CORNER_GAP_PX, STICK_DEAD_PERCENT } from './config';
+import { GRAB_MIN_PX, SPEED_CAP, STICK_CORNER_GAP_PX, STICK_DEAD_PERCENT } from './config';
 import { capInput, type Vec } from './vec';
 
 /**
@@ -16,7 +16,7 @@ export function stickVector(offsetPx: Vec, radiusPx: number): Vec {
   return capInput({ x: Math.round(offsetPx.x * scale) + 0, y: Math.round(offsetPx.y * scale) + 0 });
 }
 
-/** Where the fixed stick's centre sits: the bottom left corner, or the bottom right with `onRight`. */
+/** Where the resting stick is drawn: the bottom left corner, or the bottom right with `onRight`. */
 export function stickBase(width: number, height: number, radiusPx: number, onRight: boolean): Vec {
   const inset = radiusPx + STICK_CORNER_GAP_PX;
   return { x: onRight ? Math.max(inset, width - inset) : inset, y: Math.max(inset, height - inset) };
@@ -25,6 +25,15 @@ export function stickBase(width: number, height: number, radiusPx: number, onRig
 /** A touch at screen x steers the stick: it is on the stick's half of the screen. */
 export function onStickSide(x: number, width: number, onRight: boolean): boolean {
   return onRight ? x >= width / 2 : x < width / 2;
+}
+
+/** What a new touch does: drag the ghost (on or near it, either half), start the stick (on its half), or nothing. */
+export function touchMode(touch: Vec, width: number, onRight: boolean, ghost: Vec | null, ghostRadiusPx: number): 'drag' | 'stick' | null {
+  if (ghost) {
+    const grab = Math.max(GRAB_MIN_PX, ghostRadiusPx * 1.5);
+    if (Math.hypot(touch.x - ghost.x, touch.y - ghost.y) <= grab) return 'drag';
+  }
+  return onStickSide(touch.x, width, onRight) ? 'stick' : null;
 }
 
 /** The base after the finger moves to `finger`: it is dragged along when the finger goes past the rim. */

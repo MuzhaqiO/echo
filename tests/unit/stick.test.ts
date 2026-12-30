@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPEED_CAP } from '../../src/logic/config';
-import { followBase, onStickSide, stickBase, stickVector } from '../../src/logic/stick';
+import { followBase, onStickSide, stickBase, stickVector, touchMode } from '../../src/logic/stick';
 
 describe('stickVector', () => {
   it('is still inside the dead zone', () => {
@@ -31,7 +31,7 @@ describe('followBase', () => {
   });
 });
 
-describe('fixed stick', () => {
+describe('stick side', () => {
   it('sits in the bottom corner of its side', () => {
     expect(stickBase(800, 400, 62, false)).toEqual({ x: 88, y: 312 });
     expect(stickBase(800, 400, 62, true)).toEqual({ x: 712, y: 312 });
@@ -44,5 +44,22 @@ describe('fixed stick', () => {
     expect(onStickSide(400, 800, false)).toBe(false);
     expect(onStickSide(400, 800, true)).toBe(true);
     expect(onStickSide(10, 800, true)).toBe(false);
+  });
+});
+
+describe('touchMode', () => {
+  const ghost = { x: 600, y: 200 };
+  it('drags the ghost from on or near it, on either half', () => {
+    expect(touchMode({ x: 610, y: 210 }, 800, false, ghost, 20)).toBe('drag');
+    expect(touchMode({ x: 600 + 55, y: 200 }, 800, false, ghost, 20)).toBe('drag');
+    expect(touchMode({ x: 100, y: 200 }, 800, true, { x: 110, y: 190 }, 20)).toBe('drag');
+    // A big ghost can be grabbed from further away.
+    expect(touchMode({ x: 600 + 80, y: 200 }, 800, false, ghost, 60)).toBe('drag');
+  });
+  it('starts the stick elsewhere on its half, nothing on the other', () => {
+    expect(touchMode({ x: 100, y: 300 }, 800, false, ghost, 20)).toBe('stick');
+    expect(touchMode({ x: 700, y: 350 }, 800, false, ghost, 20)).toBeNull();
+    expect(touchMode({ x: 700, y: 350 }, 800, true, ghost, 20)).toBe('stick');
+    expect(touchMode({ x: 100, y: 300 }, 800, false, null, 20)).toBe('stick');
   });
 });

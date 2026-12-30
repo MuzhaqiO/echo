@@ -1,8 +1,8 @@
-// Reads the arrows/WASD, the fixed touch joystick (a thumb on its half of the screen) and mouse drags:
-// one input vector per tick.
+// Reads the arrows/WASD, the touch joystick (floating, on its half of the screen), a finger dragging
+// the ghost, and mouse drags: one input vector per tick.
 import Phaser from 'phaser';
 import { STICK_RADIUS_PX } from '../logic/config';
-import { onStickSide, stickBase, stickVector } from '../logic/stick';
+import { followBase, stickVector, touchMode } from '../logic/stick';
 import { keyVector, splitDrag } from '../logic/ticker';
 import type { MutableVec, Vec } from '../logic/vec';
 
@@ -14,6 +14,9 @@ export interface StickView {
 }
 
 type Direction = 'up' | 'down' | 'left' | 'right';
+
+/** Where the player's ghost is on screen, and its drawn radius, in px; null when it isn't shown. */
+export type GhostAt = () => { readonly x: number; readonly y: number; readonly radiusPx: number } | null;
 type Keys = Record<Direction, Phaser.Input.Keyboard.Key>;
 
 export class Controls {
@@ -35,6 +38,8 @@ export class Controls {
     scene: Phaser.Scene,
     /** The joystick sits on the right (Settings: "Joystick on right"); else on the left. */
     private readonly stickOnRight = false,
+    /** The ghost, which a finger can drag. */
+    private readonly ghostAt: GhostAt = () => null,
   ) {
     this.scene = scene;
     const keyboard = scene.input.keyboard;
@@ -82,18 +87,21 @@ export class Controls {
     // A press on a button (the pause button) is not a move.
     if (this.pointerId !== null || over.length > 0) return;
     const { width, height } = this.scene.scale;
-    // A thumb on the other half (the power button's) doesn't steer.
-    if (pointer.wasTouch && !onStickSide(pointer.x, width, this.stickOnRight)) return;
+    // A finger on the ghost drags it (as a mouse does); elsewhere on the stick's half it starts the
+    // stick; on the other half (the power button's) it does nothing.
+    const ghost = this.ghostAt();
+    const mode = pointer.wasTouch ? touchMode(pointer, width, this.stickOnRight, ghost, ghost?.radiusPx ?? 0) : 'drag';
+    if (mode === null) return;
     this.pointerId = pointer.id;
     this.released = false;
     this.lastX = pointer.x;
     this.lastY = pointer.y;
-    if (pointer.wasTouch) {
-      // The stick stays in its corner: the thumb's offset from it steers.
-      const base = stickBase(width, height, STICK_RADIUS_PX, this.stickOnRight);
+    if (mode === 'stick') {
+      // The base appears under the thumb, kept whole on the screen.
+      const r = STICK_RADIUS_PX;
       this.stick.active = true;
-      this.stick.base.x = base.x;
-      this.stick.base.y = base.y;
+      this.stick.base.x = Phaser.Math.Clamp(pointer.x, r, Math.max(r, width - r));
+      this.stick.base.y = Phaser.Math.Clamp(pointer.y, r, Math.max(r, height - r));
       this.stick.knob.x = pointer.x;
       this.stick.knob.y = pointer.y;
     }
@@ -107,6 +115,9 @@ export class Controls {
       return;
     }
     if (this.stick.active) {
+      const base = followBase(this.stick.base, pointer, STICK_RADIUS_PX);
+      this.stick.base.x = base.x;
+      this.stick.base.y = base.y;
       this.stick.knob.x = pointer.x;
       this.stick.knob.y = pointer.y;
       return;

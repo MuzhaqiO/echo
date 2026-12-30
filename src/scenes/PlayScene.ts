@@ -284,7 +284,12 @@ export class PlayScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this);
     this.arena = new Arena(this, this.store.save.progress.equipped);
     // Settings: "Joystick on right" (saved as leftHanded) puts the stick on the right and the power button on the left.
-    this.controls = new Controls(this, this.store.save.settings.leftHanded);
+    this.controls = new Controls(this, this.store.save.settings.leftHanded, () => {
+      // A finger can drag the ghost while it is on the field and steerable.
+      if (this.phase !== 'playing' && this.phase !== 'intro') return null;
+      const { dot } = this.view;
+      return { x: this.arena.screenX(dot), y: this.arena.screenY(dot), radiusPx: this.arena.playerRadiusPx };
+    });
     this.joystick = new Joystick(this);
     this.powerButton = new PowerButton(this, this.sys.game.device.input.touch, () => this.usePower());
     this.hud = new Hud(this);
@@ -1523,6 +1528,7 @@ export class PlayScene extends Phaser.Scene {
       shields: progress.shields,
       spark: run.cleared ? null : { x: run.spark.x, y: run.spark.y },
       dot: { x: run.dot.x, y: run.dot.y },
+      dotPx: { x: Math.round(this.arena.screenX(this.view.dot)), y: Math.round(this.arena.screenY(this.view.dot)) },
       music: { running: this.music.running, layers: this.music.layerNames, mood: this.music.moodNow },
       rotate: document.body.classList.contains(ROTATE_CLASS),
       power: { held: run.heldPower, streak: run.streak, active: run.activePower?.power ?? null },

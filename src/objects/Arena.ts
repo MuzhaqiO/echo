@@ -446,6 +446,11 @@ export class Arena {
   }
 
   /** Screen position of a point in arena units. */
+  /** Half the player's drawn size, in px. */
+  get playerRadiusPx(): number {
+    return this.playerPx / 2;
+  }
+
   screenX(at: Vec): number {
     return this.placeX(at);
   }
