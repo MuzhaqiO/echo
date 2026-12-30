@@ -102,6 +102,12 @@ export const FIELDS: Record<FieldShape, FieldDef> = {
 };
 
 /** Where a run starts. */
+/** A path field that bends (the snake, the serpentine): more than a straight corridor. */
+export function isWinding(shape: FieldShape): boolean {
+  const field = FIELDS[shape];
+  return field.kind === 'path' && field.points.length >= 3;
+}
+
 export function fieldStart(shape: FieldShape): Vec {
   return FIELDS[shape].start;
 }

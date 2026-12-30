@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HINT_IDS, markSeen, nextHint } from '../../src/logic/tutorial';
+import { fieldHint, HINT_IDS, markSeen, nextHint } from '../../src/logic/tutorial';
 
 describe('tutorial hints', () => {
   it('gives each event its hint once', () => {
@@ -18,6 +18,16 @@ describe('tutorial hints', () => {
   it('adds a seen hint without duplicates', () => {
     expect(markSeen([], 'echo')).toEqual(['echo']);
     expect(markSeen(['echo'], 'echo')).toEqual(['echo']);
-    expect(HINT_IDS).toEqual(['move', 'echo', 'hunter', 'power']);
+    expect(HINT_IDS).toEqual(['move', 'echo', 'hunter', 'power', 'pad', 'mud', 'portal', 'winding', 'shop-powers']);
+  });
+
+  it("explains a field's first unseen hazard, then a winding path, once each", () => {
+    expect(fieldHint([], ['mud', 'pad', 'portal'], true)?.id).toBe('pad');
+    expect(fieldHint(['pad'], ['mud', 'pad', 'portal'], true)?.id).toBe('mud');
+    expect(fieldHint(['pad', 'mud'], ['mud', 'pad', 'portal'], true)?.id).toBe('portal');
+    expect(fieldHint(['pad', 'mud', 'portal'], ['mud', 'pad', 'portal'], true)?.id).toBe('winding');
+    expect(fieldHint(['pad', 'mud', 'portal', 'winding'], ['pad'], true)).toBeNull();
+    expect(fieldHint([], [], false)).toBeNull();
+    expect(fieldHint(['pad'], ['pad'], false)).toBeNull();
   });
 });

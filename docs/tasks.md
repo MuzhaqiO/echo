@@ -153,6 +153,16 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T55: Hints for new things
+Status: done
+Files: src/logic/tutorial.ts, src/logic/fields.ts, src/scenes/PlayScene.ts, src/scenes/MenuScene.ts, tests/unit/tutorial.test.ts, tests/unit/fields.test.ts
+Depends: T54
+Acceptance:
+- The first pad, mud and portal on a field, and the first winding path, each get a hint once, after the first move, pointed at the nearest hazard.
+- The Shop's powers tab explains itself on the first visit only.
+- Round intros no longer name new hazards; a reload does not show a seen hint again.
+Notes: Boss twists stay in the boss intro (every boss round is an event), so no separate boss hints.
+
 ## T54: Race your best (daily)
 Status: done
 Files: src/logic/race.ts, src/logic/save.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, src/global.d.ts, tests/unit/race.test.ts

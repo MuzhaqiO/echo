@@ -1,4 +1,5 @@
 // Menu: continue the rounds, pick a round, open the shop, change settings. Panels open over the field.
+import { markSeen, nextHint } from '../logic/tutorial';
 import { DIFFICULTIES, type Difficulty } from '../logic/endless';
 import Phaser from 'phaser';
 import { CHARGE_PRICE, MAX_CHARGES, MAX_SHIELDS, POWER_MAX_LEVEL, SHIELD_PRICE, TICKS_PER_SECOND } from '../logic/config';
@@ -609,6 +610,12 @@ export class MenuScene extends Phaser.Scene {
       const button = new Button(this, label, { width: tabW, height: 42, color: tab === this.shopTab ? 0xffb020 : 0x4a3d78, fontPx: tabW < 90 ? 15 : 17 }, () => {
         this.shopTab = tab;
         this.shopMessage = '';
+        // The first visit to the powers tab says what it is for, once.
+        const hint = tab === 'powers' ? nextHint(this.store.save.seen, 'shop-powers') : null;
+        if (hint) {
+          this.shopMessage = hint.text;
+          this.store.update((save) => ({ ...save, seen: markSeen(save.seen, hint.id) }));
+        }
         this.open('shop');
       });
       button.setPosition(width / 2 + (i - (tabs.length - 1) / 2) * (tabW + 8), top + 78);

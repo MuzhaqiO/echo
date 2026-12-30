@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DOT_RADIUS, FIELD_HALF_H, FIELD_HALF_W, SPARK_MAX_WALK, SPEED_CAP } from '../../src/logic/config';
-import { BOSS_FIELDS, FIELD_ORDER, FIELDS, fieldFor, fieldStart, insideField, moveInField, walkDistance, type FieldShape } from '../../src/logic/fields';
+import { BOSS_FIELDS, FIELD_ORDER, FIELDS, fieldFor, fieldStart, insideField, isWinding, moveInField, walkDistance, type FieldShape } from '../../src/logic/fields';
 import { createRng } from '../../src/logic/rng';
 import { reviveCandidates } from '../../src/logic/safeSpot';
 import { createSparkSequence } from '../../src/logic/sparks';
@@ -85,5 +85,8 @@ describe('field shapes', () => {
     }
     // Along the corridor, not across its walls: the top and middle lanes' right ends are 6 400 apart but a bend apart to walk.
     expect(walkDistance('serpentine', { x: 11_000, y: -6_400 }, { x: 11_000, y: 0 })).toBeGreaterThan(10_000);
+  });
+  it('calls the bending paths winding', () => {
+    expect(FIELD_ORDER.filter(isWinding)).toEqual(['snake', 'serpentine']);
   });
 });

@@ -8,7 +8,6 @@ import {
   HINT_TICKS,
   HIT_STOP_MS,
   BOSS_COIN_MULTIPLIER,
-  HAZARDS_FROM,
   KILLER_PATH_MS,
   REPLAY_END_MS,
   REPLAY_SPEED,
@@ -30,7 +29,7 @@ import { goalFor, nextRound, roundSeed } from '../logic/rounds';
 import { dailySeed, dayKey } from '../logic/seed';
 import { beatsBest, packInputs, raceLead, unpackInputs } from '../logic/race';
 import { endlessCoins, endlessHazards, endlessRound, isDifficulty, recordEndless, type Difficulty } from '../logic/endless';
-import { fieldFor } from '../logic/fields';
+import { fieldFor, isWinding } from '../logic/fields';
 import { createRun, step, type Run, type RunOptions, type StepResult } from '../logic/sim';
 import { Ticker } from '../logic/ticker';
 import { distanceSq, type MutableVec, type Vec } from '../logic/vec';
@@ -42,7 +41,7 @@ import { spendCharge } from '../logic/shop';
 import { newBadges } from '../logic/achievements';
 import { shareText, type DailyEnd, type DailyResult } from '../logic/share';
 import { applyStats, type BestKey, type CountKey } from '../logic/stats';
-import { markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
+import { fieldHint, markSeen, nextHint, type Hint, type HintId } from '../logic/tutorial';
 import { Arena, type GhostView, type HintDot } from '../objects/Arena';
 import { HintBubble } from '../objects/HintBubble';
 import { Joystick } from '../objects/Joystick';
@@ -121,14 +120,6 @@ const BOSS_LINES: Record<Boss, string> = {
   rush: 'Rush: your echoes move 1.5x faster',
 };
 
-/** The intro line announcing a hazard on the first round it appears. */
-function newHazardLine(round: number): string[] {
-  const [pads, mud, portals] = HAZARDS_FROM;
-  if (round === pads) return ['New: pads push you the way their arrows point'];
-  if (round === mud) return ['New: mud slows you down'];
-  if (round === portals) return ['New: portals send you to their twin'];
-  return [];
-}
 
 /** A 0xRRGGBB colour as the '#rrggbb' text styles take. */
 function hexColor(color: number): string {
@@ -161,7 +152,8 @@ export class PlayScene extends Phaser.Scene {
   private hunterTicks = 0;
   private music!: Music;
   /** What the hint points at: the player, or a ghost index. */
-  private hintOn: 'player' | number = 'player';
+  /** What the hint bubble points at: the player, a ghost (by index) or a spot on the field. */
+  private hintOn: 'player' | number | Vec = 'player';
   /** A fresh run waits for the first move before its clock starts. */
   private waitForMove = false;
   /** The wait shows the first-time move hint (seen once moved), not just "Move to start". */
@@ -349,6 +341,7 @@ export class PlayScene extends Phaser.Scene {
       this.waitForMove = false;
       this.hint.hide();
       if (this.teachingMove) this.markHint('move');
+      else this.showFieldHint();
     }
     for (const input of inputs) {
       this.previousDot = this.run.dot;
@@ -750,8 +743,8 @@ export class PlayScene extends Phaser.Scene {
     // Already showing after a clear, which crossfades it in; at once on the first round.
     this.backdrop.show(this.round, 0, field);
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
-    // Just the round, unless something is new: a boss twist, or a hazard's first round.
-    const news = [...(boss ? [BOSS_LINES[boss], `Beat it for ${BOSS_COIN_MULTIPLIER}x coins`] : []), ...newHazardLine(this.round)];
+    // Just the round, unless it is a boss round. New hazards are explained once, by a hint (fieldHint).
+    const news = boss ? [BOSS_LINES[boss], `Beat it for ${BOSS_COIN_MULTIPLIER}x coins`] : [];
     this.introBanner = [boss ? `Round ${this.round} · Boss!` : `Round ${this.round}`, news.join('\n')];
     this.enter('intro', news.length > 0 ? ROUND_INTRO_MS : ROUND_QUIET_INTRO_MS);
     this.hud.banner(...this.introBanner);
@@ -1200,10 +1193,25 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Shows a first-time hint by the player or a ghost; timed hints count as seen at once. */
-  private showHint(hint: Hint, on: 'player' | number): void {
+  private showHint(hint: Hint, on: 'player' | number | Vec): void {
     this.hint.show(hint.text, hint.ms);
     this.hintOn = on;
     if (hint.ms > 0) this.markHint(hint.id);
+  }
+
+  /** Once per save, what is new on this field: a hazard kind (pointed at the nearest one) or a winding path. */
+  private showFieldHint(): void {
+    const hazards = this.runOptions.hazards ?? [];
+    const hint = fieldHint(
+      this.store.save.seen,
+      hazards.map((h) => h.kind),
+      isWinding(this.run.field),
+    );
+    if (!hint) return;
+    const dot = this.run.dot;
+    let target: Vec | null = null;
+    for (const h of hazards) if (h.kind === hint.id && (target === null || distanceSq(h, dot) < distanceSq(target, dot))) target = { x: h.x, y: h.y };
+    this.showHint(hint, target ?? 'player');
   }
 
   private markHint(id: HintId): void {
@@ -1217,7 +1225,8 @@ export class PlayScene extends Phaser.Scene {
       this.hint.hide();
       return;
     }
-    const at = this.hintOn === 'player' ? this.view.dot : this.view.ghosts[this.hintOn];
+    const on = this.hintOn;
+    const at = on === 'player' ? this.view.dot : typeof on === 'number' ? this.view.ghosts[on] : on;
     if (!at) return;
     const arrowTo = this.hintOn === 'player' && this.waitForMove ? { x: this.arena.screenX(this.run.spark), y: this.arena.screenY(this.run.spark) } : null;
     this.hint.place(this.arena.screenX(at), this.arena.screenY(at), this.frameMs, this.time.now, arrowTo);

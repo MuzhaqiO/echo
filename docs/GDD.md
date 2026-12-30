@@ -42,7 +42,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - The intro says "Round N · Boss!" and the twist; beating it pays double coins ("Boss round N beaten!"). A death by the walls reads "The walls closed in" and counts in the stats. Revive grace also holds off the walls.
 
 ## Field hazards
-- Placed by hand per shape (src/logic/hazards.ts): pads from round 7 (each pushes one way, 165 units a tick, picked per round and pad from 8 directions and drawn as sliding arrows: more than top speed, so walking against one is pushed back slowly and running with it reaches 250; the hunter is carried too), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first round of each says so in its intro. The daily's field gets the hazards of its field round (7 and 8 have pads).
+- Placed by hand per shape (src/logic/hazards.ts): pads from round 7 (each pushes one way, 165 units a tick, picked per round and pad from 8 directions and drawn as sliding arrows: more than top speed, so walking against one is pushed back slowly and running with it reaches 250; the hunter is carried too), mud from round 13 (x0.5), a portal pair from round 19 (step in, come out of the twin; walk off it before it works again). The first time a field has one, a one-time hint points at it (below). The daily's field gets the hazards of its field round (7 and 8 have pads).
 - Echoes replay through them as recorded. The hunter is sped up and slowed too, but walks past portals. A portal jump makes the replaying echo harmless around it, like a revive's. Stars are kept clear of portals so they can always be reached.
 
 ## Superpowers
@@ -77,6 +77,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## First-time hints
 - Once per save (`seen` in the save): round 1's clock waits for the first move under "Hold anywhere and steer, or use the arrows, to catch the star" with an arrow to the star; after the first catch a bubble over the echo says it replays your last run; when a hunter first moves, a bubble over it says it hunts you.
+- New things, once each, a moment after a run's first move: the first pad, mud or portal on a field ("Pads push you the way their arrows point", "Mud slows you down", "Step in a portal to come out of its twin"), pointed at the nearest one; else the first winding path ("A winding path: the star may be round the bend"). One per run start (`fieldHint`). The Shop's powers tab explains upgrades and charges on the first visit.
 
 ## The hunter
 - From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on a winding corridor, along the corridor's line when it cannot see the dot).
@@ -86,7 +87,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## Progress and economy (numbers in config.ts)
 - **Stars:** by time (`starsFor`, `starTimes`): 1 for a clear, 2 for spark ticks <= 1.5x par, 3 for <= par, where par is 240 x (N + 1) in round N (4 s per catch). Using a shield caps it at 1. A round keeps its best. The clear banner shows your time, and above each star what it takes ("Clear", "< 18.0 s", "< 12.0 s"), earned ones in gold.
-- **Intro:** just "Round N" (0.9 s), unless something is new: a boss round's twist, or a hazard's first round (1.4 s). Goals, the hunter and the like are explained once by the tutorial tips instead.
+- **Intro:** just "Round N" (0.9 s), unless it is a boss round: its twist and the double coins (1.4 s). Anything else new is a one-time hint. Goals, the hunter and the like are explained once by the tutorial tips instead.
 - **Coins:** first clear of round N gives 10 + 2N, a replay clear 3; each newly earned star 5; each "Quick!" catch (under 90 ticks) and each "Close!" near miss 1. Daily: 1 per catch + 5 x min(streak, 7).
 - **Shields:** a free one on the first clear of rounds 5, 10, 15...; 60 coins in the shop; at most 9 held; not usable in the daily.
 - **Saved** in localStorage key `echo.v1`; corrupt data gives a fresh save and never an error.
