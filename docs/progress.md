@@ -81,3 +81,4 @@ One line per finished task: date, task id, title, commit.
 2026-12-30 T87 Drag the ghost; the joystick floats on its half
 2026-12-30 T88 Centred end buttons; open tabs update
 2026-12-30 T89 The menu fits a phone held sideways
+2026-12-30 T90 The next field appears at once

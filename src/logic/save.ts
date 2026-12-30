@@ -40,7 +40,7 @@ export interface Settings {
   readonly vibration: boolean;
   /** Colours told apart by shape and by an Okabe-Ito palette. */
   readonly colourBlind: boolean;
-  /** No shake, crossfades, spinning portals or pulsing arrows. */
+  /** No shake, spinning portals or pulsing arrows. */
   readonly reducedMotion: boolean;
   /** HUD, banner and button text 1.25x. */
   readonly bigText: boolean;

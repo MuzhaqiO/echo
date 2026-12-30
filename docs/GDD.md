@@ -142,7 +142,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 
 ## Accessibility (Settings)
 - **Colour-blind:** the warning colours move to the Okabe-Ito palette (timer warning and hunter ring orange, the closing walls and killer marks vermillion), and the hunter's ring gets spikes, so it is told apart by shape too. Pads and mud already differ by pattern (arrows, spots).
-- **Reduced motion:** no camera shake, no backdrop crossfade between rounds, hazards hold still (no sliding arrows or spinning portals), the hint arrow does not pulse.
+- **Reduced motion:** no camera shake, hazards hold still (no sliding arrows or spinning portals), the hint arrow does not pulse.
 - **Bigger text:** HUD, banner and button fonts 1.25x (the menu restarts to apply it). Any button label wider than its button shrinks to fit.
 - **Joystick on right** (saved as `leftHanded`): swaps the sides: the joystick's half (and its resting stick) on the right and the power button (and its star counter) on the left, upright or sideways. Off: joystick left, power button right. Dragging the ghost works on both halves either way. Settings has nine items: two columns of five and four on short wide screens.
 - Saved in `settings`, repaired to off. Settings shows two columns on wide, short screens.
@@ -175,7 +175,7 @@ All live in `src/logic/config.ts`.
 | Timer warning | last 120 ticks, if spark not collected | Ring turns red |
 | Round goal | 1-5, then up to 25 at round 50 | Slow growth keeps later rounds fair (player feedback: round 9 with 9 echoes was too hard) |
 | Round intro banner | 900 ms, or 1 400 ms with news | Just the round number unless something is new; no ticks run |
-| Round clear banner | until a choice | Next round (Enter/Space), Menu (Esc) or Watch replay; ignores input for 250 ms; the next field fades in over 600 ms |
+| Round clear banner | until a choice | Next round (Enter/Space), Menu (Esc) or Watch replay; ignores input for 250 ms; the next field replaces it at once |
 | Death banner | until a choice | Use shield (if held), Retry or Menu; ignores input for 250 ms |
 | Arena on screen | diameter 92 % of min(width, height minus 56 px HUD band) | Fits any screen, no scrolling |
 | Game-over input lock | 400 ms | No accidental retry |
@@ -190,7 +190,7 @@ All live in `src/logic/config.ts`.
 
 ## Look and sound
 - Everything drawn in code. Ghosts are sheet ghosts (round dome, wavy hem, dark oval eyes, outline) drawn as big as the player, tinted by the round theme, 85 % alpha when solid and 35 % during phase-in; they bob gently and face where they move. The player is the same ghost, alive: solid coral #ff7a59 with a white outline, drawn 1.6x and above everything. The spark is a glowing yellow star; the next one is not shown. Timer ring #e8ecff turning #ff4d6d.
-- Each round has a field backdrop, cycling through 8 themes: Spring Meadow, Poppy Field, Lavender Rows, Sunflower Farm, Autumn Orchard, Beach Dunes, Snowy Field, Night Meadow. The arena is a calmer clearing with a border ring; the next backdrop crossfades in when a round is cleared.
+- Each round has a field backdrop, cycling through 8 themes: Spring Meadow, Poppy Field, Lavender Rows, Sunflower Farm, Autumn Orchard, Beach Dunes, Snowy Field, Night Meadow. The arena is a calmer clearing with a border ring; the next backdrop replaces it at once when the player goes on from a clear.
 - Rendering interpolates between the last two ticks; ghosts use pooled objects.
 - Sound generated with WebAudio (no files): star chime, round-clear arpeggio, round-start click, warning beeps, caught noise burst with a thud, missed-star falling tone; a field-coin blip, a portal swoop, a pad boing (on stepping onto one: `StepResult.onPad`), a dash whoosh, a decoy's bubbly blips (other powers keep the shimmer) and a low two-note warning when the hunter starts to move. Vibration through `navigator.vibrate` where available.
 - Music, also generated: an A minor, F, C, G loop. A soft pad always plays; an arpeggio joins from 2 echoes, a bass pulse from 5 (with the hunter), off-beat hats from 10; the tempo goes 92, 100, 108 BPM. Each chapter has its own mood (`moodFor`, six in turn): the loop moves up or down a few semitones (0, +2, −3, +5, −2, +3) and plays at 96 to 112 % of that tempo. The daily, Endless and the weekly take the mood of the round they borrow. It ducks when you die, stops while paused or hidden, and has its own toggle in Settings.

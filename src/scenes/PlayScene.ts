@@ -14,7 +14,6 @@ import {
   REPLAY_SPEED,
   HUNTER_TICKS_FLUSH,
   POP_COINS,
-  ROUND_FADE_MS,
   CHAPTER_REWARD,
   COLLECT_ALL_BONUS,
   FIELD_COIN_VALUE,
@@ -869,7 +868,7 @@ export class PlayScene extends Phaser.Scene {
     this.catchTicks.length = 0;
     this.dailyResult = null;
     this.showChoice(false);
-    // Already showing after a clear, which crossfades it in; at once on the first round.
+    // The round's field, at once.
     this.backdrop.show(this.round, 0, field);
     this.music.setChapter(chapterOf(this.round));
     this.arena.setGhostTint(themeFor(this.round).ghostTint);
@@ -1141,11 +1140,10 @@ export class PlayScene extends Phaser.Scene {
     return (this.phase === 'choice' || this.phase === 'paused' || this.phase === 'cleared') && this.phaseSpentMs >= BANNER_SKIP_AFTER_MS;
   }
 
-  /** From a clear's banner on to the next round, its field fading in. */
+  /** From a clear's banner on to the next round, its field there at once (no crossfade). */
   private goNext(): void {
     if (this.phase !== 'cleared') return;
     const next = nextRound(this.round, 'cleared');
-    this.backdrop.show(next, access.reducedMotion ? 0 : ROUND_FADE_MS, fieldFor(next));
     this.round = next;
     this.startRound();
     this.publishState();

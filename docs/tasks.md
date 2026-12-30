@@ -153,6 +153,13 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T90: The next field appears at once
+Status: done
+Files: src/scenes/PlayScene.ts, src/logic/config.ts
+Depends: T89
+Acceptance:
+- Going on from a clear shows the next round's field straight away, with no crossfade from the old one.
+
 ## T89: The menu fits a phone held sideways
 Status: done
 Files: src/scenes/MenuScene.ts, src/objects/Button.ts
