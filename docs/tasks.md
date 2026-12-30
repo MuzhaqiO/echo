@@ -153,6 +153,14 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T78: Danger glow
+Status: done
+Files: src/logic/feel.ts, src/logic/config.ts, src/logic/sim.ts, src/objects/Arena.ts, src/scenes/PlayScene.ts, tests/unit/feel.test.ts
+Depends: T77
+Acceptance:
+- A solid echo near you glows red under it, stronger the closer it is (none from 190 % of the hit distance, full at a hit); phasing-in echoes don't glow.
+- Colour-blind palette and reduced motion are respected.
+
 ## T77: Catch combo
 Status: done
 Files: src/logic/feel.ts, src/logic/config.ts, src/logic/stats.ts, src/scenes/PlayScene.ts, tests/unit/feel.test.ts

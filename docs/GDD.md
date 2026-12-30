@@ -85,6 +85,9 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - Once per save (`seen` in the save): round 1's clock waits for the first move under "Hold anywhere and steer, or use the arrows, to catch the star" with an arrow to the star; after the first catch a bubble over the echo says it replays your last run; when a hunter first moves, a bubble over it says it hunts you.
 - New things, once each, a moment after a run's first move: the first pad, mud or portal on a field ("Pads push you the way their arrows point", "Mud slows you down", "Step in a portal to come out of its twin"), pointed at the nearest one; else the first winding path ("A winding path: the star may be round the bend"). One per run start (`fieldHint`). The Shop's powers tab explains upgrades and charges on the first visit.
 
+## Danger glow
+- An echo that can hurt you glows red as it comes close: a soft halo and ring under it, from 190 % of the hit distance (centre to centre) to full at the hit (`dangerLevel` in src/logic/feel.ts). Only solid echoes glow, and only while you steer. In the colour-blind palette it is vermilion; with reduced motion it doesn't flicker.
+
 ## The hunter
 - From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on a winding corridor, along the corridor's line when it cannot see the dot).
 - When picked it stops where it is, waits there for the 20 phase-in ticks (harmless), then hunts. It keeps its position through catches.

@@ -28,7 +28,7 @@ import {
   VIBRATE_DEATH_MS,
 } from '../logic/config';
 import { canPlayScored, currentStreak, dailyCoins, finishScored, startScored } from '../logic/daily';
-import { comboBonus, inWarning, isQuickCatch, nextCombo, timeLeft, warnBeep } from '../logic/feel';
+import { comboBonus, dangerLevel, inWarning, isQuickCatch, nextCombo, timeLeft, warnBeep } from '../logic/feel';
 import { addCoins, applyClear, nextUnplayedRound, spendShield, starsOf, starTimes } from '../logic/progress';
 import { chapterFinished, chapterOf, chapterStars, claimChapters } from '../logic/chapters';
 import { allCoinsCollected } from '../logic/coins';
@@ -1281,7 +1281,7 @@ export class PlayScene extends Phaser.Scene {
     view.edgeInset = run.over && run.death?.cause !== 'edge' ? 0 : run.edgeInset;
     this.powerButton.setVisible(steering && this.powersOn);
     if (steering) this.powerButton.draw({ held: run.heldPower, streak: run.streak, active }, this.time.now);
-    while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false });
+    while (view.ghosts.length < run.ghostCount) view.ghosts.push({ x: 0, y: 0, solid: false, chasing: false, danger: 0 });
     // The next echo's spot moves only when a loop starts or a revive restarts it.
     if (run !== this.spawnsOf.run || run.ghostCount !== this.spawnsOf.ghosts || run.tick <= 1) {
       const spot = run.nextEchoSpot();
@@ -1297,6 +1297,11 @@ export class PlayScene extends Phaser.Scene {
       // Nor across a revive teleport the ghost is replaying.
       if (distanceSq(this.ghostFrom, ghost) > JUMP_SQ) continue;
       this.blend(this.ghostFrom, ghost, alpha, ghost);
+    }
+    // The danger glow: only while you are steering, for solid echoes close to you.
+    const glow = steering && !run.over;
+    for (const ghost of view.ghosts) {
+      ghost.danger = glow && ghost.solid ? dangerLevel(Math.sqrt(distanceSq(ghost, view.dot)), run.hitDistance) : 0;
     }
     this.music.setEchoes(run.ghostCount);
     this.arena.draw(view, this.time.now);

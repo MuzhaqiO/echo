@@ -106,17 +106,20 @@ const KILLER_COLOR = 0xff2d55;
 const KILLER_EDGE_COLOR = 0xffffff;
 const HUNTER_SPIKES = 8;
 /** Colour-blind palette (Okabe-Ito): the reds become orange and vermillion, told apart from greens by every common type. */
+const DANGER_COLOR = 0xff3b3b;
 const COLOUR_BLIND: ReadonlyMap<number, number> = new Map([
   [TIMER_WARN_COLOR, 0xe69f00],
   [EDGE_COLOR, 0xd55e00],
   [KILLER_COLOR, 0xd55e00],
   [CHASER_RING_COLOR, 0xe69f00],
+  [DANGER_COLOR, 0xd55e00],
 ]);
 /** A warning colour, in the colour-blind palette when that is on. */
 function colour(base: number): number {
   return access.colourBlind ? (COLOUR_BLIND.get(base) ?? base) : base;
 }
 const SPAWN_MARK_COLOR = 0x1b1530;
+const DANGER_ALPHA = 0.8;
 const SPAWN_MARK_ALPHA = 0.4;
 const SPAWN_MARK_DASHES = 8;
 
@@ -125,6 +128,8 @@ export interface GhostView extends MutableVec {
   solid: boolean;
   /** Hunts the player instead of replaying its path. */
   chasing: boolean;
+  /** How close it is to touching you, 0 to 1: a red glow under it (src/logic/feel.ts dangerLevel). */
+  danger: number;
 }
 
 /** One dot of a ghost's path hint; `fade` is 1 for the nearest, less further ahead. */
@@ -517,6 +522,7 @@ export class Arena {
         .setPosition(x, this.placeY(position) + bobPx * Math.sin(timeMs * BOB_SPEED + i * 1.7))
         .setAlpha(position.solid ? GHOST_SOLID_ALPHA : GHOST_PHASE_IN_ALPHA)
         .setTint(powerTint ?? (position.chasing ? CHASER_TINT : this.ghostTint));
+      if (position.danger > 0) this.drawDanger(x, this.placeY(position), position.danger, timeMs);
       if (position.chasing) this.drawHunterRing(x, this.placeY(position), position.solid, timeMs);
       if (i === view.killer) this.drawKillerRing(x, this.placeY(position), timeMs);
     }
@@ -616,6 +622,18 @@ export class Arena {
     const width = Math.max(3, radius * 0.22);
     this.marks.lineStyle(width * 1.8, KILLER_EDGE_COLOR, 0.8).strokeCircle(x, y, radius * (1 + 0.2 * beat));
     this.marks.lineStyle(width, colour(KILLER_COLOR), 1).strokeCircle(x, y, radius * (1 + 0.2 * beat));
+  }
+
+  /** A red glow under an echo about to touch you: stronger the closer it is, with a quick flicker (none with reduced motion). */
+  private drawDanger(x: number, y: number, danger: number, timeMs: number): void {
+    const radius = this.toPx(this.bodyRadius * GHOST_DRAW_SCALE);
+    const flicker = access.reducedMotion ? 1 : 0.8 + 0.2 * Math.sin(timeMs * 0.03);
+    const alpha = DANGER_ALPHA * danger * flicker;
+    // A soft halo wider than the echo, brighter towards it.
+    this.marks.fillStyle(colour(DANGER_COLOR), alpha * 0.35).fillCircle(x, y, radius * 1.6);
+    this.marks.fillStyle(colour(DANGER_COLOR), alpha * 0.6).fillCircle(x, y, radius * 1.3);
+    this.marks.fillStyle(colour(DANGER_COLOR), alpha).fillCircle(x, y, radius * 1.05);
+    this.marks.lineStyle(Math.max(2, radius * 0.12), colour(DANGER_COLOR), Math.min(1, alpha * 1.2)).strokeCircle(x, y, radius * 1.3);
   }
 
   /** A red ring under the chaser, pulsing while it can kill. */

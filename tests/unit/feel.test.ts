@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comboBonus, inWarning, isQuickCatch, nextCombo, timeLeft, warnBeep } from '../../src/logic/feel';
+import { comboBonus, dangerLevel, inWarning, isQuickCatch, nextCombo, timeLeft, warnBeep } from '../../src/logic/feel';
 
 describe('feel', () => {
   it('calls catches before tick 90 quick', () => {
@@ -35,5 +35,20 @@ describe('catch combo', () => {
     expect(bonuses).toEqual([0, 1, 2, 0, 0, 1, 2, 3, 4, 4, 4]);
     expect(comboBonus(0)).toBe(0);
     expect(comboBonus(1)).toBe(0);
+  });
+});
+
+describe('danger glow', () => {
+  it('is 0 far away, rises as an echo nears and is 1 at the hit distance', () => {
+    expect(dangerLevel(2000, 1000)).toBe(0);
+    expect(dangerLevel(1900, 1000)).toBe(0);
+    expect(dangerLevel(1450, 1000)).toBeCloseTo(0.5);
+    expect(dangerLevel(1000, 1000)).toBe(1);
+    expect(dangerLevel(200, 1000)).toBe(1);
+    expect(dangerLevel(1200, 1000)).toBeGreaterThan(dangerLevel(1600, 1000));
+  });
+  it('is 0 for a bad hit distance or distance', () => {
+    expect(dangerLevel(500, 0)).toBe(0);
+    expect(dangerLevel(Number.NaN, 1000)).toBe(0);
   });
 });

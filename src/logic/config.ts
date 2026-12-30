@@ -150,6 +150,8 @@ export const CHAPTER_REWARD = 100;
 
 /** A catch within this many ticks of the loop start is "Quick!" (+1 coin). */
 export const QUICK_CATCH_TICKS = 90;
+/** Danger glow: an echo glows from this many percent of the hit distance (centre to centre) and fully red at the hit. */
+export const DANGER_FROM_PERCENT = 190;
 /** Catch combo: the most extra coins one catch of a quick streak pays. */
 export const COMBO_MAX_BONUS = 4;
 export const POP_COINS = 1;

@@ -197,6 +197,8 @@ export class Run {
   readonly #radiusSet: boolean;
   /** A ghost hits closer than this, centre to centre, squared: HIT_PERCENT of the drawn bodies touching. */
   readonly #hitSq: number;
+  /** The hit distance, centre to centre. */
+  readonly hitDistance: number;
   readonly #nearSq: number;
   readonly #pickupSq: number;
   readonly #tune: DifficultyTune;
@@ -221,6 +223,7 @@ export class Run {
     this.#radius = Math.max(1, Math.trunc(options.radius ?? DOT_RADIUS));
     const hit = Math.trunc((this.#radius * 2 * HIT_PERCENT) / 100);
     this.#hitSq = hit * hit;
+    this.hitDistance = hit;
     // A near miss keeps the default's margin outside a hit.
     const near = hit + NEAR_MISS_DISTANCE - DOT_RADIUS - GHOST_RADIUS;
     this.#nearSq = near * near;
