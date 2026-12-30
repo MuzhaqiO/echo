@@ -16,63 +16,42 @@ interface Layout {
   readonly portals: readonly (readonly [Vec, Vec])[];
 }
 
-/** The convex shapes share one layout, a quarter turn further per shape so they differ. */
-const CONVEX: Layout = {
-  pads: [
-    { x: -4_200, y: -2_600 },
-    { x: 4_200, y: 2_600 },
-  ],
-  mud: [
-    { x: 3_600, y: -3_400 },
-    { x: -3_600, y: 3_400 },
-  ],
-  portals: [
-    [
-      { x: 0, y: -5_200 },
-      { x: 0, y: 5_200 },
-    ],
-  ],
+const v = (x: number, y: number): Vec => ({ x, y });
+
+/** The wide box shapes share one layout; the hexagon has it mirrored, so they differ. */
+const WIDE: Layout = {
+  pads: [v(-9_000, -4_500), v(9_000, 4_500)],
+  mud: [v(9_000, -4_500), v(-9_000, 4_500)],
+  portals: [[v(-13_500, 0), v(13_500, 0)]],
 };
 
 const LAYOUTS: Record<FieldShape, Layout> = {
-  circle: CONVEX,
-  square: turn(CONVEX, 1),
-  hexagon: turn(CONVEX, 2),
-  diamond: turn(CONVEX, 3),
-  cross: {
-    pads: [
-      { x: 0, y: -6_000 },
-      { x: 6_000, y: 0 },
-    ],
-    mud: [
-      { x: 0, y: 6_000 },
-      { x: -6_000, y: 0 },
-    ],
-    portals: [
-      [
-        { x: -8_200, y: 2_000 },
-        { x: 8_200, y: -2_000 },
-      ],
-    ],
+  oval: WIDE,
+  rect: WIDE,
+  hexagon: mirror(WIDE),
+  // Pulled in: the diamond narrows toward its corners.
+  diamond: {
+    pads: [v(-6_000, -3_000), v(6_000, 3_000)],
+    mud: [v(6_000, -3_000), v(-6_000, 3_000)],
+    portals: [[v(-12_000, 0), v(12_000, 0)]],
   },
-  // Pads on the straights, mud on the bends, a portal across the infield.
-  track: {
-    pads: [
-      { x: -2_200, y: -4_300 },
-      { x: 2_200, y: 4_300 },
-    ],
-    mud: [
-      { x: 7_900, y: 0 },
-      { x: -7_900, y: 0 },
-    ],
-    portals: [
-      [
-        { x: 6_640, y: -3_040 },
-        { x: -6_640, y: 3_040 },
-      ],
-    ],
+  // Along the arms.
+  cross: {
+    pads: [v(-10_000, 0), v(0, -6_500)],
+    mud: [v(10_000, 0), v(0, 6_500)],
+    portals: [[v(-14_500, 0), v(14_500, 0)]],
   },
 };
+
+/** The layout flipped top to bottom. */
+function mirror(layout: Layout): Layout {
+  const flip = (p: Vec): Vec => ({ x: p.x, y: -p.y + 0 });
+  return {
+    pads: layout.pads.map(flip),
+    mud: layout.mud.map(flip),
+    portals: layout.portals.map(([a, b]) => [flip(a), flip(b)] as const),
+  };
+}
 
 const DIAGONAL = Math.round(PAD_PUSH * 0.7071);
 /** The eight ways a pad can push, as integers. */
@@ -93,20 +72,6 @@ export function padPush(round: number, index: number): Vec {
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   h = (h ^ (h >>> 16)) >>> 0;
   return PAD_PUSHES[h % PAD_PUSHES.length] ?? { x: PAD_PUSH, y: 0 };
-}
-
-/** The layout turned by `quarters` quarter turns (exact on integers). */
-function turn(layout: Layout, quarters: number): Layout {
-  const rotate = (v: Vec): Vec => {
-    let { x, y } = v;
-    for (let i = 0; i < quarters; i++) [x, y] = [-y + 0, x];
-    return { x, y };
-  };
-  return {
-    pads: layout.pads.map(rotate),
-    mud: layout.mud.map(rotate),
-    portals: layout.portals.map(([a, b]) => [rotate(a), rotate(b)] as const),
-  };
 }
 
 /** The hazards of a round on its field: pads from HAZARDS_FROM[0], mud from [1], portals from [2]. */

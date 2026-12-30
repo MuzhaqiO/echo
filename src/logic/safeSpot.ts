@@ -1,9 +1,8 @@
 // Where a shield revive puts the dot: the grid point that keeps farthest from every ghost over the next ticks.
-import { ARENA_RADIUS, REVIVE_GRID_STEP, SPARK_EDGE_MARGIN } from './config';
+import { FIELD_HALF_H, FIELD_HALF_W, REVIVE_GRID_STEP, SPARK_EDGE_MARGIN } from './config';
 import { insideField, type FieldShape } from './fields';
 import type { Vec } from './vec';
 
-const REACH = ARENA_RADIUS - SPARK_EDGE_MARGIN;
 const candidates = new Map<FieldShape, readonly Vec[]>();
 
 /**
@@ -14,9 +13,10 @@ export function reviveCandidates(shape: FieldShape): readonly Vec[] {
   const known = candidates.get(shape);
   if (known) return known;
   const points: Vec[] = [];
-  const steps = Math.floor(REACH / REVIVE_GRID_STEP);
-  for (let j = -steps; j <= steps; j++) {
-    for (let i = -steps; i <= steps; i++) {
+  const across = Math.floor((FIELD_HALF_W - SPARK_EDGE_MARGIN) / REVIVE_GRID_STEP);
+  const down = Math.floor((FIELD_HALF_H - SPARK_EDGE_MARGIN) / REVIVE_GRID_STEP);
+  for (let j = -down; j <= down; j++) {
+    for (let i = -across; i <= across; i++) {
       // + 0 turns -0 into 0, which positions never hold elsewhere.
       const x = i * REVIVE_GRID_STEP + 0;
       const y = j * REVIVE_GRID_STEP + 0;
@@ -27,8 +27,8 @@ export function reviveCandidates(shape: FieldShape): readonly Vec[] {
   return points;
 }
 
-/** The circle's candidates. */
-export const REVIVE_CANDIDATES: readonly Vec[] = reviveCandidates('circle');
+/** The oval's candidates. */
+export const REVIVE_CANDIDATES: readonly Vec[] = reviveCandidates('oval');
 
 /**
  * Smallest squared distance from `point` to any ghost over ticks `from` to `from + ticks - 1`.
@@ -59,7 +59,7 @@ export function safeSpot(
   from: number,
   ticks: number,
   fallback: Vec,
-  shape: FieldShape = 'circle',
+  shape: FieldShape = 'oval',
 ): Vec {
   if (paths.length === 0) return fallback;
   const points = reviveCandidates(shape);

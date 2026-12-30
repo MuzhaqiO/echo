@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_RADIUS, POWER_CATCH_TICKS, REVIVE_GRACE_TICKS, SPARK_RADIUS } from '../../src/logic/config';
+import { DOT_RADIUS, POWER_CATCH_TICKS, REVIVE_GRACE_TICKS, SPARK_RADIUS, STAR_DRIFT_SPEED } from '../../src/logic/config';
 import { pickPower, powerTicks, type Power } from '../../src/logic/powers';
 import { REVIVE_CANDIDATES } from '../../src/logic/safeSpot';
 import { createRun, simulate, step, type Run, type RunOptions } from '../../src/logic/sim';
+import { insideField } from '../../src/logic/fields';
 import { hazardsFor, type Hazard } from '../../src/logic/hazards';
 import type { Vec } from '../../src/logic/vec';
 
@@ -30,7 +31,7 @@ function play(run: Run, log: readonly Vec[]): void {
  * Three sparks the dot reaches in a straight line each: loop 1 right along y = 0 (34 ticks,
  * caught at (3740, 0)), loop 2 down along x = 3740 (37 ticks), loop 3 left along y = 4070 (68 ticks).
  */
-const THREE = sparks({ x: 4_400, y: 0 }, { x: 4_400, y: 4_400 }, { x: -4_400, y: 4_400 }, { x: 6_000, y: -6_000 });
+const THREE = sparks({ x: 4_450, y: 0 }, { x: 4_400, y: 4_400 }, { x: -4_400, y: 4_400 }, { x: 6_000, y: -6_000 });
 const TO_FIRST = repeat(RIGHT, 34);
 const TO_SECOND = repeat(DOWN, 37);
 const TO_THIRD = repeat(LEFT, 68);
@@ -88,12 +89,14 @@ describe('loops and ghosts', () => {
     expect(out).toEqual({ x: 660, y: 0 });
   });
 
-  it('records the capped input and clamps the dot to the arena', () => {
+  it('records the capped input and keeps the dot in the field', () => {
     const run = createRun(1, sparks({ x: 0, y: 8_000 }));
     step(run, { x: 500.7, y: Number.NaN });
-    expect(run.inputLog).toEqual([{ x: 110, y: 0 }]);
-    play(run, repeat(RIGHT, 100));
-    expect(run.dot).toEqual({ x: 9_680, y: 0 });
+    expect(run.inputLog).toEqual([{ x: 140, y: 0 }]);
+    play(run, repeat(RIGHT, 160));
+    // At the oval's round right end, sliding along it.
+    expect(run.dot.x).toBeGreaterThan(16_500);
+    expect(insideField('oval', run.dot.x, run.dot.y, DOT_RADIUS)).toBe(true);
   });
 });
 
@@ -127,11 +130,11 @@ describe('death and pickup', () => {
         const result = step(run, input);
         return result?.nearMiss ? [result.tick] : [];
       });
-    // 770 from the ghost: within 1 100 from tick 20 on, when it turns solid; once only.
+    // 770 from the ghost: within 1 250 from tick 20 on, when it turns solid; once only.
     expect(near(repeat(STILL, 21))).toEqual([20]);
     // Away while it walks right to its path end (tick 46: a new pass), then back with it as it
-    // walks home: 1 320 apart until it stands at the origin, within 1 100 at tick 56.
-    expect(near([...repeat(RIGHT, 12), ...repeat(STILL, 14), ...repeat(LEFT, 10), ...repeat(STILL, 11)])).toEqual([56]);
+    // walks home: 1 320 apart until it stands at the origin (tick 53), within 1 250 at tick 54.
+    expect(near([...repeat(RIGHT, 12), ...repeat(STILL, 14), ...repeat(LEFT, 10), ...repeat(STILL, 11)])).toEqual([54]);
     expect(run.alive).toBe(true);
     // Walking into it is a hit, not a near miss.
     const hit = withGhostAtOrigin();
@@ -158,11 +161,10 @@ describe('death and pickup', () => {
     play(run, [...repeat(LEFT, 7), ...repeat(STILL, 14)]);
     run.revive();
     // Walk back onto the standing ghost (frames 20 to 39 at the origin) and wait there.
-    const back = { x: -Math.sign(run.dot.x) * 110, y: -Math.sign(run.dot.y) * 110 };
+    const toward = (d: number): number => Math.max(-90, Math.min(90, d));
     const ticks: number[] = [];
-    while (run.alive && ticks.length < 400) {
-      const close = Math.abs(run.dot.x) < 110 && Math.abs(run.dot.y) < 110;
-      step(run, close ? { x: -run.dot.x, y: -run.dot.y } : back);
+    while (run.alive && ticks.length < 600) {
+      step(run, { x: toward(-run.dot.x), y: toward(-run.dot.y) });
       ticks.push(run.graceLeft);
     }
     expect(run.death?.cause).toBe('ghost');
@@ -220,20 +222,20 @@ describe('death and pickup', () => {
     expect(simulate(1, [STILL, STILL], undefined, [1])).toMatchObject({ valid: false, reason: 'revive while alive' });
   });
 
-  it('uses a strict 640 radius for ghosts', () => {
+  it('uses a strict 740 radius for ghosts', () => {
     const at = (x: number): boolean => {
       const run = withGhostAtOrigin();
       play(run, [LEFT, { x: x - 660, y: 0 }, ...repeat(STILL, 20)]);
       return run.alive;
     };
-    expect(at(640)).toBe(true);
-    expect(at(639)).toBe(false);
+    expect(at(740)).toBe(true);
+    expect(at(739)).toBe(false);
   });
 
   it('checks ghosts before the spark', () => {
-    // The loop 2 spark sits on the ghost: in reach (749 to 639) only on tick 20, when the ghost turns solid.
+    // The loop 2 spark sits on the ghost: in reach (791 to 681) only on tick 20, when the ghost turns solid.
     const run = withGhostAtOrigin(sparks({ x: 1_500, y: 0 }, ORIGIN));
-    play(run, [{ x: -21, y: 0 }, ...repeat(STILL, 19), LEFT]);
+    play(run, [{ x: 21, y: 0 }, ...repeat(STILL, 19), LEFT]);
     expect(run.death).toEqual({ cause: 'ghost', loop: 2, tick: 20, ghost: 0 });
     expect(run.ghostCount).toBe(1);
   });
@@ -247,8 +249,8 @@ describe('death and pickup', () => {
     expect([run.loopsSurvived, run.ghostCount]).toEqual([0, 0]);
   });
 
-  it('picks up the spark at distance 740 but not 741', () => {
-    for (const [x, loop] of [[740, 2], [741, 1]] as const) {
+  it('picks up the spark at distance 790 but not 791', () => {
+    for (const [x, loop] of [[790, 2], [791, 1]] as const) {
       const run = createRun(1, sparks({ x, y: 0 }, { x: 8_000, y: 0 }));
       step(run, STILL);
       expect(run.loop).toBe(loop);
@@ -320,7 +322,7 @@ describe('simulate', () => {
   });
 
   it('rejects a vector longer than the cap, or not an integer', () => {
-    for (const bad of [{ x: 111, y: 0 }, { x: 110, y: 110 }, { x: 0.5, y: 0 }]) {
+    for (const bad of [{ x: 141, y: 0 }, { x: 140, y: 140 }, { x: 0.5, y: 0 }]) {
       expect(simulate(1, [STILL, bad], THREE)).toMatchObject({ valid: false, index: 1 });
     }
   });
@@ -470,7 +472,7 @@ describe('hazards', () => {
     const pad = { kind: 'pad', x: 0, y: 0, r: 1_000, push: { x: 130, y: 0 } } as const;
     const run = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [pad] });
     step(run, RIGHT);
-    expect(run.dot).toEqual({ x: 200, y: 0 });
+    expect(run.dot).toEqual({ x: 240, y: 0 });
     const back = createRun(1, { ...sparks({ x: 9_000, y: 0 }), hazards: [pad] });
     step(back, { x: -110, y: 0 });
     expect(back.dot).toEqual({ x: 20, y: 0 });
@@ -502,43 +504,43 @@ describe('hazards', () => {
   });
 
   it('keeps stars clear of portals and replays exactly', () => {
-    const hazards = hazardsFor(19, 'circle');
-    const run = createRun(5, { field: 'circle', hazards, goal: 30 });
+    const hazards = hazardsFor(19, 'oval');
+    const run = createRun(5, { field: 'oval', hazards, goal: 30 });
     for (let loop = 1; loop <= 8; loop++) {
       for (const h of hazards) if (h.kind === 'portal') expect(Math.hypot(run.spark.x - h.x, run.spark.y - h.y)).toBeGreaterThan(h.r);
       const s = run.spark;
       while (run.loop === loop && run.alive) step(run, { x: Math.sign(s.x - run.dot.x) * 70, y: Math.sign(s.y - run.dot.y) * 70 });
       if (!run.alive) break;
     }
-    const replay = simulate(5, run.inputLog, { field: 'circle', hazards, goal: 30 });
+    const replay = simulate(5, run.inputLog, { field: 'oval', hazards, goal: 30 });
     expect(replay).toMatchObject({ valid: true, checksum: run.checksum() });
   });
 });
 
 describe('boss rounds', () => {
   it('drift: the star moves every tick and the run replays exactly', () => {
-    const run = createRun(9, { field: 'hexagon', boss: 'drift', goal: 10 });
+    const run = createRun(9, { field: 'oval', boss: 'drift', goal: 10 });
     const start = run.spark;
     play(run, repeat(STILL, 10));
     expect(run.spark).not.toEqual(start);
-    expect(Math.hypot(run.spark.x - start.x, run.spark.y - start.y)).toBeLessThanOrEqual(26 * 10 + 1);
+    expect(Math.hypot(run.spark.x - start.x, run.spark.y - start.y)).toBeLessThanOrEqual((STAR_DRIFT_SPEED + 1) * 10);
     play(run, repeat(RIGHT, 60));
-    expect(simulate(9, run.inputLog, { field: 'hexagon', boss: 'drift', goal: 10 })).toMatchObject({ valid: true, checksum: run.checksum() });
+    expect(simulate(9, run.inputLog, { field: 'oval', boss: 'drift', goal: 10 })).toMatchObject({ valid: true, checksum: run.checksum() });
   });
 
   it('shrink: the closing edge catches a dot that stays by the wall', () => {
-    const edge = createRun(9, { field: 'square', boss: 'shrink', goal: 10, sparkFor: () => ({ x: 0, y: -6_000 }) });
+    const edge = createRun(9, { field: 'rect', boss: 'shrink', goal: 10, sparkFor: () => ({ x: 0, y: -6_000 }) });
     play(edge, repeat(RIGHT, 200));
     expect(edge.death).toMatchObject({ cause: 'edge' });
-    const middle = createRun(9, { field: 'square', boss: 'shrink', goal: 10, sparkFor: () => ({ x: 0, y: -6_000 }) });
+    const middle = createRun(9, { field: 'rect', boss: 'shrink', goal: 10, sparkFor: () => ({ x: 0, y: -6_000 }) });
     play(middle, repeat(STILL, 300));
     expect(middle.alive).toBe(true);
     expect(middle.edgeInset).toBeGreaterThan(0);
   });
 
   it('shrink: stars stay inside the walls at their closest', () => {
-    const run = createRun(4, { field: 'square', boss: 'shrink', sparkFor: () => ({ x: 8_000, y: 8_000 }) });
-    expect(Math.abs(run.spark.x)).toBeLessThan(8_600 - 2_600);
+    const run = createRun(4, { field: 'rect', boss: 'shrink', sparkFor: () => ({ x: 15_000, y: 8_000 }) });
+    expect(Math.abs(run.spark.y)).toBeLessThan(9_200 - 2_600);
   });
 
   it('rush: echoes replay one and a half times as fast', () => {

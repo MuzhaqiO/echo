@@ -3,20 +3,24 @@
 
 export const TICKS_PER_SECOND = 60;
 export const ROUND_TICKS = 480;
+/** Units from the middle to the top edge of the field box; the screen fits the box (half sizes below). */
 export const ARENA_RADIUS = 10_000;
+/** Fields fit a box this wide and tall (half sizes): about the shape of a sideways phone. */
+export const FIELD_HALF_W = 17_000;
+export const FIELD_HALF_H = ARENA_RADIUS;
 export const START_X = 0;
 export const START_Y = 0;
-export const DOT_RADIUS = 320;
-export const GHOST_RADIUS = 320;
+export const DOT_RADIUS = 370;
+export const GHOST_RADIUS = 370;
 export const SPARK_RADIUS = 420;
 /** Longest input vector per tick, in units. */
-export const SPEED_CAP = 110;
+export const SPEED_CAP = 140;
 /** Ghosts are harmless during ticks 0 to GHOST_PHASE_IN_TICKS - 1. */
 export const GHOST_PHASE_IN_TICKS = 20;
 export const REAPPEAR_MARKER_TICKS = 60;
 export const GHOST_LOOK_AHEAD_TICKS = 20;
 /** A solid ghost passing this close (centre to centre) without a hit is a near miss. */
-export const NEAR_MISS_DISTANCE = 1_100;
+export const NEAR_MISS_DISTANCE = 1_250;
 export const SPARK_EDGE_MARGIN = 1_200;
 /** When this many ghosts are on the field, one of them (picked by the seed) starts to chase you. */
 export const CHASER_MIN_GHOSTS = 5;
@@ -29,10 +33,10 @@ export const REVIVE_GRACE_TICKS = 90;
 export const REVIVE_LOOK_AHEAD_TICKS = 60;
 /** Revive candidates: a square grid with this spacing, inside SPARK_EDGE_MARGIN of the edge. */
 export const REVIVE_GRID_STEP = 1_100;
-export const SPARK_MIN_DISTANCE = 5_000;
+export const SPARK_MIN_DISTANCE = 6_500;
 export const SPARK_PLACEMENT_ATTEMPTS = 64;
 export const DAILY_ATTEMPTS = 3;
-export const DAILY_SEED_PREFIX = 'echo-v2-';
+export const DAILY_SEED_PREFIX = 'echo-v3-';
 /** Daily missions per UTC day. */
 export const MISSIONS_PER_DAY = 3;
 /** Hunter ticks are saved in batches of this many, not every tick. */
@@ -54,7 +58,7 @@ export const DOT_DRAW_SCALE = 16 / 10;
 /** Ghosts are drawn as big as the player: you can graze a ghost's edge and live. */
 export const GHOST_DRAW_SCALE = DOT_DRAW_SCALE;
 export const HUD_BAND_PX = 56;
-/** Arena diameter as a share of min(width, height minus the HUD band). */
+/** The field box's height as a share of the screen below the HUD band (less if the width is short). */
 export const ARENA_SCREEN_FRACTION = 0.92;
 /** Banners, in ms of real time; no ticks run while one shows. */
 export const ROUND_INTRO_MS = 1_400;
@@ -147,16 +151,16 @@ export const MUD_RADIUS = 1_400;
 export const PORTAL_RADIUS = 800;
 /** Movement on a pad and in mud, as a fraction [numerator, denominator]. */
 /** A pad pushes everything on it this many units a tick its way: more than SPEED_CAP, so walking against it loses ground. */
-export const PAD_PUSH = 130;
+export const PAD_PUSH = 165;
 /** The fastest anything moves on a pad, running with the push. */
-export const PAD_MAX_SPEED = 200;
+export const PAD_MAX_SPEED = 250;
 export const MUD_SPEED: readonly [number, number] = [1, 2];
 
 /** Every this many rounds is a boss round (src/logic/boss.ts), cleared for BOSS_COIN_MULTIPLIER times the coins. */
 export const BOSS_EVERY = 10;
 export const BOSS_COIN_MULTIPLIER = 2;
 /** Drift boss: the star's speed, in units per tick. */
-export const STAR_DRIFT_SPEED = 26;
+export const STAR_DRIFT_SPEED = 32;
 /** Closing walls: the deadly edge starts closing after this many ticks of a loop, up to SHRINK_MAX by its end. */
 export const SHRINK_START_TICKS = 60;
 export const SHRINK_MAX = 2_600;

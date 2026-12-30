@@ -1,78 +1,164 @@
 // Field shapes: where a centre point may be, in integer arena units around (0, 0), and how movement
-// slides along the edge. Every shape fits the square from -ARENA_RADIUS to ARENA_RADIUS.
-import { ARENA_RADIUS, DOT_RADIUS } from './config';
-import { clampToArena, type Vec } from './vec';
+// slides along the edge. Every field is data (a polygon, or a corridor round a line) and fits the
+// box from -FIELD_HALF_W to FIELD_HALF_W across and -FIELD_HALF_H to FIELD_HALF_H down.
+import { BOSS_EVERY, DOT_RADIUS, FIELD_HALF_H, FIELD_HALF_W } from './config';
+import type { Vec } from './vec';
 
-export type FieldShape = 'circle' | 'square' | 'hexagon' | 'diamond' | 'track' | 'cross';
+export type FieldShape = 'oval' | 'rect' | 'hexagon' | 'diamond' | 'cross';
 
-/** Round 1 is the circle; the racetrack comes at round 3 (before any hunter), then every 6th round. */
-export const FIELD_ORDER: readonly FieldShape[] = ['circle', 'square', 'track', 'hexagon', 'diamond', 'cross'];
+/** A field: a closed polygon, or every point within `half` of a line (a corridor with round ends). */
+export type FieldDef =
+  | { readonly kind: 'poly'; readonly points: readonly Vec[]; readonly start: Vec }
+  | { readonly kind: 'path'; readonly points: readonly Vec[]; readonly half: number; readonly start: Vec };
+
+/** Round 1 is the oval; the shapes cycle from there. */
+export const FIELD_ORDER: readonly FieldShape[] = ['oval', 'rect', 'hexagon', 'diamond', 'cross'];
+
+/** Boss rounds have their own field, one per twist in BOSS_ORDER (src/logic/boss.ts): drift, shrink, rush. */
+export const BOSS_FIELDS: readonly FieldShape[] = ['oval', 'rect', 'cross'];
 
 export function fieldFor(round: number): FieldShape {
+  if (Number.isInteger(round) && round >= BOSS_EVERY && round % BOSS_EVERY === 0) {
+    // The index is always inside the table.
+    return BOSS_FIELDS[(round / BOSS_EVERY - 1) % BOSS_FIELDS.length]!;
+  }
   const index = (((round - 1) % FIELD_ORDER.length) + FIELD_ORDER.length) % FIELD_ORDER.length;
   // The index is always inside the table.
   return FIELD_ORDER[index]!;
 }
 
-// Sizes in arena units.
-export const SQUARE_HALF = 8_600;
-export const DIAMOND_REACH = ARENA_RADIUS;
-/** Flat-topped hexagon: distance from the middle to each edge (circumradius 10 000). */
-export const HEX_APOTHEM = 8_660;
-export const CROSS_ARM_HALF_WIDTH = 3_800;
-export const CROSS_ARM_REACH = 9_600;
-/** Racetrack: two half circles around (+-TRACK_HALF_STRAIGHT, 0), the lane between the radii. */
-export const TRACK_HALF_STRAIGHT = 3_600;
-export const TRACK_OUTER = 6_200;
-export const TRACK_INNER = 2_400;
+const MIDDLE: Vec = { x: 0, y: 0 };
+const box = (w: number, h: number): Vec[] => [
+  { x: -w, y: -h },
+  { x: w, y: -h },
+  { x: w, y: h },
+  { x: -w, y: h },
+];
 
-/** Where a run starts: the middle, or the middle of the top straight on the track. */
+/** Every field, by name. */
+export const FIELDS: Record<FieldShape, FieldDef> = {
+  // A capsule: everything within FIELD_HALF_H of a line across the middle.
+  oval: {
+    kind: 'path',
+    points: [
+      { x: -(FIELD_HALF_W - FIELD_HALF_H), y: 0 },
+      { x: FIELD_HALF_W - FIELD_HALF_H, y: 0 },
+    ],
+    half: FIELD_HALF_H,
+    start: MIDDLE,
+  },
+  rect: { kind: 'poly', points: box(16_400, 9_200), start: MIDDLE },
+  hexagon: {
+    kind: 'poly',
+    points: [
+      { x: -12_000, y: -9_200 },
+      { x: 12_000, y: -9_200 },
+      { x: FIELD_HALF_W, y: 0 },
+      { x: 12_000, y: 9_200 },
+      { x: -12_000, y: 9_200 },
+      { x: -FIELD_HALF_W, y: 0 },
+    ],
+    start: MIDDLE,
+  },
+  diamond: {
+    kind: 'poly',
+    points: [
+      { x: 0, y: -FIELD_HALF_H },
+      { x: FIELD_HALF_W, y: 0 },
+      { x: 0, y: FIELD_HALF_H },
+      { x: -FIELD_HALF_W, y: 0 },
+    ],
+    start: MIDDLE,
+  },
+  // A long arm across and a short one down.
+  cross: {
+    kind: 'poly',
+    points: [
+      { x: -4_200, y: -9_600 },
+      { x: 4_200, y: -9_600 },
+      { x: 4_200, y: -3_800 },
+      { x: 16_600, y: -3_800 },
+      { x: 16_600, y: 3_800 },
+      { x: 4_200, y: 3_800 },
+      { x: 4_200, y: 9_600 },
+      { x: -4_200, y: 9_600 },
+      { x: -4_200, y: 3_800 },
+      { x: -16_600, y: 3_800 },
+      { x: -16_600, y: -3_800 },
+      { x: -4_200, y: -3_800 },
+    ],
+    start: MIDDLE,
+  },
+};
+
+/** Where a run starts. */
 export function fieldStart(shape: FieldShape): Vec {
-  return shape === 'track' ? { x: 0, y: -((TRACK_OUTER + TRACK_INNER) / 2) } : { x: 0, y: 0 };
+  return FIELDS[shape].start;
+}
+
+/** Squared distance from (x, y) to the segment a-b (plain IEEE math: the same on every run). */
+function segmentDistanceSq(x: number, y: number, a: Vec, b: Vec): number {
+  const ex = b.x - a.x;
+  const ey = b.y - a.y;
+  const lengthSq = ex * ex + ey * ey;
+  let t = lengthSq === 0 ? 0 : ((x - a.x) * ex + (y - a.y) * ey) / lengthSq;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const dx = x - (a.x + t * ex);
+  const dy = y - (a.y + t * ey);
+  return dx * dx + dy * dy;
+}
+
+/** Squared distance from (x, y) to the nearest edge of a closed polygon, or to an open line. */
+export function edgeDistanceSq(points: readonly Vec[], x: number, y: number, closed: boolean): number {
+  const n = points.length;
+  const first = points[0];
+  if (n === 1 && first) return (x - first.x) ** 2 + (y - first.y) ** 2;
+  let best = Infinity;
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    // Both indexes are inside the list.
+    const d = segmentDistanceSq(x, y, points[i]!, points[(i + 1) % n]!);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/** Even-odd rule: a ray to the right crosses the polygon's edges an odd number of times. */
+function insidePolygon(points: readonly Vec[], x: number, y: number): boolean {
+  let inside = false;
+  const n = points.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    // Both indexes are inside the list.
+    const a = points[i]!;
+    const b = points[j]!;
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
 }
 
 /**
  * A centre at (x, y) is at least `inset` units inside the field's edges (a negative inset reaches
- * outside them). Integer math only: slanted edges use normals in thousandths.
+ * that far outside them).
  */
 export function insideField(shape: FieldShape, x: number, y: number, inset: number): boolean {
-  const ax = Math.abs(x);
-  const ay = Math.abs(y);
-  switch (shape) {
-    case 'circle': {
-      const reach = ARENA_RADIUS - inset;
-      return reach >= 0 && x * x + y * y <= reach * reach;
-    }
-    case 'square':
-      return ax <= SQUARE_HALF - inset && ay <= SQUARE_HALF - inset;
-    case 'diamond':
-      // Edge normal (1, 1) / sqrt 2: |x| + |y| <= reach - inset * sqrt 2.
-      return 1_000 * (ax + ay) <= 1_000 * DIAMOND_REACH - 1_414 * inset;
-    case 'hexagon':
-      // Top and bottom edges, and four slanted edges with normal (sqrt 3 / 2, 1 / 2).
-      return ay <= HEX_APOTHEM - inset && 866 * ax + 500 * ay <= 1_000 * (HEX_APOTHEM - inset);
-    case 'cross': {
-      const wide = ax <= CROSS_ARM_REACH - inset && ay <= CROSS_ARM_HALF_WIDTH - inset;
-      const tall = ax <= CROSS_ARM_HALF_WIDTH - inset && ay <= CROSS_ARM_REACH - inset;
-      return wide || tall;
-    }
-    case 'track': {
-      const qx = Math.max(ax - TRACK_HALF_STRAIGHT, 0);
-      const d = qx * qx + ay * ay;
-      const outer = TRACK_OUTER - inset;
-      const inner = Math.max(0, TRACK_INNER + inset);
-      return outer >= 0 && d <= outer * outer && d >= inner * inner;
-    }
+  if (Math.abs(x) > FIELD_HALF_W - inset || Math.abs(y) > FIELD_HALF_H - inset) return false;
+  const field = FIELDS[shape];
+  if (field.kind === 'path') {
+    const reach = field.half - inset;
+    return reach >= 0 && edgeDistanceSq(field.points, x, y, false) <= reach * reach;
   }
+  const inside = insidePolygon(field.points, x, y);
+  if (inset === 0) return inside;
+  const d = edgeDistanceSq(field.points, x, y, true);
+  return inset > 0 ? inside && d >= inset * inset : inside || d <= inset * inset;
 }
 
 /**
  * Moves a centre that must stay `inset` inside the field by `move`. Blocked moves slide along
  * the edge: of the moves along each axis and each diagonal, the longest that stays inside wins
- * (ties go to the first). Fully blocked: it stays. The circle keeps its exact projection rule.
+ * (ties go to the first). Fully blocked: it stays.
  */
 export function moveInField(shape: FieldShape, from: Vec, move: Vec, inset: number = DOT_RADIUS): Vec {
-  if (shape === 'circle' && inset === DOT_RADIUS) return clampToArena({ x: from.x + move.x, y: from.y + move.y });
   const full = { x: from.x + move.x, y: from.y + move.y };
   if (insideField(shape, full.x, full.y, inset)) return full;
   const along = Math.trunc((move.x + move.y) / 2) + 0;

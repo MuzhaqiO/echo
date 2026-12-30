@@ -47,8 +47,8 @@ describe('splitDrag', () => {
 
   it('caps each tick and does not bank the excess', () => {
     expect(splitDrag({ x: 100, y: 0 }, 2, 200)).toEqual([
-      { x: 110, y: 0 },
-      { x: 110, y: 0 },
+      { x: 140, y: 0 },
+      { x: 140, y: 0 },
     ]);
   });
 
@@ -58,7 +58,7 @@ describe('splitDrag', () => {
       { x: 0, y: 0 },
       { x: 0, y: 0 },
     ]);
-    expect(splitDrag({ x: 100, y: 0 }, 2, 200, true).map((p) => p.x)).toEqual([110, 0]);
+    expect(splitDrag({ x: 100, y: 0 }, 2, 200, true).map((p) => p.x)).toEqual([140, 0]);
   });
 
   it('returns integers, zeros without motion, and nothing for zero ticks', () => {
@@ -70,11 +70,11 @@ describe('splitDrag', () => {
 });
 
 describe('keyVector', () => {
-  it('moves at the cap, and (77, 77) diagonally', () => {
-    expect(keyVector(1, 0)).toEqual({ x: 110, y: 0 });
-    expect(keyVector(0, -1)).toEqual({ x: 0, y: -110 });
-    expect(keyVector(1, 1)).toEqual({ x: 77, y: 77 });
-    expect(keyVector(-1, -1)).toEqual({ x: -77, y: -77 });
+  it('moves at the cap, and (98, 98) diagonally', () => {
+    expect(keyVector(1, 0)).toEqual({ x: 140, y: 0 });
+    expect(keyVector(0, -1)).toEqual({ x: 0, y: -140 });
+    expect(keyVector(1, 1)).toEqual({ x: 98, y: 98 });
+    expect(keyVector(-1, -1)).toEqual({ x: -98, y: -98 });
     expect(keyVector(0, 0)).toEqual({ x: 0, y: 0 });
   });
 });

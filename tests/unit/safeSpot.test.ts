@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SPARK_EDGE_MARGIN } from '../../src/logic/config';
+import { insideField } from '../../src/logic/fields';
 import { clearance, REVIVE_CANDIDATES, safeSpot } from '../../src/logic/safeSpot';
 
 /** A path that stands at (x, y) for `length` ticks. */
@@ -16,10 +18,10 @@ function moving(x: number, speed: number, length: number): Int32Array {
 }
 
 describe('safe spot', () => {
-  it('has candidates on a grid inside radius 8 800', () => {
-    expect(REVIVE_CANDIDATES.length).toBeGreaterThan(150);
+  it('has candidates on a grid, SPARK_EDGE_MARGIN inside the oval', () => {
+    expect(REVIVE_CANDIDATES.length).toBeGreaterThan(300);
     for (const p of REVIVE_CANDIDATES) {
-      expect(p.x * p.x + p.y * p.y).toBeLessThanOrEqual(8_800 ** 2);
+      expect(insideField('oval', p.x, p.y, SPARK_EDGE_MARGIN)).toBe(true);
       expect([p.x % 1_100 === 0, p.y % 1_100 === 0]).toEqual([true, true]);
     }
   });

@@ -1,65 +1,122 @@
-// Field outlines for drawing (sin and cos are fine here: no rule depends on them).
+// Field outlines for drawing (floats, sin and cos are fine here: no rule depends on them).
 import Phaser from 'phaser';
-import { ARENA_RADIUS } from '../logic/config';
-import {
-  CROSS_ARM_HALF_WIDTH,
-  CROSS_ARM_REACH,
-  DIAMOND_REACH,
-  HEX_APOTHEM,
-  SQUARE_HALF,
-  TRACK_HALF_STRAIGHT,
-  TRACK_INNER,
-  TRACK_OUTER,
-  type FieldShape,
-} from '../logic/fields';
+import { FIELDS, type FieldShape } from '../logic/fields';
 import type { Vec } from '../logic/vec';
 
+/** Outline points are at most this far apart, so a long edge still has points along it. */
+const MAX_STEP = 1_200;
+/** Points on each half circle of a corridor's round end. */
+const CAP_STEPS = 24;
+
 /**
- * The field's edges as closed outlines in arena units, `inset` inside them (negative: outside),
- * clockwise on screen from the top. The track has two: the outer edge, then the infield's.
+ * The field's edge as a closed outline in arena units, `inset` inside it (negative: outside),
+ * clockwise on screen from the top middle. (One outline; a list, so holes could join later.)
  */
 export function fieldOutlines(shape: FieldShape, inset: number): Vec[][] {
-  const arc = (cx: number, cy: number, r: number, from: number, to: number, steps: number): Vec[] =>
-    Array.from({ length: steps + 1 }, (_, i) => {
-      const angle = from + ((to - from) * i) / steps;
-      return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+  const field = FIELDS[shape];
+  const raw = field.kind === 'poly' ? offsetPolygon(field.points, inset) : corridorOutline(field.points, field.half - inset);
+  return [fromTop(clockwise(densify(raw)))];
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Unit normal pointing left of a -> b (on screen, y down: that is the inside of a clockwise outline). */
+function leftNormal(a: Vec, b: Vec): Point {
+  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length };
+}
+
+/** Twice the signed area: positive when clockwise on screen. */
+function signedArea(points: readonly Vec[]): number {
+  let total = 0;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length] ?? p;
+    total += p.x * q.y - q.x * p.y;
+  });
+  return total;
+}
+
+function clockwise(points: Point[]): Point[] {
+  return signedArea(points) < 0 ? points.reverse() : points;
+}
+
+/** A polygon moved `inset` inward along its edges, corners mitred (capped for sharp ones). */
+function offsetPolygon(points: readonly Vec[], inset: number): Point[] {
+  const ring = signedArea(points) >= 0 ? [...points] : [...points].reverse();
+  const n = ring.length;
+  return ring.map((p, i) => {
+    const prev = ring[(i + n - 1) % n] ?? p;
+    const next = ring[(i + 1) % n] ?? p;
+    // Inward: right of each edge for a clockwise ring on screen.
+    const a = leftNormal(prev, p);
+    const b = leftNormal(p, next);
+    const nx = -(a.x + b.x);
+    const ny = -(a.y + b.y);
+    const dot = a.x * b.x + a.y * b.y;
+    const scale = inset / Math.max(0.25, 1 + dot);
+    return { x: p.x + nx * scale, y: p.y + ny * scale };
+  });
+}
+
+/** Everything within `reach` of a line: one side, a round end, the other side back, a round end. */
+function corridorOutline(points: readonly Vec[], reach: number): Point[] {
+  const r = Math.max(0, reach);
+  const n = points.length;
+  const side = (sign: number): Point[] =>
+    points.map((p, i) => {
+      const a = leftNormal(points[Math.max(0, i - 1)] ?? p, points[Math.max(1, i)] ?? p);
+      const b = leftNormal(points[Math.min(n - 2, i)] ?? p, points[Math.min(n - 1, i + 1)] ?? p);
+      const nx = a.x + b.x;
+      const ny = a.y + b.y;
+      const dot = a.x * b.x + a.y * b.y;
+      const scale = (sign * r) / Math.max(0.25, 1 + dot);
+      return { x: p.x + nx * scale, y: p.y + ny * scale };
     });
-  const half = Math.PI / 2;
-  switch (shape) {
-    case 'circle':
-      return [arc(0, 0, ARENA_RADIUS - inset, -half, Math.PI * 1.5, 96).slice(0, -1)];
-    case 'square': {
-      const s = SQUARE_HALF - inset;
-      return [[{ x: 0, y: -s }, { x: s, y: -s }, { x: s, y: s }, { x: -s, y: s }, { x: -s, y: -s }]];
+  const cap = (at: Vec, from: Point): Point[] => {
+    const start = Math.atan2(from.y, from.x);
+    return Array.from({ length: CAP_STEPS - 1 }, (_, k) => {
+      const angle = start + (Math.PI * (k + 1)) / CAP_STEPS;
+      return { x: at.x + Math.cos(angle) * r, y: at.y + Math.sin(angle) * r };
+    });
+  };
+  const first = points[0] ?? { x: 0, y: 0 };
+  const last = points[n - 1] ?? first;
+  const endNormal = leftNormal(points[n - 2] ?? first, last);
+  const startNormal = leftNormal(first, points[1] ?? first);
+  return [
+    ...side(1),
+    ...cap(last, endNormal),
+    ...side(-1).reverse(),
+    ...cap(first, { x: -startNormal.x, y: -startNormal.y }),
+  ];
+}
+
+/** Extra points along long edges. */
+function densify(points: readonly Point[]): Point[] {
+  const out: Point[] = [];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length] ?? p;
+    const steps = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / MAX_STEP));
+    for (let k = 0; k < steps; k++) out.push({ x: p.x + ((q.x - p.x) * k) / steps, y: p.y + ((q.y - p.y) * k) / steps });
+  });
+  return out;
+}
+
+/** The same outline starting at its point nearest the top middle. */
+function fromTop(points: Point[]): Point[] {
+  let best = 0;
+  let bestScore = Infinity;
+  points.forEach((p, i) => {
+    const score = Math.abs(p.x) * 4 + p.y;
+    if (score < bestScore) {
+      best = i;
+      bestScore = score;
     }
-    case 'diamond': {
-      const d = DIAMOND_REACH - inset * Math.SQRT2;
-      return [[{ x: 0, y: -d }, { x: d, y: 0 }, { x: 0, y: d }, { x: -d, y: 0 }]];
-    }
-    case 'hexagon': {
-      const a = HEX_APOTHEM - inset;
-      const r = a / (Math.sqrt(3) / 2);
-      return [[{ x: 0, y: -a }, { x: r / 2, y: -a }, { x: r, y: 0 }, { x: r / 2, y: a }, { x: -r / 2, y: a }, { x: -r, y: 0 }, { x: -r / 2, y: -a }]];
-    }
-    case 'cross': {
-      const w = CROSS_ARM_HALF_WIDTH - inset;
-      const l = CROSS_ARM_REACH - inset;
-      return [
-        [
-          { x: 0, y: -l }, { x: w, y: -l }, { x: w, y: -w }, { x: l, y: -w }, { x: l, y: w }, { x: w, y: w },
-          { x: w, y: l }, { x: -w, y: l }, { x: -w, y: w }, { x: -l, y: w }, { x: -l, y: -w }, { x: -w, y: -w }, { x: -w, y: -l },
-        ],
-      ];
-    }
-    case 'track': {
-      const stadium = (r: number): Vec[] => [
-        { x: 0, y: -r },
-        ...arc(TRACK_HALF_STRAIGHT, 0, r, -half, half, 24),
-        ...arc(-TRACK_HALF_STRAIGHT, 0, r, half, Math.PI * 1.5, 24),
-      ];
-      return [stadium(TRACK_OUTER - inset), stadium(Math.max(0, TRACK_INNER + inset))];
-    }
-  }
+  });
+  return [...points.slice(best), ...points.slice(0, best)];
 }
 
 /** A field's outlines on screen: arena units scaled by `pxPerUnit` around (cx, cy). */

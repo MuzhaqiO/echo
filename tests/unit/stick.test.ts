@@ -17,8 +17,8 @@ describe('stickVector', () => {
   it('grows with the push between the dead zone and the rim', () => {
     const half = stickVector({ x: 0, y: 37 }, 64);
     expect(half.x).toBe(0);
-    expect(half.y).toBeGreaterThan(40);
-    expect(half.y).toBeLessThan(70);
+    expect(half.y).toBeGreaterThan(SPEED_CAP * 0.35);
+    expect(half.y).toBeLessThan(SPEED_CAP * 0.65);
   });
 });
 

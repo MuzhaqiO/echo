@@ -919,7 +919,7 @@ export class PlayScene extends Phaser.Scene {
     arena.layout(width, height);
     this.backdrop.layout({ width, height, cx: arena.centerXPx, cy: arena.centerYPx, r: arena.radiusPx });
     this.hud.layout(width, height);
-    this.powerButton.layout(width, height, arena.radiusPx);
+    this.powerButton.layout(width, height, arena.halfWidthPx);
     // Top-right corner below the band, across from the coins.
     this.menuButton.setPosition(width - 16 - 26, 56 + 6 + 21);
     this.placeButtons();

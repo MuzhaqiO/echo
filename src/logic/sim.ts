@@ -172,7 +172,7 @@ export class Run {
     readonly seed: number,
     options: RunOptions = {},
   ) {
-    this.#field = options.field ?? 'circle';
+    this.#field = options.field ?? 'oval';
     this.#chaserAllowed = options.noChaser !== true;
     this.#dot = fieldStart(this.#field);
     this.#hazards = options.hazards ?? [];
@@ -531,7 +531,7 @@ export class Run {
       add(this.#graceLeft);
     }
     // Likewise runs on the circle without a chaser.
-    if (this.#field !== 'circle') add(FIELD_ORDER.indexOf(this.#field));
+    if (this.#field !== 'oval') add(FIELD_ORDER.indexOf(this.#field));
     if (this.#chaser !== null) {
       add(this.#chaser);
       add(this.#chaserPos.x);

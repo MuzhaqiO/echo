@@ -1,6 +1,6 @@
 // The field behind the arena: drawn once per round and on resize, baked into a texture.
 import Phaser from 'phaser';
-import { ARENA_RADIUS } from '../logic/config';
+import { ARENA_RADIUS, FIELD_HALF_W } from '../logic/config';
 import { insideField, type FieldShape } from '../logic/fields';
 import { themeIndex } from '../logic/rounds';
 import { alongOutline, outlinesPx } from './fieldOutlines';
@@ -35,7 +35,7 @@ export class Backdrop {
   /** Index into keys and images of the backdrop on show. */
   private front: Slot = 0;
   private round = 0;
-  private shape: FieldShape = 'circle';
+  private shape: FieldShape = 'oval';
   private geometry: Geometry = { width: 0, height: 0, cx: 0, cy: 0, r: 0 };
   private fade: Phaser.Tweens.Tween | null = null;
   private readonly g: Phaser.GameObjects.Graphics;
@@ -62,7 +62,7 @@ export class Backdrop {
   }
 
   /** Shows a round's field in a shape, crossfading over `fadeMs` (0: at once). The same again: nothing to do. */
-  show(round: number, fadeMs: number, shape: FieldShape = 'circle'): void {
+  show(round: number, fadeMs: number, shape: FieldShape = 'oval'): void {
     if (round === this.round && shape === this.shape) return;
     this.round = round;
     this.shape = shape;
@@ -134,12 +134,14 @@ function drawField(
   const edgeWidth = Math.max(8, r * 0.07);
   const pxPerUnit = r / ARENA_RADIUS;
   const unitsPerPx = ARENA_RADIUS / r;
+  /** The field box's half width in px. */
+  const wide = (r * FIELD_HALF_W) / ARENA_RADIUS;
   /** (x, y) in px is at least `margin` px inside the play area (negative: that far outside it). */
   const inside = (x: number, y: number, margin: number): boolean => insideField(shape, (x - cx) * unitsPerPx, (y - cy) * unitsPerPx, margin * unitsPerPx);
   const outsideArena = (x: number, y: number, margin: number): boolean => !inside(x, y, -(edgeWidth + margin));
   const insideArena = (x: number, y: number, margin: number): boolean => inside(x, y, margin);
   const area = width * height;
-  // The border's middle line: the outer edge, and on the track the infield's edge too.
+  // The border's middle line.
   const [outer, infield] = outlinesPx(shape, (-edgeWidth / 2) * unitsPerPx, cx, cy, pxPerUnit);
 
   g.fillStyle(theme.base, 1).fillRect(0, 0, width, height);
@@ -147,7 +149,7 @@ function drawField(
     const size = rnd.realInRange(40, 140) * unit;
     g.fillStyle(rnd.pick(theme.patches), 0.45).fillEllipse(rnd.realInRange(0, width), rnd.realInRange(0, height), size * 1.6, size);
   }
-  // The clearing: a calmer floor (the track's infield stays field).
+  // The clearing: a calmer floor (a hole, if a field ever has one, stays field).
   if (outer) g.fillStyle(theme.floor, 1).fillPoints(outer, true, true);
   if (infield) g.fillStyle(theme.base, 1).fillPoints(infield, true, true);
   for (let i = 0; i < area / MARK_AREA; i++) {
@@ -165,14 +167,14 @@ function drawField(
   }
 
   // A few faint patches and flowers on the floor.
-  for (let i = 0; i < (r * r) / PATCH_AREA; i++) {
+  for (let i = 0; i < (r * wide) / PATCH_AREA; i++) {
     const size = rnd.realInRange(30, 90) * unit;
-    const x = cx + rnd.realInRange(-r, r);
+    const x = cx + rnd.realInRange(-wide, wide);
     const y = cy + rnd.realInRange(-r, r);
     if (insideArena(x, y, size)) g.fillStyle(rnd.pick(theme.patches), 0.18).fillEllipse(x, y, size * 1.6, size);
   }
-  for (let i = 0; i < (Math.PI * r * r) / FLOOR_DECOR_AREA; i++) {
-    const x = cx + rnd.realInRange(-r, r);
+  for (let i = 0; i < (Math.PI * r * wide) / FLOOR_DECOR_AREA; i++) {
+    const x = cx + rnd.realInRange(-wide, wide);
     const y = cy + rnd.realInRange(-r, r);
     if (insideArena(x, y, 12 * unit)) drawDecor(g, theme.decor, theme.decorColors, x, y, unit * 0.8, FLOOR_DECOR_ALPHA, rnd);
   }
@@ -185,7 +187,7 @@ function drawField(
     g.lineStyle(edgeWidth, theme.edge, 1).strokePoints(line, true, true);
     const inner = shadow[k];
     if (inner) g.lineStyle(Math.max(2, edgeWidth * 0.18), 0x000000, 0.12).strokePoints(inner, true, true);
-    // Away from the play area: outward on the outer edge, into the infield on the track.
+    // Away from the play area: outward on the outer edge, into a hole's middle.
     const away = k === 0 ? 1 : -1;
     alongOutline(line, 9 * unit, (x, y, nx, ny) => {
       const off = edgeWidth * rnd.realInRange(-0.25, 0.3) * away;

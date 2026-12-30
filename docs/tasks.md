@@ -153,6 +153,17 @@ Acceptance:
 - One player texture is baked per colour (no tint) and each hat is a small texture shown above the player, following and flipping with it.
 - The shop has Colours and Hats with a preview; the equipped look is saved and shown in Play and the Menu; the smoke tests pass.
 
+## T48: Wide fields, bigger ghost, no track
+Status: done
+Files: src/logic/fields.ts, src/logic/config.ts, src/logic/chaser.ts, src/logic/sparks.ts, src/logic/safeSpot.ts, src/logic/hazards.ts, src/logic/vec.ts, src/objects/fieldOutlines.ts, src/objects/Arena.ts, src/objects/Backdrop.ts, src/objects/PowerButton.ts, tests/unit/*
+Depends: T47
+Acceptance:
+- Fields are data (a polygon, or a corridor round a line) in a +-17 000 x +-10 000 box; the screen fits the box, so on a sideways phone or a wide window the field fills the width.
+- Fields: oval, rect, hexagon, diamond, cross; the racetrack is gone. Boss rounds: drift on the oval, shrink on the rect, rush on the cross.
+- Dot and ghost radius 370 (from 320), speed cap 140 (from 110); pads, drift and near misses scaled to match. Daily seed "echo-v3".
+- Every shape keeps its start, sparks, revive grid and hazards inside; a bot clears rounds 1 to 3.
+Notes: Player feedback (2026-12-30): "make the fields way bigger and the ghost a bit bigger"; "remove the round track field".
+
 ## T47: Clears wait for the player
 Status: done
 Files: src/scenes/PlayScene.ts, src/logic/config.ts

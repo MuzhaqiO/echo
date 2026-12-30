@@ -15,13 +15,13 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - **Score:** rounds keep their best stars (1 cleared, 2 cleared without a shield, 3 also within par spark ticks). Spark ticks: the sum over completed loops of the tick index (0 to 479) at which the spark was collected; lower is faster. The daily scores catches (loops survived).
 - **Exact rules (all in `src/logic/`, pure TypeScript, no Phaser):**
   - Fixed 60 ticks per second, independent of frame rate. A loop is ticks 0 to at most 479; it ends on the tick its spark is picked up.
-  - Integer positions; the arena fits the square of +-10 000 units around (0, 0). Its shape changes by round: circle, square, hexagon, diamond, racetrack, cross, then again (`fieldFor` in src/logic/fields.ts). A round's run starts with the dot at (0, 0) (on the racetrack: the middle of the top straight); between loops the dot keeps its position.
-  - Each tick: (1) apply the capped input vector, (2) keep the dot's center a dot radius inside the field (on the circle: clamp to radius 9 680; on other shapes a blocked move slides along the edge), (3) record the position, (4) check ghosts, (5) check the spark: a pickup ends the loop (or clears the round, if the loop has the round's goal of N ghosts), (6) a tick 479 without the spark is a death.
+  - Integer positions; fields fit a wide box, +-17 000 units across and +-10 000 down around (0, 0), about the shape of a sideways phone, and the screen fits the box. Each field is data: a polygon, or a corridor (every point within some distance of a line; the oval is a corridor round a short line). The shape changes by round: oval, rect, hexagon, diamond, cross, then again (`fieldFor` in src/logic/fields.ts); boss rounds have their own. A round's run starts with the dot at the field's start (the middle); between loops the dot keeps its position.
+  - Each tick: (1) apply the capped input vector, (2) keep the dot's center a dot radius inside the field (a blocked move slides along the edge: the longest of the axis and diagonal parts that fits), (3) record the position, (4) check ghosts, (5) check the spark: a pickup ends the loop (or clears the round, if the loop has the round's goal of N ghosts), (6) a tick 479 without the spark is a death.
   - The spark of loop N exists only during loop N. Pickup when distance² ≤ (dot radius + spark radius)². The next loop's spark is not shown.
   - When loop N ends, its recorded positions (ticks 0 to the pickup tick, length L) become ghost N, which appears at its path's start on the next tick. Ghosts live in run time (ticks since the run began; it never resets): a ghost of age a shows frame m of its path, m = a mod 2(L - 1), taken back from the end once past it (forward, then back, and again). A catch never sends a ghost back, and no ghost ever jumps.
   - A ghost is harmless (drawn faded) during the first 20 ticks after it appears, and for 20 frames on both sides of a revive teleport in its path; solid otherwise. Death when distance² < (dot radius + ghost radius)² with any solid ghost. Ghost collision is checked before the spark.
-  - Sparks come from the round seed alone (`roundSeed(seed, round)`, so a retry sees the same sparks): center within 8 800 of (0, 0), at least 5 000 from the previous spark (loop 1: from (0, 0)).
-  - **Revive:** only while dead. The dot moves to the safest point of a fixed candidate grid inside radius 8 800 (the one whose nearest ghost over the next 60 ticks is farthest; ties to the lowest index), then 90 grace ticks follow in which ghosts cannot kill. After a ghost death the loop goes on at the next tick; after a missed spark (or a death on tick 479) the loop clock restarts at tick 0 and the current path is cleared. Each revive's tick is recorded for replays.
+  - Sparks come from the round seed alone (`roundSeed(seed, round)`, so a retry sees the same sparks): center at least 1 200 inside the field's edge, at least 6 500 from the previous spark (loop 1: from the start).
+  - **Revive:** only while dead. The dot moves to the safest point of a fixed candidate grid at least 1 200 inside the field's edge (the one whose nearest ghost over the next 60 ticks is farthest; ties to the lowest index), then 90 grace ticks follow in which ghosts cannot kill. After a ghost death the loop goes on at the next tick; after a missed spark (or a death on tick 479) the loop clock restarts at tick 0 and the current path is cleared. Each revive's tick is recorded for replays.
   - A run is seed + input log (one capped vector per tick). Replays and a future server re-simulate the same log. Rules use only integer `+ - * /`, `Math.floor`/`Math.trunc`, `Math.sqrt` and 32-bit integer ops; never `Math.random`, `Math.sin` or `Math.cos`.
 
 ## MVP features (at most 5)
@@ -38,7 +38,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - After a death (once any shield offer is answered) and on a round-clear banner, "Watch replay" plays the attempt again at 2x: the rules are deterministic, so a fresh run from the same seed and options is fed the recorded inputs, revives and power uses. No sounds but the catches, no rewards, stats or missions. A tap or a key ends it; it holds 0.9 s on the end. From a death it returns to the choice (killer still ringed); from a clear it returns to the clear banner with its stars.
 
 ## Boss rounds
-- Every 10th round is a boss round with one twist, in turn (src/logic/boss.ts): 10, 40, 70: the star drifts (26 units a tick, bouncing off the walls; on the hexagon); 20, 50, 80: the walls close in (a deadly red band grows from the edge from 1 s into each loop to 2,600 units by its end; stars sit inside its last line; on the square); 30, 60, 90: rush (echoes replay 1.5x faster; on the cross). Their fields repeat because shapes cycle every 6 rounds.
+- Every 10th round is a boss round with one twist, in turn (src/logic/boss.ts): 10, 40, 70: the star drifts (32 units a tick, bouncing off the walls; on the oval); 20, 50, 80: the walls close in (a deadly red band grows from the edge from 1 s into each loop to 2,600 units by its end; stars sit inside its last line; on the rect); 30, 60, 90: rush (echoes replay 1.5x faster; on the cross). Boss rounds keep these fields whatever the cycle.
 - The intro says "Round N · Boss!" and the twist; beating it pays double coins ("Boss round N beaten!"). A death by the walls reads "The walls closed in" and counts in the stats. Revive grace also holds off the walls.
 
 ## Field hazards
@@ -73,7 +73,7 @@ Every few seconds the player darts for the star, weaves between ghosts that repl
 - Once per save (`seen` in the save): round 1's clock waits for the first move under "Hold anywhere and steer, or use the arrows, to catch the star" with an arrow to the star; after the first catch a bubble over the echo says it replays your last run; when a hunter first moves, a bubble over it says it hunts you.
 
 ## The hunter
-- From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on the racetrack, round the infield by lane waypoints when it cannot see the dot).
+- From 5 ghosts on the field, one of the first 5 (picked by the run seed, the same for the rest of the run) stops replaying and hunts the player: each tick it steps straight toward the dot (on a winding corridor, along the corridor's line when it cannot see the dot).
 - When picked it stops where it is, waits there for the 20 phase-in ticks (harmless), then hunts. It keeps its position through catches.
 - Speed: 60 % of the player's speed with 5-9 ghosts, 70 % with 10-14, 80 % from 15.
 - A dashed ring marks where the next echo will appear (the start of this loop's path); there is none when that echo will be the hunter, or in the goal loop. The killer of a death is reported (`death.ghost`): it gets a red ring and its whole path flashes for 1.6 s; the title says "Caught by the hunter" when it was the hunter. While playing, faint dots show where each replaying ghost will be over the next second (every 6 ticks); the hunter has none. The hunter is drawn dark over a pulsing red ring, and a "Hunter!" pop marks its first move in a run.
@@ -97,19 +97,19 @@ All live in `src/logic/config.ts`.
 | --- | --- | --- |
 | Ticks per second | 60 | Fixed step; replays and a future server match frame for frame |
 | Loop length | until the pickup, at most 480 ticks (8 s) | No waiting after a catch |
-| Arena radius | 10 000 units | Integer precision without floats |
+| Field box | +-17 000 x +-10 000 units | Wide like a sideways phone; integer precision without floats |
 | Start position | (0, 0) | Same for everyone on a seed |
-| Dot radius | 320 | Hitbox. Drawn 1.6x larger (dot draw scale 16/10) so it reads on a 360 px phone |
+| Dot radius | 370 | Hitbox. Drawn 1.6x larger (dot draw scale 16/10) so it reads on a 360 px phone |
 | Ghost draw scale | 1.6x the ghost hitbox, as big as the player | Readable ghosts; grazing an edge is forgiven |
-| Ghost radius | 320 | Same as the dot: a ghost is you |
+| Ghost radius | 370 | Same as the dot: a ghost is you |
 | Spark radius | 420 | A little more forgiving than ghosts |
-| Speed cap | 110 units per tick | About 3 s to cross the arena |
+| Speed cap | 140 units per tick | About 4 s across the wide field |
 | Ghost phase-in | 20 ticks | Time to react to a new echo, the new hunter, or a replayed revive jump |
-| Spark edge margin | 1 200 | Spark center within 8 800 of the middle |
-| Min distance between sparks | 5 000 | Forces travel every round |
+| Spark edge margin | 1 200 | Spark center at least this far inside the field's edge |
+| Min distance between sparks | 6 500 | Forces travel every round |
 | Spark placement attempts | 64, then fallback | Rejection sampling always ends |
 | Daily scored tries | 1 | One shot a day; practice is free |
-| Daily seed | FNV-1a 32-bit of "echo-v1-YYYY-MM-DD" (UTC) | Same arena for everyone; bump "v1" when rules change |
+| Daily seed | FNV-1a 32-bit of "echo-v3-YYYY-MM-DD" (UTC) | Same arena for everyone; bump the version when rules change |
 | Drag gain | 100 % of mouse motion | 1:1 feel on screen |
 | Joystick | 62 px radius, 14 % dead zone | thumb-sized, still when resting |
 | Max catch-up ticks per frame | 5 | Slow frames slow the game instead of teleporting |

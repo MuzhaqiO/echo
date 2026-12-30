@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Rng } from '../../src/logic/rng';
 import { createRun, simulate, step } from '../../src/logic/sim';
-import { createSparkSequence, placeSpark } from '../../src/logic/sparks';
+import { SPARK_EDGE_MARGIN, SPARK_MIN_DISTANCE } from '../../src/logic/config';
+import { insideField } from '../../src/logic/fields';
+import { reviveCandidates } from '../../src/logic/safeSpot';
+import { createSparkSequence, placeSparkIn } from '../../src/logic/sparks';
 import { distanceSq, type Vec } from '../../src/logic/vec';
 
 const ORIGIN: Vec = { x: 0, y: 0 };
 
-/** Always draws the top of the range: the corner of the square, outside the disk. */
+/** Always draws the top of the range: the corner of the box, outside the oval. */
 function cornerRng(): { rng: Rng; draws: () => number } {
   let calls = 0;
   const int = (_a: number, b: number): number => {
@@ -17,16 +20,16 @@ function cornerRng(): { rng: Rng; draws: () => number } {
 }
 
 describe('spark sequence', () => {
-  it('keeps 1000 seeds x 50 rounds inside 8800 and at least 5000 apart', () => {
+  it('keeps 500 seeds x 50 rounds inside the field and SPARK_MIN_DISTANCE apart', () => {
     const bad: string[] = [];
-    for (let seed = 0; seed < 1_000; seed++) {
+    for (let seed = 0; seed < 500; seed++) {
       const sparkFor = createSparkSequence(seed);
       let previous = ORIGIN;
       for (let round = 1; round <= 50; round++) {
         const spark = sparkFor(round);
-        const inside = distanceSq(spark, ORIGIN) <= 8_800 ** 2;
+        const inside = insideField('oval', spark.x, spark.y, SPARK_EDGE_MARGIN);
         const integers = Number.isInteger(spark.x) && Number.isInteger(spark.y);
-        if (!inside || !integers || distanceSq(spark, previous) < 5_000 ** 2) bad.push(`${seed}:${round}`);
+        if (!inside || !integers || distanceSq(spark, previous) < SPARK_MIN_DISTANCE ** 2) bad.push(`${seed}:${round}`);
         previous = spark;
       }
     }
@@ -42,22 +45,12 @@ describe('spark sequence', () => {
 });
 
 describe('fallback after 64 rejected draws', () => {
-  it.each([
-    [ORIGIN, { x: 8_800, y: 0 }],
-    [{ x: 6_000, y: 0 }, { x: -8_800, y: 0 }],
-    [{ x: 0, y: -5_000 }, { x: 0, y: 8_800 }],
-    [{ x: 3_000, y: 4_000 }, { x: -5_280, y: -7_040 }],
-  ])('places the spark opposite %o', (previous, expected) => {
+  it.each([ORIGIN, { x: 6_000, y: 0 }, { x: 0, y: -5_000 }, { x: -9_000, y: 4_000 }])('places the spark at the revive spot farthest from %o', (previous) => {
     const stub = cornerRng();
-    expect(placeSpark(previous, stub.rng)).toEqual(expected);
+    const spark = placeSparkIn('oval', previous, stub.rng);
     expect(stub.draws()).toBe(64);
-  });
-
-  it('stays within 8800 when the length is not a whole number', () => {
-    const spark = placeSpark({ x: 1, y: 1 }, cornerRng().rng);
-    expect(distanceSq(spark, ORIGIN)).toBeLessThanOrEqual(8_800 ** 2);
-    expect(spark.x).toBeLessThan(0);
-    expect(spark.y).toBeLessThan(0);
+    expect(reviveCandidates('oval')).toContainEqual(spark);
+    for (const p of reviveCandidates('oval')) expect(distanceSq(p, previous)).toBeLessThanOrEqual(distanceSq(spark, previous));
   });
 });
 

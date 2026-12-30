@@ -1,8 +1,11 @@
 // The chasing ghost: which one, how fast, and one step toward the player.
 import { CHASER_FASTER_AT, CHASER_SPEED_PERCENT, DOT_RADIUS, SPEED_CAP } from './config';
-import { insideField, moveInField, TRACK_HALF_STRAIGHT, TRACK_INNER, TRACK_OUTER, type FieldShape } from './fields';
+import { FIELDS, insideField, moveInField, type FieldShape } from './fields';
+
+/** On a corridor, the chaser aims at the line's next point at least this far ahead of it. */
+const CORRIDOR_STEP_AHEAD = 200;
 import { createRng } from './rng';
-import { distanceSq, limitLength, type Vec } from './vec';
+import { limitLength, type Vec } from './vec';
 
 /** Salt so the chaser pick does not follow the spark sequence of the same seed. */
 const PICK_SALT = 0x5eed_c4a5;
@@ -20,25 +23,6 @@ export function chaserSpeed(ghosts: number): number {
   return Math.trunc((SPEED_CAP * percent) / 100);
 }
 
-const LANE = (TRACK_OUTER + TRACK_INNER) / 2;
-/** LANE x sqrt(2) / 2, rounded. */
-const LANE_DIAGONAL = 3_041;
-const H = TRACK_HALF_STRAIGHT;
-
-/** The racetrack lane's middle line, clockwise on screen from the top left, 45 degrees apart on the bends. */
-export const TRACK_WAYPOINTS: readonly Vec[] = [
-  { x: -H, y: -LANE },
-  { x: H, y: -LANE },
-  { x: H + LANE_DIAGONAL, y: -LANE_DIAGONAL },
-  { x: H + LANE, y: 0 },
-  { x: H + LANE_DIAGONAL, y: LANE_DIAGONAL },
-  { x: H, y: LANE },
-  { x: -H, y: LANE },
-  { x: -H - LANE_DIAGONAL, y: LANE_DIAGONAL },
-  { x: -H - LANE, y: 0 },
-  { x: -H - LANE_DIAGONAL, y: -LANE_DIAGONAL },
-];
-
 const SIGHT_SAMPLES = 12;
 
 /** The straight line from `a` to `b` stays on the field (checked at a few points along it). */
@@ -51,38 +35,66 @@ export function inSight(shape: FieldShape, a: Vec, b: Vec): boolean {
   return true;
 }
 
-function nearestWaypoint(p: Vec): number {
-  let best = 0;
-  let bestSq = Infinity;
-  TRACK_WAYPOINTS.forEach((w, i) => {
-    const d = distanceSq(p, w);
-    if (d < bestSq) {
-      best = i;
-      bestSq = d;
+/** How far along a corridor's line the point nearest to `p` is (in units from its first point). */
+export function along(points: readonly Vec[], p: Vec): number {
+  let best = Infinity;
+  let at = 0;
+  let walked = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    // Both indexes are inside the list.
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const length = Math.sqrt(ex * ex + ey * ey);
+    const lengthSq = ex * ex + ey * ey;
+    let t = lengthSq === 0 ? 0 : ((p.x - a.x) * ex + (p.y - a.y) * ey) / lengthSq;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = p.x - (a.x + t * ex);
+    const dy = p.y - (a.y + t * ey);
+    const d = dx * dx + dy * dy;
+    if (d < best) {
+      best = d;
+      at = walked + t * length;
     }
-  });
-  return best;
+    walked += length;
+  }
+  return at;
 }
 
 /**
- * Where the chaser heads: straight for the target when it can see it; on the racetrack, when the
- * infield is in the way, the next waypoint around the shorter way.
+ * Where the chaser heads: straight for the target when it can see it; on a corridor field, when a
+ * bend is in the way, the corridor line's next point toward the target.
  */
 export function chaseTarget(shape: FieldShape, from: Vec, target: Vec): Vec {
-  if (shape !== 'track' || inSight(shape, from, target)) return target;
-  const n = TRACK_WAYPOINTS.length;
-  const here = nearestWaypoint(from);
-  const forward = (nearestWaypoint(target) - here + n) % n;
-  if (forward === 0) return target;
-  const next = forward <= n / 2 ? (here + 1) % n : (here + n - 1) % n;
-  // The index is below the length.
-  return TRACK_WAYPOINTS[next]!;
+  const field = FIELDS[shape];
+  if (field.kind !== 'path' || field.points.length < 3 || inSight(shape, from, target)) return target;
+  const points = field.points;
+  const here = along(points, from);
+  const goal = along(points, target);
+  const forward = goal > here;
+  let walked = 0;
+  let next: Vec = target;
+  for (let i = 0; i < points.length; i++) {
+    // The index is inside the list.
+    const point = points[i]!;
+    if (i > 0) {
+      // The index is inside the list.
+      const prev = points[i - 1]!;
+      walked += Math.sqrt((point.x - prev.x) ** 2 + (point.y - prev.y) ** 2);
+    }
+    // Ahead: the first point past here (a little, so a point just reached is not aimed at again);
+    // back: the last point before here.
+    if (forward && walked > here + CORRIDOR_STEP_AHEAD) return walked > goal ? target : point;
+    if (!forward && walked < here - CORRIDOR_STEP_AHEAD) next = walked < goal ? target : point;
+  }
+  return next;
 }
 
 /**
- * One step from `from` toward `target` (round the infield on the track), at most `speed` long, sliding along the field's
+ * One step from `from` toward `target` (along the corridor round its bends), at most `speed` long, sliding along the field's
  * edges. When the edge blocks it fully, it tries a quarter turn left, then right, so it does not
- * stick on the racetrack's infield.
+ * stick on a wall.
  */
 export function chaseStep(shape: FieldShape, from: Vec, target: Vec, speed: number): Vec {
   const aim = chaseTarget(shape, from, target);

@@ -1,5 +1,5 @@
 // Integer 2D vector rules.
-import { ARENA_RADIUS, DOT_RADIUS, SPEED_CAP } from './config';
+import { SPEED_CAP } from './config';
 
 export interface Vec {
   readonly x: number;
@@ -39,7 +39,3 @@ export function capInput(v: Vec): Vec {
   return limitLength(v, SPEED_CAP);
 }
 
-/** Keeps the dot's center inside the arena. */
-export function clampToArena(p: Vec): Vec {
-  return limitLength(p, ARENA_RADIUS - DOT_RADIUS);
-}

@@ -7,8 +7,8 @@ describe('bossFor', () => {
   it('makes every 10th round a boss, in turn', () => {
     expect([9, 10, 11, 20, 30, 40, 0].map(bossFor)).toEqual([null, 'drift', null, 'shrink', 'rush', 'drift', null]);
   });
-  it('puts each twist on a convex field where it works (drift, shrink) and rush on the cross', () => {
-    expect([fieldFor(10), fieldFor(20), fieldFor(30), fieldFor(40), fieldFor(50)]).toEqual(['hexagon', 'square', 'cross', 'hexagon', 'square']);
+  it('puts drift on the oval, shrink on the rect and rush on the cross', () => {
+    expect([fieldFor(10), fieldFor(20), fieldFor(30), fieldFor(40), fieldFor(50)]).toEqual(['oval', 'rect', 'cross', 'oval', 'rect']);
   });
 });
 
@@ -21,9 +21,9 @@ describe('closing walls', () => {
     for (let t = 1; t < insets.length; t++) expect((insets[t] ?? 0) >= (insets[t - 1] ?? 0)).toBe(true);
   });
   it('pulls a star near the edge inside', () => {
-    const p = pullInside('square', { x: 8_000, y: -7_500 }, SHRINK_MAX + 800);
-    expect(insideField('square', p.x, p.y, SHRINK_MAX + 800)).toBe(true);
-    expect(pullInside('square', { x: 10, y: 0 }, 900)).toEqual({ x: 10, y: 0 });
+    const p = pullInside('rect', { x: 15_500, y: -8_500 }, SHRINK_MAX + 800);
+    expect(insideField('rect', p.x, p.y, SHRINK_MAX + 800)).toBe(true);
+    expect(pullInside('rect', { x: 10, y: 0 }, 900)).toEqual({ x: 10, y: 0 });
   });
 });
 
@@ -31,8 +31,8 @@ describe('drifting star', () => {
   it('moves at the drift speed and bounces, staying inside', () => {
     let state = { at: { x: 0, y: 0 }, drift: driftFor(7, 1) };
     for (let t = 0; t < 2_000; t++) {
-      state = driftStep('hexagon', state.at, state.drift, 1_000);
-      expect(insideField('hexagon', state.at.x, state.at.y, 1_000)).toBe(true);
+      state = driftStep('oval', state.at, state.drift, 1_000);
+      expect(insideField('oval', state.at.x, state.at.y, 1_000)).toBe(true);
     }
     expect(Math.hypot(state.drift.x, state.drift.y)).toBeLessThanOrEqual(STAR_DRIFT_SPEED + 1);
   });

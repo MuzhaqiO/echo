@@ -16,11 +16,10 @@ describe('chaser rules', () => {
     expect([5, 9, 10, 14, 15, 30].map(chaserSpeed)).toEqual([66, 66, 77, 77, 88, 88].map((v) => (v * SPEED_CAP) / 110));
   });
 
-  it('reaches a still target on every field, round the infield on the track', () => {
-    const far: Record<string, Vec> = { track: { x: 0, y: 4_300 } };
+  it('reaches a still target on every field', () => {
     for (const shape of FIELD_ORDER) {
       let p = fieldStart(shape);
-      const target = far[shape] ?? { x: -p.x + 1_000, y: 5_000 };
+      const target = { x: -p.x + 1_000, y: 5_000 };
       if (!insideField(shape, target.x, target.y, DOT_RADIUS)) throw new Error(`bad target on ${shape}`);
       let steps = 0;
       while (distanceSq(p, target) > 200 * 200 && steps < 1_000) {
@@ -32,10 +31,10 @@ describe('chaser rules', () => {
     }
   });
 
-  it('sees across the field but not through the track infield', () => {
-    expect(inSight('track', { x: 0, y: -4_300 }, { x: 0, y: 4_300 })).toBe(false);
-    expect(inSight('track', { x: -3_000, y: -4_300 }, { x: 3_000, y: -4_300 })).toBe(true);
-    expect(inSight('circle', { x: 0, y: -8_000 }, { x: 0, y: 8_000 })).toBe(true);
+  it("sees across the field but not round the cross's corners", () => {
+    expect(inSight('cross', { x: -10_000, y: 0 }, { x: 0, y: -8_000 })).toBe(false);
+    expect(inSight('cross', { x: -10_000, y: 0 }, { x: 12_000, y: 0 })).toBe(true);
+    expect(inSight('oval', { x: 0, y: -8_000 }, { x: 0, y: 8_000 })).toBe(true);
   });
 });
 

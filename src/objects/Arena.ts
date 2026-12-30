@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import {
   ARENA_RADIUS,
+  FIELD_HALF_W,
   ARENA_SCREEN_FRACTION,
   DOT_DRAW_SCALE,
   DOT_RADIUS,
@@ -121,7 +122,7 @@ export class Arena {
   private readonly marks: Phaser.GameObjects.Graphics;
   private readonly hazardLayer: Phaser.GameObjects.Graphics;
   private hazards: readonly Hazard[] = [];
-  private field: FieldShape = 'circle';
+  private field: FieldShape = 'oval';
   /** The timer's line on screen: the middle of the outer border. */
   private timerLine: Phaser.Math.Vector2[] = [];
   private readonly timerPart: Phaser.Math.Vector2[] = [];
@@ -146,9 +147,13 @@ export class Arena {
     this.player = new PlayerLook(scene, look, 1);
   }
 
-  /** Arena radius on screen, in px. */
+  /** The field box's half height on screen (ARENA_RADIUS units), in px. */
   get radiusPx(): number {
     return this.radius;
+  }
+  /** The field box's half width on screen, in px. */
+  get halfWidthPx(): number {
+    return (this.radius * FIELD_HALF_W) / ARENA_RADIUS;
   }
   /** Arena centre on screen, in px. */
   get centerXPx(): number {
@@ -161,7 +166,8 @@ export class Arena {
   /** Fits the arena into the screen below the HUD band. */
   layout(width: number, height: number): void {
     const free = Math.max(0, height - HUD_BAND_PX);
-    this.radius = (Math.min(width, free) * ARENA_SCREEN_FRACTION) / 2;
+    // The wide field box fills the height, unless the width runs out first.
+    this.radius = (Math.min((width * ARENA_RADIUS) / FIELD_HALF_W, free) * ARENA_SCREEN_FRACTION) / 2;
     this.centerX = width / 2;
     this.centerY = HUD_BAND_PX + free / 2;
     this.playerPx = this.ghostSizePx(DOT_RADIUS * DOT_DRAW_SCALE);
